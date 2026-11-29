@@ -139,6 +139,9 @@
             android:launchMode="singleTask" android:excludeFromRecents="true" android:taskAffinity="sa.jund.notes.alarm"
             android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen" />
         <service android:name=".AlarmService" android:exported="false" android:foregroundServiceType="mediaPlayback" />
+        <receiver android:name=".WatchCheck" android:exported="false">
+            <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED" /></intent-filter>
+        </receiver>
         <receiver android:name=".AlarmClock" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

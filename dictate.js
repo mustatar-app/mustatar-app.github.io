@@ -129,7 +129,7 @@ async function writePiece(r, piece) {
       user: prev ? `The words just before this (for context only, do not repeat them): ${prev}\n\nWrite down what is said in this audio.` : 'Write down what is said in this audio.', maxTokens: 1500,
       onText: t => { piece.text = t.trim(); show(r); },
     });
-    piece.text = res.text.trim().replace(/^["“]|["”]$/g, '');
+    piece.text = unheard(res.text.trim().replace(/^["“]|["”]$/g, ''));
   } catch (e) { piece.failed = true; r.err = e; }
   piece.done = true; r.pending--;
   show(r); maybeFinish(r);
@@ -201,7 +201,7 @@ function stop(andSend) {
       try {
         const file = new File([allBlob], 'voice.' + (/mp4/.test(allBlob.type) ? 'm4a' : /ogg/.test(allBlob.type) ? 'ogg' : 'webm'), { type: allBlob.type.split(';')[0] });
         const res = await window.JundAttach.askFile(file, { system: 'You write down speech for a message box. Output ONLY the exact words spoken, in the language(s) spoken (Arabic in Arabic script, English in English), with normal punctuation. No notes, no quotes.\n' + vocab(), user: 'Write down everything said in this audio.', maxTokens: 6000 });
-        const t = res.text.trim().replace(/^["“]|["”]$/g, '');
+        const t = unheard(res.text.trim().replace(/^["“]|["”]$/g, ''));
         if (t && !r.sent) ta.value = (r.before + t).trim();
       } catch {}
     }
@@ -232,7 +232,7 @@ async function stopAndSend(r, last) {
     for (let i = 0; i < 2 && !heard; i++) {
       try {
         const res = await window.JundAttach.askFile(file, { system: 'You write down speech for a message box. Output ONLY the exact words spoken, in the language(s) spoken (Arabic in Arabic script, English in English), with normal punctuation. No notes, no quotes. If nothing clear was said, output nothing.\n' + vocab(), user: 'Write down everything said in this audio.', maxTokens: 6000 });
-        text = String(res.text || '').trim().replace(/^["“]|["”]$/g, ''); heard = true; failed = false;
+        text = unheard(String(res.text || '').trim().replace(/^["“]|["”]$/g, '')); heard = true; failed = false;
       } catch (e) { failed = true; r.err = e; }
     }
   } else {
@@ -253,6 +253,9 @@ async function stopAndSend(r, last) {
   ta.value = r.before.trim(); grow(ta); ta.focus();
   hint(L('I could not hear any words. Try again a little closer to the phone.', 'لم أسمع كلامًا. أعد المحاولة وقرّب الهاتف قليلًا.'));
 }
+// the server answers "no speech was heard" as a sentence: it must never land in his message
+const NOSPEECH = /لم يُسمع كلام في هذا التسجيل\.?\s*(—|-)?\s*No speech was heard in this recording\.?|No speech was heard in this recording\.?|لم يُسمع كلام في هذا التسجيل\.?|\[\[NOSPEECH\]\]/gi;
+const unheard = t => String(t || '').replace(NOSPEECH, '').replace(/\s{2,}/g, ' ').trim();
 function grow(t) { t.style.height = 'auto'; t.style.height = Math.min(180, t.scrollHeight) + 'px'; }
 function hint(t) { const h = $('#as-hint'); if (h) { h.textContent = t; setTimeout(() => { if (h.textContent === t) h.textContent = ''; }, 6000); } }
 

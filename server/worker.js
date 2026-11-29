@@ -258,7 +258,7 @@ async function askFile(req, env, h, ctx, direct) {
     if (!ATTACHMENT_MIME.test(mime)) return json({ error: 'Unsupported file type', code: 'bad' }, 400, h);
     if (blob.size > (mime === 'application/pdf' ? MAX_PDF : MAX_FILE)) return json({ error: 'Upload too large', code: 'toolong' }, 413, h);
     const name = String(b.name || blob.name || 'file').slice(0, 80);
-    const ask = { system: String(b.system || ''), json: !!b.json, maxTokens: Math.min(Number(b.maxTokens) || 8000, 16000), prefer: 'cf', direct };
+    const ask = { system: String(b.system || ''), json: !!b.json, maxTokens: Math.min(Number(b.maxTokens) || 8000, 16000), prefer: 'cf', direct, claude: b.assistant === true };
     const question = String(b.user || 'Describe this file.').slice(0, 300000);
     if (mime.startsWith('image/')) return AI.talk(env, ctx, h, { ...ask, user: question, images: [{ mime, data: b64(await blob.arrayBuffer()) }] });
     let content = '';
@@ -343,6 +343,94 @@ async function pushRoutes(req, env, h, path, url) {
   }
   return json({ error: 'not found' }, 404, h);
 }
+/* ---------- a daily ceiling on paid work (web searches), so a mistake or abuse cannot empty the credit ---------- */
+async function spend(env, kind, max) {
+  if (!env.PUSH) return true;
+  const k = `cap:${kind}:${new Date().toISOString().slice(0, 10)}`;
+  const n = Number(await env.PUSH.get(k)) || 0;
+  if (n >= max) return false;
+  await env.PUSH.put(k, String(n + 1), { expirationTtl: 3 * 86400 });
+  return true;
+}
+
+/* ---------- watches: "keep looking and tell me" — the server checks again every few hours and comes back with news ---------- */
+const devOk = d => /^[a-f0-9]{32}$/.test(d || '');
+async function watchRoutes(req, env, h, path, url, ctx) {
+  if (!env.PUSH) return json({ error: 'not set up' }, 501, h);
+  const origin = req.headers.get('origin') || '';
+  if (origin && h['Access-Control-Allow-Origin'] !== origin) return json({ error: 'forbidden' }, 403, h);
+  const b = req.method === 'POST' ? await req.json().catch(() => ({})) : {};
+  const dev = b.dev || url.searchParams.get('dev');
+  if (!devOk(dev)) return json({ error: 'bad' }, 400, h);
+  const key = 'w:' + dev, rec = await env.PUSH.get(key, 'json') || { watches: [], found: [] };
+  const save = async () => {
+    await env.PUSH.put(key, JSON.stringify(rec));
+    const idx = new Set(await env.PUSH.get('windex', 'json') || []);
+    if (rec.watches.length && !idx.has(dev)) { idx.add(dev); await env.PUSH.put('windex', JSON.stringify([...idx])); }
+  };
+  if (path === '/watch/add' && req.method === 'POST') {
+    if (!AI.claudeKey(env)) return json({ error: 'Following things up needs the Claude key.', code: 'noclaude' }, 501, h);
+    rec.watches = rec.watches.filter(w => w.until > Date.now());
+    if (rec.watches.length >= 3) return json({ error: 'You can follow up to 3 things at a time. Stop one first.', code: 'limit' }, 429, h);
+    const every = Math.max(4, Math.min(48, Number(b.every) || 8)), days = Math.max(1, Math.min(14, Number(b.days) || 7));
+    const w = { id: 'W' + Date.now().toString(36), q: String(b.q || '').slice(0, 600), what: String(b.what || '').slice(0, 300), lang: b.lang === 'en' ? 'en' : 'ar',
+      every, until: Date.now() + days * 864e5, next: Date.now() + every * 3600e3, last: String(b.first || '').slice(0, 1500), checks: 0 };
+    if (!w.q) return json({ error: 'empty', code: 'bad' }, 400, h);
+    if (/^[a-f0-9]{16,64}$/.test(b.pushId || '')) rec.pushId = b.pushId;
+    rec.watches.push(w); await save();
+    return json({ ok: true, watch: w }, 200, h);
+  }
+  if (path === '/watch/remove' && req.method === 'POST') {
+    rec.watches = rec.watches.filter(w => w.id !== b.id); await save();
+    return json({ ok: true }, 200, h);
+  }
+  if (path === '/watch/list') {
+    // what it found since "since" (the app shows these in the chat)
+    const since = Number(url.searchParams.get('since')) || 0;
+    return json({ watches: rec.watches.filter(w => w.until > Date.now()).map(({ id, q, what, every, until, next, checks }) => ({ id, q, what, every, until, next, checks })),
+      found: (rec.found || []).filter(f => f.at > since) }, 200, h);
+  }
+  return json({ error: 'not found' }, 404, h);
+}
+// one cron minute: at most 2 watches that are due (each is one web research with up to 3 searches)
+async function runWatches(env) {
+  if (!AI.claudeKey(env)) return;
+  const devs = await env.PUSH.get('windex', 'json') || [], keep = [];
+  let budget = 2;
+  for (const dev of devs) {
+    const key = 'w:' + dev, rec = await env.PUSH.get(key, 'json');
+    if (!rec) continue;
+    rec.watches = (rec.watches || []).filter(w => w.until > Date.now());
+    if (rec.watches.length) keep.push(dev);
+    let changed = false;
+    for (const w of rec.watches) {
+      if (budget <= 0 || w.next > Date.now()) continue;
+      if (!await spend(env, 'watch', 300)) { budget = 0; break; }
+      budget--; changed = true;
+      w.next = Date.now() + w.every * 3600e3; w.checks = (w.checks || 0) + 1;
+      const r = await AI.research(env, { question: w.q + (w.what ? `\nWhat counts as news for him: ${w.what}` : ''), lang: w.lang, previous: w.last, json: true, maxUses: 3 });
+      if (!r.ok || !r.data) continue;
+      if (r.data.news && r.data.summary) {
+        w.last = String(r.data.summary).slice(0, 1500);
+        const f = { id: w.id + '-' + w.checks, watch: w.id, q: w.q, at: Date.now(), headline: String(r.data.headline || '').slice(0, 140), text: w.last, sources: r.sources.slice(0, 5) };
+        rec.found = [...(rec.found || []), f].slice(-30);
+        // a notification now (browser / home-screen app); the Android app checks for news by itself
+        if (rec.pushId) {
+          const pr = await env.PUSH.get('s:' + rec.pushId, 'json');
+          if (pr) {
+            pr.reminders.push({ at: Date.now(), title: (w.lang === 'en' ? '🔎 News: ' : '🔎 جديد: ') + (f.headline || w.q).slice(0, 100), body: f.text.slice(0, 180), tag: 'watch-' + f.id, sent: false });
+            await env.PUSH.put('s:' + rec.pushId, JSON.stringify(pr));
+            const s = await sendPush(env, pr.sub).catch(() => null);
+            if (s?.ok) { pr.reminders[pr.reminders.length - 1].sent = true; await env.PUSH.put('s:' + rec.pushId, JSON.stringify(pr)); }
+          }
+        }
+      }
+    }
+    if (changed) await env.PUSH.put(key, JSON.stringify(rec));
+  }
+  if (keep.length !== devs.length) await env.PUSH.put('windex', JSON.stringify(keep));
+}
+
 /* ---------- home-screen widget: next prayer and upcoming items ---------- */
 async function widgetRoutes(req, env, h, path, url) {
   if (!env.PUSH) return json({ error: 'not set up' }, 501, h);
@@ -407,6 +495,7 @@ async function icsFeed(env, id) {
 // every minute: wake the phones that have a reminder due now
 async function cron(env) {
   if (!env.PUSH) return;
+  await runWatches(env).catch(e => console.log('watches failed', e?.message));
   const ids = await env.PUSH.get('index', 'json') || [], keep = [], now = Date.now();
   for (const id of ids) {
     const rec = await env.PUSH.get('s:' + id, 'json');
@@ -476,9 +565,20 @@ export default {
       uploads: { pdf: MAX_PDF, other: MAX_FILE },
     }, 200, h);
     if (path.startsWith('/push/')) return pushRoutes(req, env, h, path, url);
+    if (path.startsWith('/watch/')) return watchRoutes(req, env, h, path, url, ctx);
     if (path === '/widget' || path.startsWith('/widget/')) return widgetRoutes(req, env, h, path, url);
     if (req.method === 'GET' && /^\/ics\/[a-f0-9]{16,64}\.ics$/.test(path)) return icsFeed(env, path.slice(5, -4));
     if (origin && h['Access-Control-Allow-Origin'] !== origin) return json({ error: 'forbidden' }, 403, h);
+
+    /* ----- look something up on the web now (prices, offers, places, news) ----- */
+    if (path === '/research' && req.method === 'POST') {
+      const b = await req.json().catch(() => ({}));
+      const q = String(b.q || '').trim().slice(0, 600); if (!q) return json({ error: 'empty', code: 'bad' }, 400, h);
+      if (!await spend(env, 'research', 400)) return json({ error: 'Daily web search limit reached. Try again tomorrow.', code: 'limit' }, 429, h);
+      const r = await AI.research(env, { question: q, lang: b.lang === 'en' ? 'en' : 'ar', context: String(b.context || '').slice(0, 4000) });
+      if (!r.ok) return json({ error: r.code === 'noclaude' ? 'Web search needs the Claude key.' : 'The web search did not answer. Try again.', code: r.code || 'ai_busy', detail: r.detail }, r.code === 'noclaude' ? 501 : 502, h);
+      return json({ text: r.text, sources: r.sources, searches: r.searches }, 200, h);
+    }
 
     /* ----- paste any link → the recording or the page's words, for notes (link.js) ----- */
     if (path === '/link') return linkRoute(req, env, h, !!origin && h['Access-Control-Allow-Origin'] === origin);

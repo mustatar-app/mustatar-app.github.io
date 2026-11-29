@@ -33,13 +33,37 @@ async function claudeWrite(env, { system, user, images, wantJson, maxTokens }) {
   const r = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST', signal: AbortSignal.timeout(90000),
     headers: { 'content-type': 'application/json', 'x-api-key': claudeKey(env), 'anthropic-version': '2023-06-01' },
-    body: JSON.stringify({ model: env.CLAUDE_MODEL || CLAUDE_MODEL, max_tokens: Math.max(256, Math.min(Number(maxTokens) || 4000, 8000)), ...(sys ? { system: sys } : {}), messages: [{ role: 'user', content }] }),
+    // Haiku 5.5 thinks first, and its thinking counts toward max_tokens: give the thinking its own room on top of the answer
+    body: JSON.stringify({ model: env.CLAUDE_MODEL || CLAUDE_MODEL, max_tokens: Math.max(256, Math.min(Number(maxTokens) || 4000, 12000)) + 10000, ...(sys ? { system: sys } : {}), messages: [{ role: 'user', content }] }),
   });
   if (!r.ok) return { ok: false, status: r.status, detail: (await r.text().catch(() => '')).slice(0, 300) };
   const j = await r.json().catch(() => ({}));
   let text = (j.content || []).filter(c => c.type === 'text').map(c => c.text).join('');
   if (wantJson) { const a = text.indexOf('{'), b = text.lastIndexOf('}'); if (a >= 0 && b > a) text = text.slice(a, b + 1); }
   return { ok: true, text, finish: j.stop_reason === 'max_tokens' ? 'MAX_TOKENS' : 'STOP', usage: j.usage || {} };
+}
+/* ---------- the assistant looks things up on the web (Claude web search: $10 per 1,000 searches + words) ---------- */
+export async function research(env, { question, lang = 'ar', context = '', previous = '', json: wantJson = false, maxUses = 4 }) {
+  if (!claudeKey(env)) return { ok: false, code: 'noclaude' };
+  const sys = `You are Mustatar's research assistant for a student in Makkah, Saudi Arabia (unless he says another place). Search the web, then answer in ${lang === 'ar' ? 'Arabic' : 'English'}: short, practical, with real numbers (prices with currency, dates, sizes), the best 3–5 options as a short list with where to get each, and one clear recommendation. Say plainly when something is out of stock or could not be confirmed. No filler.` +
+    (wantJson ? `\nReply with JSON only: {"news": true or false (true only if there is something new or better than PREVIOUS FINDING), "summary": "the answer, short", "headline": "one line for a notification"}` : '');
+  const user = (context ? `CONTEXT:\n${context}\n\n` : '') + (previous ? `PREVIOUS FINDING (what he already knows):\n${previous}\n\n` : '') + `REQUEST: ${question}`;
+  const r = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST', signal: AbortSignal.timeout(120000),
+    headers: { 'content-type': 'application/json', 'x-api-key': claudeKey(env), 'anthropic-version': '2023-06-01' },
+    body: JSON.stringify({ model: env.CLAUDE_MODEL || CLAUDE_MODEL, max_tokens: 14000, system: sys, messages: [{ role: 'user', content: user }],
+      tools: [{ type: 'web_search_20250305', name: 'web_search', max_uses: maxUses }] }),
+  }).catch(() => null);
+  if (!r || !r.ok) return { ok: false, status: r?.status || 504, detail: r ? (await r.text().catch(() => '')).slice(0, 300) : 'timeout' };
+  const j = await r.json().catch(() => ({}));
+  let text = (j.content || []).filter(c => c.type === 'text').map(c => c.text).join('').trim();
+  const sources = [], seen = new Set();
+  for (const c of j.content || []) for (const ci of c.citations || []) if (ci.url && !seen.has(ci.url)) { seen.add(ci.url); sources.push({ url: ci.url, title: String(ci.title || ci.url).slice(0, 120) }); }
+  if (!sources.length) for (const c of j.content || []) if (c.type === 'web_search_tool_result' && Array.isArray(c.content)) for (const x of c.content.slice(0, 5)) if (x.url && !seen.has(x.url)) { seen.add(x.url); sources.push({ url: x.url, title: String(x.title || x.url).slice(0, 120) }); }
+  let data = null;
+  if (wantJson) { const a = text.indexOf('{'), b = text.lastIndexOf('}'); try { data = JSON.parse(text.slice(a, b + 1)); } catch {} }
+  const searches = Number(j.usage?.server_tool_use?.web_search_requests) || 0;
+  return { ok: !!text, text, data, sources: sources.slice(0, 8), searches, usage: j.usage || {} };
 }
 export const groqKey = env => String(env.GROQ_API_KEY || env.GROQ_FREE_API_KEY || '').trim();
 export const ready = env => !!(env.AI || groqKey(env));
@@ -321,13 +345,13 @@ const textOf = j => { const c = j?.choices?.[0]; return { text: c?.message?.cont
 
 // prefer: 'cf' for notes, long text and pages; 'groq' for the assistant and voice, which must answer fast.
 // formatResult: when set, the whole answer is checked first (for page reading) and a bad one counts as a failure.
-export async function talk(env, ctx, h, { system = '', user = '', images = [], json: wantJson = false, maxTokens = 8000, prefer = 'cf', stream = true, formatResult, direct = false, prefix = '', think = false, paidPlan = false }) {
+export async function talk(env, ctx, h, { system = '', user = '', images = [], json: wantJson = false, maxTokens = 8000, prefer = 'cf', stream = true, formatResult, direct = false, prefix = '', think = false, paidPlan = false, claude = false }) {
   const tally = new Tally();
   const inTok = estTokens(system) + estTokens(user) + images.length * 1100;
   const streaming = stream && !formatResult;
   const order = prefer === 'groq' ? ['groq', 'cf'] : ['cf', 'groq'];
   // the assistant's jobs (chat, plans, check-in, translations) go to Claude first when its key is there
-  if (prefer === 'groq' && claudeKey(env) && !env.CLAUDE_OFF) {
+  if ((prefer === 'groq' || claude) && claudeKey(env) && !env.CLAUDE_OFF) {
     try {
       const c = await claudeWrite(env, { system, user, images, wantJson, maxTokens });
       if (c.ok && c.text) {

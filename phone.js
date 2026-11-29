@@ -444,5 +444,11 @@ if (window.MustatarAndroid) {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { tick(false); paintFitHome(); } });
   window.addEventListener('mustatar-screen', () => { settingsCard(); paintFitHome(); paintFolderCards(); });
 }
-window.JundPhone = { folderScan, folderTake, prayerAlarms, pushWidgets, widgetData, calRefresh, fitRead, paintFitHome, previewWidgets: () => N()?.ask?.({ action: 'widgetPreview' }, 30000) };
+// the Android app checks every ~2 hours whether a follow-up found news (browsers get a push instead)
+async function watchCheck(dev) {
+  if (!N()?.ask) return;
+  try { const base = (await (await fetch('server.json', { cache: 'no-cache' })).json()).url; await N().ask({ action: 'watchSet', base, dev }, 4000); } catch {}
+}
+if (store.get('watchDev')) setTimeout(() => watchCheck(store.get('watchDev')), 4000);
+window.JundPhone = { watchCheck, folderScan, folderTake, prayerAlarms, pushWidgets, widgetData, calRefresh, fitRead, paintFitHome, previewWidgets: () => N()?.ask?.({ action: 'widgetPreview' }, 30000) };
 })();

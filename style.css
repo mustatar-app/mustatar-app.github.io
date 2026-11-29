@@ -2352,3 +2352,36 @@ body.sr-open { overflow: hidden; }
 .gl-flowd summary { cursor: pointer; color: var(--accent); font-weight: 600; padding: 6px 0; }
 .gl-first { padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, #4fd18b 14%, var(--surface)); margin-bottom: 10px; }
 .hb-topbtns { display: flex; gap: 6px; align-items: center; }
+/* Adhkar */
+#screen-adhkar { padding-bottom: 120px; }
+.az-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 6px 0 12px; }
+.az-title { flex: 1; text-align: center; font-size: 1.05rem; }
+.az-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(98px, 1fr)); gap: 8px; margin-bottom: 14px; }
+.az-tile { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 6px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); }
+.az-tile .az-ic { font-size: 1.5rem; } .az-tile b { font-size: .86rem; } .az-tile small { color: var(--ink-2); font-size: .72rem; }
+.az-tile.done { border-color: color-mix(in srgb, #4fd18b 60%, var(--line)); background: color-mix(in srgb, #4fd18b 10%, var(--surface)); }
+#az-q { width: 100%; box-sizing: border-box; margin-bottom: 8px; }
+.az-all { display: flex; flex-direction: column; max-height: 46vh; overflow: auto; border: 1px solid var(--line); border-radius: 14px; }
+.az-row { text-align: right; padding: 11px 14px; background: none; border: 0; border-bottom: 1px solid var(--line); color: var(--ink); font-size: .92rem; }
+.az-row:last-child { border-bottom: 0; }
+.az-bar { height: 5px; border-radius: 99px; background: var(--surface-2); overflow: hidden; } .az-bar i { display: block; height: 100%; background: #4fd18b; transition: width .3s; }
+.az-count { text-align: center; margin: 4px 0 10px; }
+.az-list { display: flex; flex-direction: column; gap: 10px; }
+.az-card { position: relative; padding: 16px 16px 14px; border-radius: 18px; border: 1px solid var(--line); background: var(--surface); transition: opacity .25s; }
+.az-card.done { opacity: .45; }
+.az-text { margin: 0 0 12px; font-family: "Amiri", "Scheherazade New", "Noto Naskh Arabic", serif; font-size: 1.25rem; line-height: 2.05; white-space: pre-wrap; }
+.az-tap { display: block; margin-inline-start: auto; min-width: 64px; height: 44px; padding: 0 16px; border-radius: 99px; border: 0; background: var(--accent); color: var(--on-accent, #fff); font-size: 1.1rem; font-weight: 700; }
+.az-card.done .az-tap { background: #4fd18b; }
+.az-notes { margin-top: 14px; color: var(--ink-2); font-size: .85rem; line-height: 1.8; } .az-notes summary { cursor: pointer; color: var(--accent); font-weight: 600; }
+.az-home { display: flex; align-items: center; gap: 10px; width: 100%; padding: 12px 14px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); text-align: start; }
+.az-home b { flex: 1; } .az-home small { color: var(--ink-2); } .az-home .az-chev { color: var(--ink-2); font-size: 1.2rem; }
+[dir="ltr"] .az-home .az-chev { transform: scaleX(-1); }
+/* Today, his way */
+.hm-edit-row { display: flex; justify-content: center; margin: -4px 0 12px; }
+.hm-edit { font-size: .82rem; color: var(--ink-2) !important; }
+.he-row { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 8px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.he-mv { display: flex; gap: 4px; } .he-sub { grid-column: 1 / -1; padding-inline-start: 26px; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .88rem; }
+.he-dlg { max-width: 480px; width: calc(100vw - 32px); }
+.ov-card { padding: 12px 14px; border-radius: 16px; border: 1px dashed var(--line); background: var(--surface); }
+.ov-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; text-align: center; }
+.ov-grid span { display: flex; flex-direction: column; } .ov-grid b { font-size: 1.1rem; } .ov-grid small { color: var(--ink-2); font-size: .7rem; }

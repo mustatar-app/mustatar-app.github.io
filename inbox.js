@@ -100,6 +100,9 @@ function badge() {
   const b = $('#top-bell'); if (!b) return;
   const n = upcoming(3).length + missed().length;
   b.querySelector('i').textContent = n ? (n > 9 ? '9+' : n) : '';
+  // the bell is folded into the menu: a dot on ☰ and the count beside "Reminders"
+  const dot = document.querySelector('#dr-open'); if (dot) dot.classList.toggle('has-dot', n > 0);
+  const c = document.querySelector('#dr-bell'); if (c) c.textContent = n ? String(n > 9 ? '9+' : n) : '';
 }
 
 /* ---------- the screen ---------- */

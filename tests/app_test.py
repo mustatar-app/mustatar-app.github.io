@@ -138,7 +138,7 @@ async def main():
         check(await page.evaluate("document.querySelectorAll('.tabbar button').length === 5 && getComputedStyle(document.querySelector('.tabbar')).display !== 'none'"), "the bottom bar shows Today, Notes, ＋, Calendar and Me")
         await page.evaluate("document.querySelector('#tab-plus').click()")
         await page.wait_for_timeout(400)
-        check(await page.evaluate("!!document.querySelector('.px.in') && document.querySelectorAll('.px .mx-row').length === 14 && !!document.querySelector('.px [data-k=note]') && !!document.querySelector('.px [data-k=studio]') && !!document.querySelector('.px [data-k=timer]') && !!document.querySelector('.px [data-k=count]')"), "＋ opens the sheet: Note and five other ways to capture, Studio, five ways to plan (with Timer and Countdown)")
+        check(await page.evaluate("!!document.querySelector('.px.in') && document.querySelectorAll('.px .px-big').length === 4 && document.querySelectorAll('.px .mx-row').length === 10 && !!document.querySelector('.px [data-k=note]') && !!document.querySelector('.px [data-k=studio]') && !!document.querySelector('.px [data-k=timer]') && !!document.querySelector('.px [data-k=count]')"), "＋ opens the sheet: four big buttons (record, photo, note, file), the rest under More (with Studio, Timer and Countdown)")
         await page.evaluate("JundNav.closeSheet()")
         await page.wait_for_timeout(300)
         await page.evaluate("document.querySelector('.tabbar [data-nav=\"me\"]').click()")

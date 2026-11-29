@@ -102,6 +102,7 @@ async def run(p, lang):
         await reset("assistant")
         before = len(errs)
         await pg.click("#tab-plus"); await pg.wait_for_timeout(300)
+        await pg.evaluate("document.querySelector('.px-more') && (document.querySelector('.px-more').open = true)")
         try:
             await pg.locator(f'.px [data-k="{k}"]').click(timeout=3000); await pg.wait_for_timeout(500); clicked += 1
         except Exception as e:

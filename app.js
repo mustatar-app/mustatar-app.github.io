@@ -364,7 +364,7 @@ function renderPaletteSettings() {
 }
 
 /* ---------- navigation ---------- */
-const SCREENS = ['new', 'result', 'library', 'calendar', 'studio', 'settings', 'assistant', 'recordings', 'pending', 'inbox', 'me', 'habits', 'goals', 'adhkar'];
+const SCREENS = ['new', 'result', 'library', 'calendar', 'studio', 'settings', 'assistant', 'recordings', 'pending', 'inbox', 'me', 'habits', 'goals', 'adhkar', 'islam'];
 /* the phone's back button (and the browser's): goes back through the screens like other apps; tabs go back to Today;
    an open sheet or window closes first; on Today, a second press leaves the app */
 const TABS = ['assistant', 'library', 'calendar', 'me'];
@@ -427,7 +427,7 @@ window.JundHardBack = () => {
 function show(name) {
   remember(name); screenNow = name;
   for (const s of SCREENS) { const el = $('#screen-' + s); if (el) el.hidden = s !== name; }
-  const tab = name === 'result' || name === 'new' ? 'library' : name === 'habits' || name === 'goals' ? 'calendar' : ['settings', 'studio', 'recordings', 'pending', 'inbox'].includes(name) ? 'me' : name;
+  const tab = name === 'result' || name === 'new' ? 'library' : name === 'habits' || name === 'goals' ? 'calendar' : ['settings', 'studio', 'recordings', 'pending', 'inbox', 'adhkar', 'islam'].includes(name) ? 'me' : name;
   document.body.classList.toggle('on-home', name === 'assistant'); document.body.dataset.screen = name;
   noteUse(name);
   window.dispatchEvent(new Event('mustatar-screen'));
@@ -3425,18 +3425,19 @@ applyTextSize();
 /* Today, his way: every part can be shown or hidden, and moved up or down (Settings, or "Customise this page" on Today) */
 const HOME_PARTS = () => {
   const A = window.ZadLang === 'ar';
-  return { upnext: [A ? 'التالي: الصلوات وجدولك' : 'Up next: prayers and your schedule', [['prayer', A ? 'خط أوقات الصلاة' : 'Prayer times line'], ['sched', A ? 'جدولك' : 'Your schedule'], ['count', A ? 'العدّ التنازلي' : 'Countdown']]],
+  return { overview: [A ? 'نظرة عامة على يومك' : 'Your day at a glance'],
+    upnext: [A ? 'جدولك والعدّ التنازلي' : 'Your schedule and countdown', [['sched', A ? 'جدولك' : 'Your schedule'], ['count', A ? 'العدّ التنازلي' : 'Countdown']]],
     adhkar: [A ? 'الأذكار في وقتها (الصباح والمساء)' : 'Adhkar at their time (morning, evening)'], goal: [A ? 'أهم شيء اليوم من أهدافك' : 'Most important today, from your goals'],
-    habits: [A ? 'عاداتك' : 'Your habits'], overview: [A ? 'نظرة عامة (تجريبي)' : 'Overview (draft)'], tiles: [A ? 'أزرار سريعة: ملاحظة، ملاحظاتي، الاستوديو، تسجيل' : 'Quick buttons: note, my notes, Studio, record'] };
+    habits: [A ? 'عاداتك' : 'Your habits'], remind: [A ? 'تذكرة اليوم (آية أو حديث)' : 'Today\'s reminder (a verse or hadith)'], tiles: [A ? 'أزرار سريعة: ملاحظة، ملاحظاتي، الاستوديو، تسجيل' : 'Quick buttons: note, my notes, Studio, record'] };
 };
 function homeEditor(box) {
   const A = window.ZadLang === 'ar';
-  const show = { prayer: true, sched: true, habits: true, count: true, adhkar: true, goal: true, tiles: true, overview: false, ...(store.get('homeShow', {}) || {}) };
-  const ALL = ['upnext', 'adhkar', 'goal', 'habits', 'overview', 'tiles'];
+  const show = window.JundHomeShow ? window.JundHomeShow() : {};
+  const ALL = ['overview', 'upnext', 'adhkar', 'goal', 'habits', 'remind', 'tiles'];
   const ord = (store.get('homeOrder', []) || []).filter(k => ALL.includes(k)); const order = [...ord, ...ALL.filter(k => !ord.includes(k))];
   const P = HOME_PARTS();
   box.innerHTML = order.map((k, i) => `<div class="he-row" data-k="${k}">
-      <label class="check he-main"><input type="checkbox" data-hs="${k === 'upnext' ? '' : k}" ${k === 'upnext' ? 'checked disabled' : show[k] ? 'checked' : ''}> ${P[k][0]}</label>
+      <label class="check he-main"><input type="checkbox" data-hs="${k}" ${show[k] ? 'checked' : ''}> ${P[k][0]}</label>
       <span class="he-mv"><button type="button" class="ghost small" data-up="${i}" ${i ? '' : 'disabled'} aria-label="${A ? 'إلى أعلى' : 'Move up'}">↑</button><button type="button" class="ghost small" data-dn="${i}" ${i < order.length - 1 ? '' : 'disabled'} aria-label="${A ? 'إلى أسفل' : 'Move down'}">↓</button></span>
       ${P[k][1] ? `<div class="he-sub">${P[k][1].map(([s, t]) => `<label class="check"><input type="checkbox" data-hs="${s}" ${show[s] ? 'checked' : ''}> ${t}</label>`).join('')}</div>` : ''}</div>`).join('');
   const redo = () => { window.JundAssistant?.home?.(); window.JundFeatures?.renderHabits?.(); homeEditor(box); };
@@ -3449,9 +3450,11 @@ function paintHomeShow() { const box = $('#home-show'); if (box) homeEditor(box)
 window.JundHomeEdit = () => {
   const A = window.ZadLang === 'ar';
   const d = document.createElement('dialog'); d.className = 'cf-dlg he-dlg'; d.dir = A ? 'rtl' : 'ltr'; d.setAttribute('data-noi18n', '');
-  d.innerHTML = `<b class="cf-t">${A ? 'صفحة اليوم كما تريد' : 'Today, your way'}</b><p class="muted fine">${A ? 'اختر ما يظهر، وحرّكه بالسهمين.' : 'Choose what shows, and move it with the arrows.'}</p><div class="hs-grid" id="he-box"></div><div class="cf-b"><button type="button" class="primary" id="he-ok">${A ? 'تم' : 'Done'}</button></div>`;
+  d.innerHTML = `<b class="cf-t">${A ? 'صفحة اليوم كما تريد' : 'Today, your way'}</b><p class="muted fine">${A ? 'أوقات الصلاة في الأعلى ثم المحادثة. اختر ما يظهر تحت المحادثة، ورتّبه بالسهمين.' : 'Prayer times on top, then the chat. Choose what shows under the chat, and order it with the arrows.'}</p>
+    <label class="check"><input type="checkbox" id="he-pt" ${(window.JundHomeShow?.() || {}).pt !== false ? 'checked' : ''}> ${A ? 'أوقات الصلاة في الأعلى' : 'Prayer times on top'}</label><div class="hs-grid" id="he-box"></div><div class="cf-b"><button type="button" class="primary" id="he-ok">${A ? 'تم' : 'Done'}</button></div>`;
   document.body.appendChild(d); d.showModal(); d.addEventListener('close', () => { d.remove(); paintHomeShow(); });
   homeEditor(d.querySelector('#he-box')); d.querySelector('#he-ok').onclick = () => d.close();
+  d.querySelector('#he-pt').onchange = e => { store.set('homeShow', { ...(store.get('homeShow', {}) || {}), pt: e.target.checked }); window.JundAssistant?.home?.(); };
 };
 paintHomeShow();
 // the Android app tells the phone's text size (it no longer enlarges the page by itself, so screens do not break)
@@ -3593,6 +3596,7 @@ async function receiveShared() {
   if (view === 'alarm') setTimeout(() => window.JundAlarm?.open(), 600);
   if (view === 'habits') setTimeout(() => show('habits'), 0);
   if (view === 'adhkar') setTimeout(() => window.JundAdhkar?.open(), 300);
+  if (view === 'islam') setTimeout(() => window.JundIslam?.open(), 300);
   if (u.search) history.replaceState(null, '', location.pathname);
 }
 

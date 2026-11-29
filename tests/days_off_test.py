@@ -29,7 +29,7 @@ async def main():
         await pg.evaluate(f"JN.callServer = async () => ({{ stop: 'STOP', text: {json.dumps(json.dumps(reply2, ensure_ascii=False))} }}); 1")
         await pg.fill("#as-text", "احذف درس المصطلح والواجب"); await pg.click("#as-send"); await pg.wait_for_timeout(800)
         cf = await pg.evaluate("document.querySelector('.cf-dlg[open]')?.innerText || ''")
-        check("أنفّذ هذه التغييرات (2)" in cf and "نهائيًا" in cf, f"one Arabic confirmation lists both changes: {cf[:80]!r}")
+        check(("أنفّذ هذه التغييرات (2)" in cf or "أنفّذ هذه التغييرات (٢)" in cf) and "نهائيًا" in cf, f"one Arabic confirmation lists both changes: {cf[:80]!r}")
         await pg.click(".cf-dlg [data-v='1']"); await pg.wait_for_timeout(600)
         check(await pg.evaluate("JundCal.events().length") == 0, "after 'Do it' both are deleted")
         await pg.click("#toast button, .toast button"); await pg.wait_for_timeout(400)

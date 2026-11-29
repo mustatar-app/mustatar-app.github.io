@@ -217,7 +217,7 @@ function nowSet() {
 }
 function paintToday() {
   const host = document.getElementById('az-today'); if (!host) return;
-  const show = (store.get('homeShow', {}) || {}).adhkar !== false;
+  const show = (window.JundHomeShow ? window.JundHomeShow() : (store.get('homeShow', {}) || {})).adhkar !== false;
   const which = nowSet(), p = prog(), st = which && p.sets[which];
   if (!show || !which || st?.done) { host.hidden = true; return; }
   const f = FEATURED.find(x => x.id === which);

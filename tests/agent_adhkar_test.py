@@ -6,12 +6,12 @@ from playwright.async_api import async_playwright
 BASE = sys.argv[1] if len(sys.argv) > 1 else 'http://localhost:8765/'
 fails = []
 def check(ok, w): print(("PASS " if ok else "FAIL ") + w); (None if ok else fails.append(w))
-TIMES = "JundFeatures.timesFor = () => { const h = new Date().getHours(); const p = n => String(n).padStart(2, '0'); return { Fajr: p(Math.max(0, h - 1)) + ':00', Dhuhr: p(Math.min(23, h + 2)) + ':00', Asr: '23:30', Maghrib: '23:40', Isha: '23:50' }; }; 1"
+TIMES = "JundFeatures.timesFor = () => ({ Fajr: '00:00', Dhuhr: '23:58', Asr: '23:59', Maghrib: '23:59', Isha: '23:59' }); 1"   # a whole-day morning, so the test passes at any hour
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(args=["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"])
         c = await b.new_context(service_workers="block", permissions=["microphone"], viewport={"width": 412, "height": 900})
-        await c.add_init_script("if (!sessionStorage.x) { sessionStorage.x = 1; localStorage.clear(); localStorage.setItem('jn_uiLang', JSON.stringify('ar')); localStorage.setItem('jn_welcomed','true'); localStorage.setItem('jn_opened','true'); }")
+        await c.add_init_script("if (!sessionStorage.x) { sessionStorage.x = 1; localStorage.clear(); localStorage.setItem('jn_uiLang', JSON.stringify('ar')); localStorage.setItem('jn_welcomed','true'); localStorage.setItem('jn_opened','true'); localStorage.setItem('jn_homeV','3'); localStorage.setItem('jn_homeShow', JSON.stringify({adhkar:true})); }")
         pg = await c.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
         await pg.goto(BASE); await pg.wait_for_timeout(1500)
         # 1. a cut-off answer is retried once, quietly
@@ -69,7 +69,7 @@ async def main():
             await dn.click(); await pg.wait_for_timeout(120)
         await pg.click('#he-ok'); await pg.wait_for_timeout(300)
         order = await pg.evaluate("[...document.querySelectorAll('#screen-assistant [data-home]')].map(e => e.dataset.home)")
-        check(order[-1] == 'adhkar' and await pg.evaluate("document.querySelector('#hm-tiles').hidden"), f"Today can be rearranged and parts hidden ({order})")
+        check(order[-1] == 'adhkar' and not await pg.evaluate("document.querySelector('#hm-tiles').hidden"), f"Today can be rearranged and parts turned on ({order})")
         check(not errs, f"no page errors {errs[:2]}")
         await b.close()
 asyncio.run(main())

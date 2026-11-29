@@ -45,7 +45,7 @@ function build() {
         <button type="button" class="dr-item" data-nav-to="goals"><span class="dr-ic">${svg('<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1" fill="currentColor"/>')}</span><span class="dr-t">${L('Goals & priorities', 'الأهداف والأولويات')}</span></button>
         <button type="button" class="dr-item" data-nav-to="habits"><span class="dr-ic">${svg(IC.habit)}</span><span class="dr-t">${L('Habit tracker & coach', 'العادات والمدرّب')}</span><small id="dr-hab"></small></button>
         <button type="button" class="dr-item" id="dr-checkin"><span class="dr-ic">${svg(IC.mic || IC.habit)}</span><span class="dr-t">${L('Self-review', 'محاسبة النفس')}</span></button>
-        <button type="button" class="dr-item" data-nav-to="inbox"><span class="dr-ic">${svg(IC.bell)}</span><span class="dr-t">${L('Reminders', 'التذكيرات')}</span></button>
+        <button type="button" class="dr-item" data-nav-to="inbox"><span class="dr-ic">${svg(IC.bell)}</span><span class="dr-t">${L('Reminders', 'التذكيرات')}</span><small id="dr-bell"></small></button>
         <button type="button" class="dr-item" data-nav-to="studio"><span class="dr-ic dr-ic-studio">${svg(IC.studio)}</span><span class="dr-t">${L('Studio', 'الاستوديو')}</span><small class="dr-hint">${L('posts & stories', 'منشورات وستوري')}</small></button>
       </nav>
       <div class="dr-scroll">
@@ -80,6 +80,7 @@ function build() {
 }
 
 async function fill() {
+  window.JundInbox?.badge?.();
   { const hs = window.JundHabits?.all() || [], d = new Date(), t = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, e = $('#dr-hab', el); if (e) e.textContent = hs.length ? `${hs.filter(h => h.days?.[t]).length}/${hs.length}` : ''; }
   window.JundPending?.count().then(n => { const e = $('#dr-left', el); if (e) e.textContent = n || ''; }).catch(() => {});
   window.JundRecs?.summary().then(s => { const e = $('#dr-recs', el); if (e) e.textContent = s.left.length ? s.left.length + ' left' : ''; }).catch(() => {});

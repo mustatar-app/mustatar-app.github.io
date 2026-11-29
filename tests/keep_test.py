@@ -35,7 +35,7 @@ def fake():
 
 async def ctx(b, lang="en", extra=""):
     c = await b.new_context(viewport={"width": 412, "height": 915}, is_mobile=True, has_touch=True, service_workers="block", permissions=["microphone"])
-    await c.add_init_script(f"localStorage.setItem('jn_uiLang', JSON.stringify('{lang}'));localStorage.setItem('jn_welcomed','true');localStorage.setItem('jn_opened','true');localStorage.setItem('jn_plan',JSON.stringify('basic'));{extra}")
+    await c.add_init_script(f"localStorage.setItem('jn_uiLang', JSON.stringify('{lang}'));localStorage.setItem('jn_welcomed','true');localStorage.setItem('jn_opened','true');localStorage.setItem('jn_homeV','3');localStorage.setItem('jn_homeShow',JSON.stringify({{upnext:true,habits:true,tiles:true,adhkar:true,goal:true}}));localStorage.setItem('jn_plan',JSON.stringify('basic'));{extra}")
     await c.route("**/api.aladhan.com/**", lambda r: r.abort())
     await c.route("**/*workers.dev/**", fake())
     return c

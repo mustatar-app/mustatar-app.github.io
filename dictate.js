@@ -263,7 +263,8 @@ async function stopAndSend(r, last) {
 const NOSPEECH = /لم يُسمع كلام في هذا التسجيل\.?\s*(—|-)?\s*No speech was heard in this recording\.?|No speech was heard in this recording\.?|لم يُسمع كلام في هذا التسجيل\.?|\[\[NOSPEECH\]\]/gi;
 const unheard = t => String(t || '').replace(NOSPEECH, '').replace(/\s{2,}/g, ' ').trim();
 function grow(t) { t.style.height = 'auto'; t.style.height = Math.min(180, t.scrollHeight) + 'px'; }
-function hint(t) { const h = $('#as-hint'); if (h) { h.textContent = t; setTimeout(() => { if (h.textContent === t) h.textContent = ''; }, 6000); } }
+let hintN = 0;
+function hint(t) { const h = $('#as-hint'); if (h) { h.textContent = t; const n = ++hintN; setTimeout(() => { if (n === hintN) h.textContent = ''; }, 6000); } }
 
 function settingsCard() {
   const fine = document.querySelector('#screen-settings > p.fine'); if (!fine || $('#vw-card')) return;

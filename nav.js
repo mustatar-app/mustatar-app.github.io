@@ -10,6 +10,7 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 
 const IC = {
+  islam: '<path d="M4 20V11l8-6 8 6v9z"/><path d="M12 5V2.5"/><path d="M9.5 20v-4a2.5 2.5 0 0 1 5 0v4"/>',
   adhkar: '<path d="M12 3v2M7 6l1 1.7M17 6l-1 1.7"/><circle cx="12" cy="14" r="6"/><circle cx="12" cy="14" r="1.5"/>',
   goal: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1"/>',
   rec: '<circle cx="12" cy="12" r="4" fill="#E5484D" stroke="none"/><circle cx="12" cy="12" r="8"/>',
@@ -55,29 +56,26 @@ function buildSheet() {
   sheet.className = 'px'; sheet.hidden = true; sheet.setAttribute('data-noi18n', ''); sheet.dir = AR ? 'rtl' : 'ltr';
   sheet.innerHTML = `<div class="px-panel" role="dialog" aria-modal="true" aria-label="${L('Add', 'إضافة')}">
     <div class="px-grip"></div>
-    <div class="mx-h">${L('Capture', 'التقاط')}</div>
+    <div class="px-bigs">
+      <button type="button" class="px-big" data-k="rec"><span class="px-bi">${svg('rec')}</span><b>${L('Record', 'سجّل')}</b></button>
+      <button type="button" class="px-big" data-k="scan"><span class="px-bi">${svg('scan')}</span><b>${L('Photo', 'صوّر')}</b></button>
+      <button type="button" class="px-big" data-k="note"><span class="px-bi">${svg('note')}</span><b>${L('Note', 'ملاحظة')}</b></button>
+      <button type="button" class="px-big" data-k="up"><span class="px-bi">${svg('up')}</span><b>${L('File', 'ملف')}</b></button>
+    </div>
+    <p class="muted fine px-tip">${L('Or just tell Mustatar on Today: “remind me…”, “add a habit…”, “set an alarm…”.', 'أو قلها لمستطر في صفحة اليوم: «ذكّرني…»، «أضف عادة…»، «اضبط منبّهًا…».')}</p>
+    <details class="px-more"><summary>${L('More', 'المزيد')}</summary>
     <div class="mx-group">
-      ${row('note', L('Note', 'ملاحظة'), L('A quick note, list or voice note', 'ملاحظة سريعة أو قائمة أو ملاحظة صوتية'))}
-      ${row('rec', L('Record', 'تسجيل'), L('Meeting, lesson or a thought', 'اجتماع أو درس أو فكرة'))}
-      ${row('up', L('Upload a file', 'رفع ملف'), L('Audio, video, PDF or text', 'صوت أو فيديو أو PDF أو نص'))}
-      ${row('scan', L('Scan pages', 'تصوير صفحات'), L('Book pages or a whiteboard', 'صفحات كتاب أو سبّورة'))}
       ${row('yt', L('YouTube link', 'رابط يوتيوب'), '')}
       ${row('paste', L('Paste text', 'لصق نص'), '')}
-    </div>
-    <div class="mx-h">${L('Create', 'إنشاء')}</div>
-    <div class="mx-group">
       ${row('studio', L('Post or story', 'منشور أو ستوري'), L('Studio: text on photos and videos', 'الاستوديو: نص على الصور والفيديو'))}
-    </div>
-    <div class="mx-h">${L('Plan', 'تخطيط')}</div>
-    <div class="mx-group">
       ${row('task', L('Task or reminder', 'مهمة أو تذكير'), '')}
       ${row('habit', L('Habit', 'عادة'), '')}
       ${row('focus', L('Focus session', 'جلسة تركيز'), '')}
-      ${row('alarm', L('Alarm', 'منبّه'), L('Wake up, prayer, study — rings even when the app is closed', 'للاستيقاظ والصلاة والمذاكرة — يرن حتى والتطبيق مغلق'))}
+      ${row('alarm', L('Alarm', 'منبّه'), L('Rings even when the app is closed', 'يرن حتى والتطبيق مغلق'))}
       ${row('lock', L('Focus lock', 'قفل التركيز'), L('Stay in Mustatar, phone silent', 'ابقَ في مستطر والهاتف صامت'))}
       ${row('timer', L('Timer or stopwatch', 'مؤقت أو ساعة إيقاف'), '')}
       ${row('count', L('Countdown', 'عدّ تنازلي'), L('Ramadan, Eid, exams, your own dates', 'رمضان والعيد والاختبارات ومناسباتك'))}
-    </div>
+    </div></details>
     <input type="file" id="px-scan" accept="image/*" capture="environment" multiple hidden>
   </div>`;
   document.body.appendChild(sheet);
@@ -126,26 +124,31 @@ function me() {
       ${inn ? '' : `<button type="button" class="primary small" id="me-signin">${L('Sign in', 'تسجيل الدخول')}</button>`}</div>
     ${window.JundUpdate?.ready() ? `<button type="button" class="me-upd" id="me-upd"><span class="me-upd-dot"></span><span>${L('A new version is ready', 'نسخة جديدة جاهزة')}</span><b>${L('Restart', 'إعادة التشغيل')}</b></button>` : ''}
     <div id="me-plan"></div>
-    <div class="mx-h">${L('Growth', 'النموّ')}</div>
+    <div class="mx-h">${L('My worship', 'عبادتي')}</div>
     <div class="mx-group">
+      ${row('adhkar', L('Adhkar', 'الأذكار'), L('Morning, evening, travel and all of Hisn al-Muslim', 'الصباح والمساء والسفر وحصن المسلم كله'))}
+      ${row('islam', L('Discover Islam', 'تعرّف على الإسلام'), L('Short answers from trusted sources, in your language', 'إجابات قصيرة من مصادر موثوقة، بلغتك'))}
       ${row('checkin', L('Self-review', 'محاسبة النفس'), L('Every evening, card by card, by voice', 'كل مساء، بطاقة بطاقة، بصوتك'))}
-      ${row('adhkar', L('Adhkar (Hisn al-Muslim)', 'الأذكار (حصن المسلم)'), '', '')}
+      ${row('pin', L('Prayer times and alerts', 'أوقات الصلاة والتنبيه'), '', esc(place))}
+    </div>
+    <div class="mx-h">${L('My progress', 'إنجازي')}</div>
+    <div class="mx-group">
       ${row('goal', L('Goals & priorities', 'الأهداف والأولويات'), '', (window.JundGoals?.all?.().filter(g => g.status !== 'done').length || '') || '')}
       ${row('habit', L('Habits', 'العادات'), '', habits || '')}
       ${row('review', L('Weekly review', 'مراجعة الأسبوع'), '')}
       ${row('focus', L('Focus', 'التركيز'), '')}
       ${row('lock', L('Focus lock', 'قفل التركيز'), L('Stay in Mustatar, phone silent', 'ابقَ في مستطر والهاتف صامت'))}
-      ${row('alarm', L('Alarm', 'المنبّه'), '', (window.JundAlarm?.all?.().filter(a => a.on !== false).length || '') || '')}
       ${row('count', L('Countdowns and timers', 'العدّ التنازلي والمؤقتات'), '', (window.JundCount?.timers?.().length || '') || '')}
       ${row('brief', L('Brief before lessons and meetings', 'موجز قبل الدروس والاجتماعات'), (m => m ? (m >= 60 ? L(`${m / 60} h before`, `قبل ${m / 60} س`) : L(`${m} min before`, `قبل ${m} د`)) : L('Off', 'متوقف'))(Number(store.get('briefLead', 60))))}
       ${tools.study ? row('study', L('Study tools', 'أدوات المذاكرة'), L('Flashcards, quizzes, exam plan', 'بطاقات واختبارات وخطة امتحان')) : ''}
     </div>
-    <div class="mx-h">${L('Workspace', 'مساحة العمل')}</div>
+    <div class="mx-h">${L('My tools', 'أدواتي')}</div>
     <div class="mx-group">
       ${row('chat', L('Assistant chats', 'محادثات المساعد'), '', chats || '')}
       ${row('mic', L('Recordings & meetings', 'التسجيلات والاجتماعات'), '', '<span id="me-recs"></span>')}
       ${row('left', L('Left to do', 'ما تبقّى'), '', '<span id="me-left"></span>')}
       ${row('bell', L('Reminders', 'التذكيرات'), '')}
+      ${row('alarm', L('Alarm', 'المنبّه'), '', (window.JundAlarm?.all?.().filter(a => a.on !== false).length || '') || '')}
       ${row('studio', L('Studio', 'الاستوديو'), L('Text on photos and videos', 'نص على الصور والفيديو'))}
       ${row('bring', L('Bring your work', 'انقل أعمالك'), L('From Google Keep, Drive, Evernote, Notion…', 'من Google Keep وDrive وEvernote وNotion…'))}
     </div>
@@ -155,7 +158,6 @@ function me() {
       ${row('field', L('Your field', 'مجالك'), L('Notes written the way your field needs', 'ملاحظات بالطريقة التي يحتاجها مجالك'), esc(fieldName()))}
       ${row('words', L('My words', 'كلماتي'), L('Names and terms the app should hear and spell right', 'أسماء ومصطلحات يسمعها التطبيق ويكتبها صحيحة'), (store.get('myWords', '') || '').split(/[,،\n]/).filter(w => w.trim()).length || '')}
       ${row('tools', L('Tools', 'الأدوات'), '', nTools ? L(nTools + ' on', nTools + ' مفعّلة') : '')}
-      ${row('pin', L('Prayer and calendar', 'الصلاة والتقويم'), '', esc(place))}
       ${row('sun', L('Appearance and text size', 'المظهر وحجم النص'), '', esc(theme))}
       ${row('shield', L('Account and privacy', 'الحساب والخصوصية'), '')}
       ${row('save', L('Saving and backup', 'الحفظ والنسخ الاحتياطي'), '')}
@@ -167,6 +169,7 @@ function me() {
   on('habit', () => J.show('habits'));
   on('goal', () => window.JundGoals?.open());
   on('adhkar', () => window.JundAdhkar?.open());
+  on('islam', () => window.JundIslam?.open());
   on('checkin', () => window.JundCheckin?.open());
   on('alarm', () => window.JundAlarm?.open());
   on('lock', () => window.JundLock?.open());

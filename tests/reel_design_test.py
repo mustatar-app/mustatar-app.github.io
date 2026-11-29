@@ -14,7 +14,7 @@ async def main():
         check(await pg.evaluate("document.documentElement.dataset.appBg") == "desert", "desert wallpaper is on")
         st = await pg.evaluate("getComputedStyle(document.querySelector('#app-bg-layer')).backgroundSize")
         check("cover" in st, f"wallpaper fills the screen ({st})")
-        bl = await pg.evaluate("(() => { const e = [...document.querySelectorAll('.card, .tl-fold, .hm-card')].find(x => x.offsetParent); return e ? getComputedStyle(e).backdropFilter : 'none'; })()")
+        bl = await pg.evaluate("(() => { const e = [...document.querySelectorAll('.card, .tl-fold, .hm-card, .pt-card')].find(x => x.offsetParent); return e ? getComputedStyle(e).backdropFilter : 'none'; })()")
         check("blur" in bl, f"cards are frosted glass ({bl})")
         await pg.screenshot(path="/tmp/reel-desert.png")
         await pg.keyboard.press("Control+k"); await pg.wait_for_timeout(400)

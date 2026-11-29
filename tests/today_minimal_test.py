@@ -1,0 +1,46 @@
+# Today, minimal: prayer times on top, then the chat, then the overview under it; the rest is turned on by him.
+# Top bar has only the menu and search; + is four big buttons; Me is grouped; "Discover Islam" with links; Arabic digits.
+import asyncio, sys
+from playwright.async_api import async_playwright
+BASE = sys.argv[1] if len(sys.argv) > 1 else 'http://localhost:8765/'
+fails = []
+def check(ok, w): print(("PASS " if ok else "FAIL ") + w); (None if ok else fails.append(w))
+async def main():
+    async with async_playwright() as p:
+        b = await p.chromium.launch()
+        c = await b.new_context(service_workers="block", viewport={"width": 390, "height": 844})
+        await c.add_init_script("if (!sessionStorage.x) { sessionStorage.x = 1; localStorage.clear(); localStorage.setItem('jn_uiLang', JSON.stringify('ar')); localStorage.setItem('jn_welcomed','true'); localStorage.setItem('jn_opened','true'); }")
+        pg = await c.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
+        await pg.goto(BASE); await pg.wait_for_timeout(1500)
+        await pg.evaluate("JundFeatures.timesFor = () => ({ Fajr: '04:00', Sunrise: '05:20', Dhuhr: '11:58', Asr: '15:01', Maghrib: '17:24', Isha: '23:58' }); JundAssistant.home(); 1"); await pg.wait_for_timeout(400)
+        y = await pg.evaluate("['#hm-pt', '.as-dock', '#ov-today'].map(s => { const e = document.querySelector(s); return e && e.offsetParent ? Math.round(e.getBoundingClientRect().top) : -1; })")
+        check(y[0] >= 0 and y[0] < y[1] < y[2], f"order: prayer times, then the chat, then the overview ({y})")
+        pt = await pg.inner_text('#hm-pt')
+        check(all(n in pt for n in ['الفجر', 'الظهر', 'العصر', 'المغرب', 'العشاء']) and '١١:٥٨' in pt, "the prayer card shows the five prayers, in Arabic digits")
+        vis = await pg.evaluate("['upnext','adhkar','goal','habits','remind','tiles'].filter(k => { const e = document.querySelector(`[data-home='${k}']`); return e && e.offsetParent; })")
+        check(vis == [], f"nothing else shows until he turns it on ({vis})")
+        tops = await pg.evaluate("[...document.querySelectorAll('.topbar button, .topbar .icon-btn')].filter(e => e.offsetParent).map(e => e.id)")
+        check(sorted(tops) == ['dr-open', 'top-search'], f"top bar: menu and search only ({tops})")
+        await pg.click('#tab-plus'); await pg.wait_for_timeout(400)
+        check(await pg.evaluate("[...document.querySelectorAll('.px .px-big')].map(b => b.dataset.k).join()") == 'rec,scan,note,up', "+ shows four big buttons: record, photo, note, file")
+        await pg.evaluate("document.querySelector('.px').click(); 1"); await pg.wait_for_timeout(300)
+        await pg.evaluate("JN.show('me')"); await pg.wait_for_timeout(400)
+        heads = await pg.evaluate("[...document.querySelectorAll('#screen-me .mx-h')].map(h => h.innerText)")
+        check(heads[:3] == ['عبادتي', 'إنجازي', 'أدواتي'], f"Me is grouped: worship, progress, tools ({heads[:3]})")
+        await pg.click('#screen-me [data-k="islam"]'); await pg.wait_for_timeout(500)
+        txt = await pg.inner_text('#screen-islam')
+        check('روابط تهمّك' in txt and 'خدمتي' in txt and 'أكاديمية رسل السلام' in txt and 'ما الإسلام؟' in txt, "Discover Islam: topics and the useful links")
+        await pg.click('#screen-islam [data-t="pillars"]'); await pg.wait_for_timeout(300)
+        check('البخاري' in await pg.inner_text('#screen-islam'), "each topic gives its evidence with the reference")
+        await pg.click('#is-lang') if await pg.locator('#is-lang').count() else await pg.click('#is-back')
+        await pg.evaluate("document.querySelector('#is-back')?.click(); 1"); await pg.wait_for_timeout(200)
+        await pg.click('#is-lang'); await pg.wait_for_timeout(200)
+        check('Useful links' in await pg.inner_text('#screen-islam'), "the corner switches to English")
+        await pg.evaluate("JN.callServer = async (o) => { window.__u = o.user; window.__s = o.system; return { stop: 'STOP', text: JSON.stringify({ reply: 'ok', actions: [] }) }; }; 1")
+        await pg.click('#screen-islam [data-q]'); await pg.wait_for_timeout(800)
+        check('🕋' in (await pg.evaluate("window.__u || ''")) and 'QUESTIONS ABOUT ISLAM' in (await pg.evaluate("window.__s || ''")), "asking goes to the assistant in sources-only mode")
+        check(await pg.evaluate("document.body.classList.contains('as-talking') && !!document.querySelector('#top-new').offsetParent"), "while chatting, 'new chat' appears on top")
+        check(not errs, f"no page errors {errs[:2]}")
+        await b.close()
+asyncio.run(main())
+raise SystemExit(1 if fails else 0)

@@ -20,7 +20,7 @@ COACH = {"summary": "You are steady on study and planning, but sleep and workout
 
 async def run(b, lang):
     c = await b.new_context(viewport={"width": 412, "height": 915}, is_mobile=True, has_touch=True, service_workers="block")
-    await c.add_init_script(f"if (!sessionStorage.x) {{ sessionStorage.x = 1; localStorage.clear(); localStorage.setItem('jn_uiLang', JSON.stringify('{lang}'));localStorage.setItem('jn_welcomed','true');localStorage.setItem('jn_opened','true');localStorage.setItem('jn_habits', JSON.stringify({json.dumps(H)})); }}")
+    await c.add_init_script(f"if (!sessionStorage.x) {{ sessionStorage.x = 1; localStorage.clear(); localStorage.setItem('jn_uiLang', JSON.stringify('{lang}'));localStorage.setItem('jn_welcomed','true');localStorage.setItem('jn_opened','true');localStorage.setItem('jn_homeV','3');localStorage.setItem('jn_homeShow',JSON.stringify({{upnext:true,habits:true,tiles:true,adhkar:true,goal:true}}));localStorage.setItem('jn_habits', JSON.stringify({json.dumps(H)})); }}")
     await c.route("**/api.aladhan.com/**", lambda r: r.abort())
     pg = await c.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
     await pg.goto(BASE); await pg.wait_for_timeout(1300)
@@ -39,7 +39,7 @@ async def run(b, lang):
     rows = await pg.evaluate("document.querySelectorAll('.hb-grid tbody tr').length")
     cols = await pg.evaluate("document.querySelectorAll('.hb-grid thead th').length")
     check(rows == 10 and cols == 8, f"[{lang}] a table like his sheet: 10 habits × 7 days ({rows}×{cols - 1})")
-    foot = await pg.evaluate("document.querySelector('.hb-grid tfoot td:last-child').innerText.replace(/\\s/g,'')")
+    foot = await pg.evaluate("document.querySelector('.hb-grid tfoot td:last-child').innerText.replace(/\\s/g,'').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))")
     check(foot.startswith("1/10") or foot.startswith("1/") , f"[{lang}] under each day, the day's score like 9/13 ({foot})")
     # tap: ✓ → ✕ → empty
     sel = f".hb-c[data-h=h3][data-d='{d(-1)}']"

@@ -207,12 +207,23 @@ function tr(s) {
 const SKIP = '.page, #measure, script, style, textarea, .sx-sv-t, .ci-t b, .sr-t, .al-t small, .ev-title, .tk-title, .as-log, .lib-item .open, .ev .t, .ev .d, .bcard b, .week-item, .nx b, .rc, .st-lt, .saved-chip, .cap-t, .idea, .rm-en, .rm-verse, .rm-say, [data-noi18n], #hm-recent, .habit, #rec-list b, .st-draft, select#subject, #palette-list .pal-name, .who-g b, .fq, .fa, .qopt, .flash';
 function walk(root) {
   if (root.nodeType === 3) { fix(root); return; }
-  if (root.nodeType !== 1 || root.closest?.(SKIP)) return;
-  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, { acceptNode: n => n.nodeType === 1 ? (n.matches(SKIP) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_SKIP) : NodeFilter.FILTER_ACCEPT });
+  if (root.nodeType !== 1 || root.closest?.(NODIG)) return;
+  // words are translated outside SKIP; digits are made Arabic everywhere except his own writing (NODIG)
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, { acceptNode: n => n.nodeType === 1 ? (n.matches(NODIG) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_SKIP) : NodeFilter.FILTER_ACCEPT });
   let n; while ((n = w.nextNode())) fix(n);
+  if (root.closest?.(SKIP)) return;
   attrs(root); root.querySelectorAll?.('[placeholder],[aria-label],[title]').forEach(attrs);
 }
-function fix(n) { if (n.parentElement?.closest(SKIP)) return; const v = tr(n.nodeValue); if (v != null && v !== n.nodeValue) n.nodeValue = v; }
+// Arabic interface → Arabic digits (١٢٣) in labels, dates and counts; never in anything with Latin letters (links, file
+// names, codes), in boxes he types in, or in his own content (the SKIP list)
+const NODIG = 'input, textarea, code, pre, kbd, svg, script, style, .ltr, [data-latin], .page, #measure, .as-log, .kp-text, .kp-title, .kp-it, .lib-item .open, .ev-title, .tk-title, #rec-list b, .st-lt, .cap-t';
+const arDigits = s => /\d/.test(s) && !/[A-Za-z@_]/.test(s) ? s.replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]) : s;
+function fix(n) {
+  const p = n.parentElement; if (!p || p.closest(NODIG)) return;
+  let v = p.closest(SKIP) ? n.nodeValue : (tr(n.nodeValue) ?? n.nodeValue);
+  v = arDigits(v);
+  if (v !== n.nodeValue) n.nodeValue = v;
+}
 function attrs(e) { if (!e.getAttribute) return; for (const k of ['placeholder', 'aria-label', 'title']) { const v = e.getAttribute(k); if (v) { const x = tr(v); if (x != null && x !== v) e.setAttribute(k, x); } } }
 const start = () => {
   walk(document.body);

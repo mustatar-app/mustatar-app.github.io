@@ -837,7 +837,7 @@ function status(t) {
   const s = $('#st-status'); if (!s) return;
   s.textContent = trAr(t); clearTimeout(statusTimer);
   // work in progress ("…", "⏳") stays until replaced; anything else clears itself after a few seconds
-  if (t && !/…$|^⏳/.test(String(t).trim())) statusTimer = setTimeout(() => { if (s.textContent === trAr(t)) s.textContent = ''; }, 7000);
+  if (t && !/…$|^⏳/.test(String(t).trim())) statusTimer = setTimeout(() => { s.textContent = ''; }, 7000);
 }
 async function deliver(blob, name, share) {
   const file = new File([blob], name, { type: blob.type });

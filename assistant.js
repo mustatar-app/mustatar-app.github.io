@@ -86,26 +86,12 @@ function build() {
   built = true;
   const s = $('#screen-assistant');
   s.innerHTML = `
-    <div class="remind" id="hm-remind" hidden></div>
     <div class="home-head"><div class="hm-mark" id="hm-mark"></div><div class="muted" id="hm-date"></div><h1 class="screen-title" id="hm-hello">Salam</h1></div>
     <div class="intro" id="hm-about" hidden><b>Welcome!</b> Tell the app your name, and whether you use it for study or work, so everything fits you. <button type="button" class="link" data-go="settings">Open Settings → About you</button></div>
     <div class="intro due" id="rec-banner" hidden></div>
     <div class="chips hm-study" id="hm-study" hidden></div>
     <div class="rs-banner" id="rs-banner" hidden data-noi18n></div>
-    <div class="hm-sec" data-home="upnext"><div class="row-between"><div class="sec-t">Up next <span class="muted" id="hm-brief"></span></div><span class="dc-left muted" id="hm-left"></span></div>
-      <div class="hm-card"><div class="upnext" id="hm-next"></div><div class="pbar" id="hm-prayer"></div></div></div>
-    <div class="hm-sec" id="az-today" data-home="adhkar" hidden data-noi18n></div>
-    <div class="hm-sec" id="gl-today" data-home="goal" hidden data-noi18n></div>
-    <div class="hm-sec" id="hm-habits-wrap" data-home="habits"><div class="habits" id="hm-habits"></div></div>
-    <div class="hm-sec" id="ov-today" data-home="overview" hidden data-noi18n></div>
-    <div class="hm-tiles" id="hm-tiles" data-home="tiles">
-      <button type="button" class="hm-tile" data-tile="note"><span class="hm-ti t-note"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></svg></span>Note</button>
-      <button type="button" class="hm-tile" data-tile="notes"><span class="hm-ti t-notes"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="7" height="9" rx="1.5"/><rect x="13" y="4" width="7" height="5" rx="1.5"/><rect x="4" y="15" width="7" height="5" rx="1.5"/><rect x="13" y="11" width="7" height="9" rx="1.5"/></svg></span>My notes</button>
-      <button type="button" class="hm-tile" data-tile="studio"><span class="hm-ti t-studio">Aa</span>Studio</button>
-      <button type="button" class="hm-tile" data-tile="rec"><span class="hm-ti t-rec"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span>Record</button>
-    </div>
-    <div class="hm-edit-row" id="hm-edit-row"><button type="button" class="link hm-edit" id="hm-edit" data-noi18n>✎ ${window.ZadLang === 'ar' ? 'خصّص هذه الصفحة' : 'Customise this page'}</button></div>
-    <div class="hm-sec" id="hm-recent-wrap" hidden><div id="hm-recent"></div></div>
+    <div class="hm-sec pt-sec" id="hm-pt" data-noi18n></div>
     <div class="as-log" id="as-log"></div>
     <div class="as-try" id="as-try"></div>
     <div class="as-dock">
@@ -121,6 +107,23 @@ function build() {
         <div class="as-tools"><button type="button" class="tool-btn as-mic" id="as-mic" aria-label="Talk with Mustatar"><svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button><span class="as-sp"></span><button type="button" class="as-go" id="as-send" aria-label="Send"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 19V5m0 0-6 6m6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
       </div>
       <div class="muted as-hint" id="as-hint"></div>
+    </div>
+    <div class="hm-below" id="hm-below">
+    <div class="hm-sec" id="ov-today" data-home="overview" hidden data-noi18n></div>
+    <div class="hm-sec" data-home="upnext"><div class="row-between"><div class="sec-t">Up next <span class="muted" id="hm-brief"></span></div><span class="dc-left muted" id="hm-left"></span></div>
+      <div class="hm-card"><div class="upnext" id="hm-next"></div><div class="pbar" id="hm-prayer"></div></div></div>
+    <div class="hm-sec" id="az-today" data-home="adhkar" hidden data-noi18n></div>
+    <div class="hm-sec" id="gl-today" data-home="goal" hidden data-noi18n></div>
+    <div class="hm-sec" id="hm-habits-wrap" data-home="habits"><div class="habits" id="hm-habits"></div></div>
+    <div class="hm-sec" data-home="remind"><div class="remind" id="hm-remind" hidden></div></div>
+    <div class="hm-tiles" id="hm-tiles" data-home="tiles">
+      <button type="button" class="hm-tile" data-tile="note"><span class="hm-ti t-note"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></svg></span>Note</button>
+      <button type="button" class="hm-tile" data-tile="notes"><span class="hm-ti t-notes"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="7" height="9" rx="1.5"/><rect x="13" y="4" width="7" height="5" rx="1.5"/><rect x="4" y="15" width="7" height="5" rx="1.5"/><rect x="13" y="11" width="7" height="9" rx="1.5"/></svg></span>My notes</button>
+      <button type="button" class="hm-tile" data-tile="studio"><span class="hm-ti t-studio">Aa</span>Studio</button>
+      <button type="button" class="hm-tile" data-tile="rec"><span class="hm-ti t-rec"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span>Record</button>
+    </div>
+    <div class="hm-edit-row" id="hm-edit-row"><button type="button" class="link hm-edit" id="hm-edit" data-noi18n>✎ ${window.ZadLang === 'ar' ? 'خصّص هذه الصفحة' : 'Customise this page'}</button></div>
+    <div class="hm-sec" id="hm-recent-wrap" hidden><div id="hm-recent"></div></div>
     </div>`;
   $('#as-send').onclick = send;
   setTimeout(() => window.JundAttach?.homeSetup(), 0);
@@ -158,15 +161,20 @@ function nextPrayerText() {
   return `<span class="np"><i></i><b>${np.name}</b> ${tm}${lt}</span>`;
 }
 // how much of today is left — day management, so it sits outside the prayer card
-function homeShow() { return { prayer: true, sched: true, habits: true, count: true, adhkar: true, goal: true, tiles: true, overview: false, ...(store.get('homeShow', {}) || {}) }; }
+// Today: prayer times on top, the chat, and under it the overview; everything else is his to turn on (✎ Customise)
+if ((store.get('homeV', 0) || 0) < 3) { store.set('homeShow', {}); store.set('homeOrder', []); store.set('homeV', 3); }
+function homeShow() { return { pt: true, upnext: false, sched: true, count: true, habits: false, adhkar: false, goal: false, tiles: false, remind: false, overview: true, ...(store.get('homeShow', {}) || {}) }; }
 /* ---------- Today, arranged his way: which parts show, and in what order ---------- */
-const HOME_ORDER = ['upnext', 'adhkar', 'goal', 'habits', 'overview', 'tiles'];
+const HOME_ORDER = ['overview', 'upnext', 'adhkar', 'goal', 'habits', 'remind', 'tiles'];
 const homeOrder = () => { const o = (store.get('homeOrder', []) || []).filter(k => HOME_ORDER.includes(k)); return [...o, ...HOME_ORDER.filter(k => !o.includes(k))]; };
 function homeLayout() {
   const s = $('#screen-assistant'), anchor = $('#hm-edit-row'); if (!s || !anchor) return;
   const sh = homeShow();
   for (const k of homeOrder()) { const el = $(`[data-home="${k}"]`, s); if (el) anchor.before(el); }
   const tiles = $('#hm-tiles'); if (tiles) tiles.hidden = !sh.tiles;
+  const un = $('[data-home="upnext"]', s); if (un) un.hidden = !sh.upnext;
+  const rm = $('[data-home="remind"]', s); if (rm) rm.hidden = !sh.remind;
+  const pt = $('#hm-pt'); if (pt) { pt.hidden = !sh.pt; if (sh.pt) pt.innerHTML = prayerCard(); }
   window.JundAdhkar?.paintToday?.();
   // the most important step today, from his goals
   const gl = $('#gl-today'), f = sh.goal ? window.JundGoals?.frog?.() : null, A = window.ZadLang === 'ar';
@@ -177,12 +185,31 @@ function homeLayout() {
     const td = window.JundCal?.today?.(), ev = (window.JundCal?.events?.() || []).filter(e => e.date === td && e.repeat !== 'weekly');
     const hb = store.get('habits', []) || [], hdone = hb.filter(h => h.days?.[td]).length, gs = (window.JundGoals?.all?.() || []).filter(g => g.status !== 'done');
     const avg = gs.length ? Math.round(gs.reduce((a, g) => a + (window.JundGoals.progress(g) || 0), 0) / gs.length * 100) : 0;
-    ov.innerHTML = `<div class="ov-card"><b>${A ? 'نظرة عامة' : 'Overview'} <small class="muted">${A ? '(تجريبي)' : '(draft)'}</small></b>
-      <div class="ov-grid"><span><b>${ev.filter(e => e.done).length}/${ev.length}</b><small>${A ? 'مهام اليوم' : 'tasks today'}</small></span><span><b>${hdone}/${hb.length}</b><small>${A ? 'عادات' : 'habits'}</small></span><span><b>${gs.length}</b><small>${A ? 'أهداف' : 'goals'}</small></span><span><b>${avg}%</b><small>${A ? 'تقدّم الأهداف' : 'goal progress'}</small></span></div></div>`;
+    ov.innerHTML = `<div class="ov-card"><b>${A ? 'نظرة عامة على يومك' : 'Your day at a glance'}</b>
+      <div class="ov-grid"><span><b>${DIG(ev.filter(e => e.done).length + '/' + ev.length)}</b><small>${A ? 'مهام اليوم' : 'tasks today'}</small></span><span><b>${DIG(hdone + '/' + hb.length)}</b><small>${A ? 'عادات' : 'habits'}</small></span><span><b>${DIG(gs.length)}</b><small>${A ? 'أهداف' : 'goals'}</small></span><span><b>${A ? DIG(avg) + '٪' : avg + '%'}</b><small>${A ? 'تقدّم الأهداف' : 'goal progress'}</small></span></div></div>`;
   } }
   const ed = $('#hm-edit'); if (ed) ed.onclick = () => window.JundHomeEdit?.();
 }
 window.JundHomeShow = homeShow;
+const DIG = s => window.ZadLang === 'ar' ? String(s).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]) : String(s);
+// the five prayers of today, the coming one marked, with how long is left until it
+function prayerCard() {
+  const AR = window.ZadLang === 'ar', now = new Date(), mins = now.getHours() * 60 + now.getMinutes();
+  const t = window.JundFeatures?.timesFor?.(iso(now)), tm = window.JundFeatures?.timesFor?.(iso(new Date(+now + 864e5)));
+  const NAMES = AR ? { Fajr: 'الفجر', Sunrise: 'الشروق', Dhuhr: 'الظهر', Asr: 'العصر', Maghrib: 'المغرب', Isha: 'العشاء' } : { Fajr: 'Fajr', Sunrise: 'Sunrise', Dhuhr: 'Dhuhr', Asr: 'Asr', Maghrib: 'Maghrib', Isha: 'Isha' };
+  const toM = v => { const [h, m] = String(v || '').split(':').map(Number); return Number.isFinite(h) && Number.isFinite(m) ? h * 60 + m : null; };
+  const fmt = v => { const m = toM(v); if (m == null) return '—'; const h = Math.floor(m / 60), mm = String(m % 60).padStart(2, '0'); return DIG(`${(h % 12) || 12}:${mm}`) + (AR ? (h < 12 ? ' ص' : ' م') : (h < 12 ? ' am' : ' pm')); };
+  const hijri = (() => { try { return new Intl.DateTimeFormat(AR ? 'ar-SA-u-ca-islamic-umalqura' : 'en-u-ca-islamic-umalqura', { day: 'numeric', month: 'long', year: 'numeric' }).format(now); } catch { return ''; } })();
+  const greg = now.toLocaleDateString(AR ? 'ar-SA-u-ca-gregory-nu-arab' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+  if (!t) return `<div class="pt-card"><div class="pt-date">${esc(greg)}${hijri ? ' · ' + esc(hijri) : ''}</div><button type="button" class="link" data-go="settings">${AR ? 'اختر مدينتك لتظهر أوقات الصلاة' : 'Choose your city to see prayer times'}</button></div>`;
+  const list = ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'];
+  let next = list.find(n => toM(t[n]) > mins), nextM = next ? toM(t[next]) : toM((tm || t).Fajr) + 1440;
+  if (!next) next = 'Fajr';
+  const left = nextM - mins, lh = Math.floor(left / 60), lm = left % 60;
+  const leftTxt = AR ? `بعد ${lh ? DIG(lh) + ' س ' : ''}${DIG(lm)} د` : `in ${lh ? lh + 'h ' : ''}${lm}m`;
+  return `<div class="pt-card"><div class="pt-top"><span class="pt-next"><b>${NAMES[next]}</b> ${leftTxt}</span><span class="pt-date">${esc(greg)}${hijri ? `<br>${esc(hijri)}` : ''}</span></div>
+    <div class="pt-row">${list.map(n => { const m = toM(t[n]), past = m != null && m <= mins && n !== next; return `<span class="pt-p${n === next && toM(t[n]) > mins ? ' next' : ''}${past ? ' past' : ''}"><small>${NAMES[n]}</small><b>${fmt(t[n])}</b></span>`; }).join('')}</div></div>`;
+}
 function dayLeft() {
   const now = new Date(), left = 1440 - (now.getHours() * 60 + now.getMinutes());
   return window.ZadLang === 'ar' ? `بقي من اليوم ${Math.floor(left / 60)} س ${left % 60} د` : `${Math.floor(left / 60)}h ${left % 60}m left today`;
@@ -254,11 +281,11 @@ async function renderHome() {
     : '';
   { const td = window.JundCal?.today?.(); $('#hm-next').insertAdjacentHTML('afterbegin', dayClock(up.filter(x => !x.late && x.d === td && x.e.time))); }
   { const sh = homeShow(), card = $('#hm-next')?.closest('.hm-card');
-    const dc = $('#hm-next .dc'); if (dc) dc.hidden = !sh.prayer;
+    const dc = $('#hm-next .dc'); if (dc) dc.hidden = true;   // prayer times have their own card at the top now
     const f = $('#tl-fold'), tl = $('#hm-next .tl'); if (f) f.hidden = !sh.sched; if (tl && !sh.sched) tl.hidden = true;
     const hw = $('#hm-habits-wrap'); if (hw && !sh.habits) hw.hidden = true;
     const cd = $('#hm-count'); if (cd) cd.hidden = !sh.count;
-    if (card) card.hidden = !sh.prayer && !sh.sched && !sh.count; }
+    if (card) card.hidden = !sh.sched && !sh.count; }
   homeLayout(); window.JundRescue?.paint();
   $('#hm-left').textContent = dayLeft();
   if (!up.length) $('#hm-brief').textContent = '· ' + (window.ZadLang === 'ar' ? 'يومك خالٍ' : 'Your day is clear');
@@ -289,6 +316,7 @@ function render() {
   armHello();
   const mk = $('#hm-mark'); if (mk && !mk.innerHTML) mk.innerHTML = window.MustatarMark?.(40, false) || '';
   $('#screen-assistant')?.classList.toggle('talking', log.length > 0 || scope.length > 0);
+  document.body.classList.toggle('as-talking', log.length > 0 || scope.length > 0);
   scopeChip();
   renderHome();
   const box = $('#as-log'); if (!box) return;
@@ -557,6 +585,7 @@ You can act on his calendar and habit tracker. Reply with JSON only, in this sha
  "ask": {"q": "ONE short question when you must ask", "choices": ["2 to 4 short answers he can tap"]} or null}
 Rules:
 - YOU ARE HIS PERSONAL ASSISTANT FOR EVERYTHING, not only notes and calendar: answer any question well (knowledge, advice, writing, rewriting or reformatting a memo or message he pastes, comparing options, explaining), like a capable general AI. Act, don't just talk.
+- QUESTIONS ABOUT ISLAM (a message starting with 🕋, or any question about the religion, its beliefs or rulings): answer only from the Quran and authentic hadith, quoting each with its reference (surah and verse number; the collection and hadith number), in the language he asked in; use the established positions of Ahl al-Sunnah; keep it short and gentle (the reader may be new to Islam or not Muslim). If you are not sure, say so plainly and point to a trusted source (islamhouse.com in his language). Never give a personal fatwa on a matter of his own life (divorce, inheritance, money dealings, oaths…): explain the general principle and tell him to ask a trusted scholar or an official fatwa body. Never invent a hadith, a reference or a number.
 - MEETING MINUTES (محضر اجتماع): when he asks for minutes from an attached file, recording, transcript or pasted text, write them yourself in "reply" as a professional secretary would: follow any shape he or a speaker asks for first; otherwise a title line, date/place/attendees only if said, a short summary, topics (### headings with short points, speaker names if known), numbered decisions, an action table (| # | Task | Owner | Due |), open points, next meeting. Gather scattered remarks under their topic; drop pleasantries; never invent names or dates ("not set"/"غير محدد"). Then add a "note" action with the full minutes so they are saved in his notes, and put dated action items in the calendar with "add" actions only if he asks.
 - THE WEB: for anything current — prices, products, offers, availability, places, housing, flights, news, opening hours, "what's the best…" — use a "research" action (do not answer prices or stock from memory). Before researching a purchase, if a key detail is missing (budget, what he will use it for, city), ask ONE question with tap answers first. Your "reply" then says briefly what you are looking up; the results come as the next message.
 - FOLLOW-UP: when he wants you to keep looking ("tell me if the price drops", "keep searching for a flat", "let me know when it's back in stock"), or when a search found nothing good yet, add a "watch" action (with a research action for the first look). Mustatar checks again by itself and comes back with news.
@@ -912,3 +941,5 @@ J.cloud.getData('assistant').then(r => {
 // the app opens on Home before this file loads, so draw it now
 if (!document.querySelector('#screen-assistant').hidden) window.JundAssistant.open();
 
+// the prayer card keeps its "in N minutes" fresh
+setInterval(() => { const pt = document.querySelector('#hm-pt'); if (pt && !pt.hidden && pt.offsetParent && typeof window.JundAssistant?.home === 'function') window.JundAssistant.home(); }, 60000);

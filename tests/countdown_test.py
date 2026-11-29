@@ -22,7 +22,7 @@ def fake(reply_actions):
 
 async def ctx(b, lang="en", extra=""):
     c = await b.new_context(viewport={"width": 412, "height": 915}, is_mobile=True, has_touch=True, service_workers="block")
-    await c.add_init_script(f"localStorage.setItem('jn_uiLang', JSON.stringify('{lang}'));localStorage.setItem('jn_welcomed','true');localStorage.setItem('jn_opened','true');localStorage.setItem('jn_plan',JSON.stringify('test'));{extra}")
+    await c.add_init_script(f"localStorage.setItem('jn_uiLang', JSON.stringify('{lang}'));localStorage.setItem('jn_welcomed','true');localStorage.setItem('jn_opened','true');localStorage.setItem('jn_homeV','3');localStorage.setItem('jn_homeShow',JSON.stringify({{upnext:true,habits:true,tiles:true,adhkar:true,goal:true}}));localStorage.setItem('jn_plan',JSON.stringify('test'));{extra}")
     await c.route("**/api.aladhan.com/**", lambda r: r.abort())
     return c
 
@@ -98,7 +98,7 @@ async def main():
         await pg.click("#cd-x")
         # the ＋ sheet and Me lead here
         await pg.evaluate("JundNav.openSheet()"); await pg.wait_for_timeout(300)
-        await pg.click('.px [data-k="timer"]'); await pg.wait_for_timeout(400)
+        await pg.evaluate("document.querySelector('.px-more').open = true"); await pg.click('.px [data-k="timer"]'); await pg.wait_for_timeout(400)
         check(await pg.evaluate("document.querySelector('#cd-dialog').open && document.querySelector('.cd-tab[aria-selected=true]').dataset.tab === 'timer'"), "t10 ＋ → Timer opens the timer")
         await pg.click("#cd-x"); await pg.click('.tabbar [data-nav="me"]'); await pg.wait_for_timeout(300)
         await pg.click('[data-k="count"]'); await pg.wait_for_timeout(300)

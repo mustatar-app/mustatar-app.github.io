@@ -36,6 +36,7 @@ const PLACES = () => [
   ['Morning adhkar', 'أذكار الصباح', 'morning adhkar أذكار الصباح اذكار الصباح', () => window.JundAdhkar?.open('morning')],
   ['Evening adhkar', 'أذكار المساء', 'evening adhkar أذكار المساء اذكار المساء', () => window.JundAdhkar?.open('evening')],
   ['Travel du‘a', 'أذكار السفر', 'travel dua safar أذكار السفر دعاء السفر', () => window.JundAdhkar?.open('travel')],
+  ['Discover Islam', 'تعرّف على الإسلام', 'islam discover muslim quran prophet pillars new muslim dawah links الإسلام إسلام مسلم جديد القرآن النبي أركان دعوة روابط', () => window.JundIslam?.open()],
   ['Customise Today', 'تخصيص صفحة اليوم', 'customise customize home today layout order تخصيص الصفحة الرئيسية ترتيب', () => window.JundHomeEdit?.()],
   ['Goals and priorities', 'الأهداف والأولويات', 'goals goal priorities eisenhower plan matrix frog أهداف هدف أولويات خطة مصفوفة', () => window.JundGoals?.open()],
   ['Habit tracker', 'متابعة العادات', 'habits streak tracker العادات سلسلة', () => J.show('habits')],

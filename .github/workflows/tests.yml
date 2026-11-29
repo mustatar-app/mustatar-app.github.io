@@ -65,6 +65,7 @@ jobs:
           python3 tests/assistant_smart_test.py http://localhost:8765/
           python3 tests/goals_test.py http://localhost:8765/
           python3 tests/agent_adhkar_test.py http://localhost:8765/
+          python3 tests/rescue_test.py http://localhost:8765/
           python3 tests/studio_subs_test.py http://localhost:8765/
           python3 tests/mp4fix_test.py http://localhost:8765/
           python3 tests/keep_test.py http://localhost:8765/

@@ -215,11 +215,13 @@ export function tidyTranscript(segments, text, duration = 0) {
 }
 // the same cleaning, keeping each piece's time (for subtitles): [{ s: start, e: end, t: words }]
 export function timedSegments(segments) {
-  const out = []; let last = '';
+  const out = []; let last = '', rep = 0;
   for (const s of Array.isArray(segments) ? segments : []) {
     const t = String(s.text || '').trim();
-    if (!t || (Number(s.no_speech_prob) > 0.6 && Number(s.avg_logprob) < -1) || (t.length < 80 && JUNK.test(t)) || t === last) continue;
-    last = t; out.push({ s: Math.round(Number(s.start) * 100) / 100 || 0, e: Math.round(Number(s.end) * 100) / 100 || 0, t });
+    // a line said twice is real (a dhikr, a repeated phrase); only a third copy in a row is the hearing being stuck
+    if (!t || (Number(s.no_speech_prob) > 0.8 && Number(s.avg_logprob) < -1.2) || (t.length < 80 && JUNK.test(t))) continue;
+    if (t === last) { if (++rep >= 2) continue; } else { rep = 0; last = t; }
+    out.push({ s: Math.round(Number(s.start) * 100) / 100 || 0, e: Math.round(Number(s.end) * 100) / 100 || 0, t });
   }
   return out;
 }

@@ -95,7 +95,9 @@ async function start() {
   R.bar = bar; R.bars = [...bar.querySelectorAll('.dict-wave i')]; R.tEl = bar.querySelector('.dict-t');
 
   // one more recorder for the whole talk: when you stop, the whole thing is written again at once, with full context
-  try { const ty = TYPE(); const all = new MediaRecorder(stream, ty ? { mimeType: ty, audioBitsPerSecond: 32000 } : undefined); const parts = []; R.all = all; R.allParts = parts; all.ondataavailable = e => e.data.size && parts.push(e.data); all.start(500); } catch {}
+  try { const ty = TYPE(); const all = new MediaRecorder(stream, ty ? { mimeType: ty, audioBitsPerSecond: 32000 } : undefined); const parts = []; R.all = all; R.allParts = parts; all.ondataavailable = e => e.data.size && parts.push(e.data); all.start(500);
+    const t0 = Date.now(), before = $('#as-text')?.value || '';
+    R.rescue = setInterval(() => { if (parts.length) window.JundRescue?.keep('voice', { kind: 'voice', blob: new Blob(parts, { type: all.mimeType || 'audio/webm' }), secs: (Date.now() - t0) / 1000, before }); }, 3000); } catch {}
   newPiece();
   R.raf = requestAnimationFrame(frame);
 }
@@ -176,7 +178,7 @@ function closeBar(r) {
   r.stream.getTracks().forEach(t => t.stop()); try { r.ctx.close(); } catch {}
 }
 function cancel() {
-  const r = R; if (!r) return; R = null; r.cancelled = true;
+  const r = R; if (!r) return; R = null; r.cancelled = true; clearInterval(r.rescue); window.JundRescue?.drop('voice');
   try { r.cur?.rec.stop(); } catch {}
   try { r.all?.stop(); } catch {}
   closeBar(r);
@@ -185,6 +187,7 @@ function cancel() {
 let lastR = null;
 function stop(andSend) {
   const r = R; if (!r) return; R = null; lastR = r;
+  clearInterval(r.rescue);
   cancelAnimationFrame(r.raf);
   const last = r.cur; r.cur = null;
   r.allDone = new Promise(ok => { if (!r.all) return ok(null); r.all.onstop = () => ok(new Blob(r.allParts, { type: r.all.mimeType || 'audio/webm' })); try { r.all.stop(); } catch { ok(null); } });
@@ -207,6 +210,7 @@ function stop(andSend) {
     }
     ta.placeholder = L('Message Mustatar…', 'اكتب إلى مستطر…'); grow(ta);
     if (r.err && !r.pieces.some(p => p.text)) hint('✗ ' + J.errText(r.err));
+    window.JundRescue?.drop('voice');
     if (r.sent) return;
     J.store.set('lastDictation', { text: ta.value.trim().slice(r.before.trim().length).trim(), t: Date.now() });
     if (andSend && ta.value.trim()) { J.store.set('lastDictation', null); $('#as-send')?.click(); } else ta.focus();
@@ -242,6 +246,7 @@ async function stopAndSend(r, last) {
   if (!text) text = r.pieces.filter(p => p.text).map(p => p.text).join(' ').trim();
   ta.readOnly = false; ta.placeholder = L('Message Mustatar…', 'اكتب إلى مستطر…');
   if (sendBtn) sendBtn.disabled = false;
+  if (text || (failed && file)) window.JundRescue?.drop('voice');
   if (text) { ta.value = (r.before + text).trim(); grow(ta); sendBtn?.click(); return; }
   if (failed && file) {
     // the words could not be written right now: send the voice itself
@@ -250,6 +255,7 @@ async function stopAndSend(r, last) {
     hint(L('Sent your voice as audio (the words could not be written just now).', 'أرسلت صوتك كتسجيل (تعذّرت كتابة الكلمات الآن).'));
     sendBtn?.click(); return;
   }
+  window.JundRescue?.drop('voice');
   ta.value = r.before.trim(); grow(ta); ta.focus();
   hint(L('I could not hear any words. Try again a little closer to the phone.', 'لم أسمع كلامًا. أعد المحاولة وقرّب الهاتف قليلًا.'));
 }

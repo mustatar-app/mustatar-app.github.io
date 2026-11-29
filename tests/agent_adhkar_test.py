@@ -45,8 +45,14 @@ async def main():
         await pg.evaluate("JundAdhkar.open('morning')"); await pg.wait_for_timeout(800)
         cards = await pg.evaluate("[...document.querySelectorAll('#screen-adhkar .az-card')].map(c => [c.querySelector('.az-text').innerText.slice(0, 30), c.querySelector('.az-tap').innerText])")
         kursi = [x for x in cards if 'اللّهُ لاَ إِلَـهَ' in x[0] or 'أعوذ بالله من الشيطان' in x[0]]
-        quls = [x for x in cards if 'قُلْ هُوَ اللَّهُ' in x[0] or 'بسم الله الرحمن الرحيم{ قُلْ' in x[0]]
-        check(len(cards) >= 20 and kursi and kursi[0][1] == '١' and quls and quls[0][1] == '٣', f"morning adhkar: {len(cards)} with their counts (Ayat al-Kursi 1, the three Quls 3)")
+        quls = [x for x in cards if 'قُلْ هُوَ اللَّهُ' in x[0] or 'بسم الله الرحمن الرحيم {قُلْ' in x[0]]
+        allm = await pg.inner_text('#screen-adhkar .az-list')
+        check(len(cards) == 33 and kursi and kursi[0][1] == '١' and quls and quls[0][1] == '٣' and 'آمَنَ الرَّسُولُ' not in allm and 'المصبحات' in allm and 'المكررات' in allm, f"morning wird: {len(cards)} in four groups with their counts (Ayat al-Kursi 1, Ikhlas 3)")
+        check(await pg.evaluate("[...document.querySelectorAll('#screen-adhkar .az-tap.open')].map(b => b.innerText).join(',')") == '+,+,+', "open-count adhkar count up from +")
+        await pg.evaluate("JundAdhkar.open('evening')"); await pg.wait_for_timeout(500)
+        alle = await pg.inner_text('#screen-adhkar .az-list')
+        check('آمَنَ الرَّسُولُ' in alle and 'أَمْسَيْنَا وَأَمْسَى الْمُلْكُ' in alle and 'الممسيات' in alle and 'عَدَدَ خَلْقِهِ' not in alle, "evening wird: the evening wording, and the last two verses of al-Baqarah")
+        await pg.evaluate("JundAdhkar.open('morning')"); await pg.wait_for_timeout(500)
         btn = pg.locator('#screen-adhkar .az-card').nth(1).locator('.az-tap')
         n0 = await btn.inner_text(); await btn.click(); await pg.wait_for_timeout(150)
         check(await pg.locator('#screen-adhkar .az-card').nth(1).get_attribute('class') == 'az-card done' or (await btn.inner_text()) != n0, "tapping counts down, and a finished dhikr is marked")

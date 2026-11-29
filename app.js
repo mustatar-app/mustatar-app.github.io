@@ -1308,21 +1308,25 @@ function countWords() {
 $('#transcript').addEventListener('input', countWords);
 
 // several files at once: each becomes its own lesson
-let pending = [];
+let pending = [], pendingTouched = false;
 const pdfSlice = p => p.pages.slice(p.from - 1, p.to).join('\n\n').trim();
 const isPdfFile = f => f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
 const needsPdfOcr = text => text.replace(/\s/g, '').length < 40;
 const pdfHasScans = p => p.pages?.slice(p.from - 1, p.to).some(needsPdfOcr);
 function renderPending() {
+  // photos, recordings and videos waiting to become notes are kept safe until the notes are made
+  const raw = pending.flatMap(p => p.images || (p.file ? [p.file] : [])).filter(f => f instanceof Blob && !f._sid);
+  if (raw.length) { pendingTouched = true; window.JundRescue?.keep('new', { kind: 'new', files: raw, unit: $('#unit')?.value || '' }); } else if (pendingTouched) window.JundRescue?.drop('new');
   const box = $('#pending');
   box.hidden = !pending.length;
   $('#transcript').disabled = pending.length > 0;
   $('#unit-wrap').hidden = pending.length > 1;
   const one = pending.length === 1 ? pending[0] : null;
-  const tools = (p, i) => p.media && p.text && !p.busy ? `<div class="row-gap media-tools">
-      <button type="button" class="ghost small" data-act="script" data-i="${i}">Clean script</button>
+  // minutes from any recording or file with words in it (a transcript, a Word file, a PDF…)
+  const tools = (p, i) => p.text && !p.busy && !p.bad ? `<div class="row-gap media-tools">
+      ${p.media ? `<button type="button" class="ghost small" data-act="script" data-i="${i}">Clean script</button>` : ''}
       <button type="button" class="ghost small" data-act="minutes" data-i="${i}">Meeting minutes</button>
-      <button type="button" class="ghost small" data-act="savetxt" data-i="${i}">✓ Saved in Recordings</button>
+      ${p.media ? `<button type="button" class="ghost small" data-act="savetxt" data-i="${i}">✓ Saved in Recordings</button>` : ''}
       ${p.audio ? `<button type="button" class="ghost small" data-act="audio" data-i="${i}">Export audio</button>` : ''}
     </div>` : '';
   box.innerHTML = pending.length ? `<b>${pending.length > 1 ? ar(pending.length) + ' lessons will be made, one per file:' : 'Chosen file:'}</b>
@@ -1727,24 +1731,60 @@ const SCRIPT_RULES = {
 - Do not summarize, add anything, or translate.
 Return only the clean script.`,
 };
+// Meeting minutes: a tidy, professional standard shape — and if the speaker (in the recording) or he (in the box) asks
+// for a particular shape, that request comes first.
 const MINUTES_RULES = {
-  ar: `أنت تكتب محضر اجتماع من تفريغ صوتي آلي، بلغة التفريغ نفسها. نص عادي بلا JSON.
-اكتب بهذا الترتيب، كل عنوان في سطر يبدأ بـ "## ":
-## الخلاصة (ثلاثة أسطر)
-## ما نوقش (نقاط تبدأ بـ "- ")
-## القرارات
-## المهام (كل سطر: المهمة — المسؤول — الموعد)
-## الموعد القادم (إن ذُكر)
-لا تضف شيئًا لم يُقل. إن لم يُعرف المسؤول أو الموعد فاكتب "غير محدد".`,
-  en: `You write meeting minutes from an automatic transcript, in the same language. Plain text, no JSON.
-Use this order, each heading on a line starting with "## ":
-## Summary (three lines)
-## What was discussed (points starting with "- ")
-## Decisions
-## Action items (each line: task — who — when)
+  ar: `أنت أمين سرّ محترف تكتب محضر اجتماع من تفريغ صوتي آلي، بلغة التفريغ نفسها. نص عادي بلا JSON.
+أولًا: إن طلب أحد المتكلمين في التسجيل شكلًا أو محتوى معينًا للمحضر (مثل: «اكتب في المحضر…»، «سجّل أن…»، «نريد المحضر بحيث…»)، أو جاءت تعليمات من المستخدم، فاتبعها قبل كل شيء.
+وإلا فاكتب بهذا الشكل، كل عنوان في سطر يبدأ بـ "## ":
+# محضر اجتماع: (موضوع الاجتماع في كلمات)
+التاريخ والمكان والحضور ورئيس الاجتماع — كلٌّ في سطر، إن ذُكر في التسجيل فقط.
+## الخلاصة (ثلاثة أسطر على الأكثر)
+## المحاور (لكل موضوع نوقش عنوان "### " ثم نقاط قصيرة "- " بما قيل فيه، مع اسم القائل إن عُرف)
+## القرارات (مرقّمة: ١. ٢. ٣.)
+## المهام (جدول بهذا الشكل بالضبط:
+| # | المهمة | المسؤول | الموعد |
+|---|---|---|---|
+| ١ | … | … | … |)
+## نقاط معلّقة أو مؤجلة (إن وُجدت)
+## الاجتماع القادم (إن ذُكر)
+القواعد: رتّب الكلام المتفرق تحت موضوعه وإن جاء في أوقات مختلفة. احذف المجاملات والتكرار. لا تضف شيئًا لم يُقل، ولا تخترع أسماء أو مواعيد؛ إن لم يُعرف المسؤول أو الموعد فاكتب "غير محدد". احذف أي قسم لا محتوى له.`,
+  en: `You are a professional secretary writing meeting minutes from an automatic transcript, in the same language. Plain text, no JSON.
+First: if a speaker in the recording asks for a particular shape or content ("put in the minutes…", "note that…", "we want the minutes to…"), or the user gives instructions, follow that before anything else.
+Otherwise use this shape, each heading on a line starting with "## ":
+# Meeting minutes: (the topic in a few words)
+Date, place, attendees and chair — one per line, only if said in the recording.
+## Summary (at most three lines)
+## Topics (for each topic discussed a "### " heading, then short "- " points of what was said, with the speaker's name if known)
+## Decisions (numbered 1. 2. 3.)
+## Action items (a table in exactly this shape:
+| # | Task | Owner | Due |
+|---|---|---|---|
+| 1 | … | … | … |)
+## Open or postponed points (if any)
 ## Next meeting (if mentioned)
-Add nothing that was not said. If who or when is unknown, write "not set".`,
+Rules: gather scattered remarks under their topic even if said at different times. Drop pleasantries and repetition. Add nothing that was not said and never invent names or dates; if the owner or date is unknown write "not set". Leave out any section with nothing in it.`,
 };
+// how he wants this meeting's minutes (remembered for next time): a short dialog before writing
+function minutesHow() {
+  const A = window.ZadLang === 'ar';
+  const chips = A ? ['مختصر في صفحة', 'مفصّل', 'اذكر الحضور والغياب', 'بصيغة رسمية لجهة', 'المهام فقط', 'بالإنجليزية'] : ['Short, one page', 'Detailed', 'List who attended', 'Formal, for an organisation', 'Action items only', 'In Arabic'];
+  return new Promise(done => {
+    const d = document.createElement('dialog'); d.className = 'cf-dlg'; d.dir = A ? 'rtl' : 'ltr'; d.setAttribute('data-noi18n', '');
+    d.innerHTML = `<b class="cf-t">${A ? 'كيف تريد المحضر؟' : 'How do you want the minutes?'}</b>
+      <p class="muted fine">${A ? 'اتركه فارغًا لمحضر مرتّب بالشكل المعتاد: الخلاصة، المحاور، القرارات، جدول المهام. أو اكتب طلبك.' : 'Leave it empty for tidy standard minutes: summary, topics, decisions, an action table. Or write what you want.'}</p>
+      <div class="mh-chips">${chips.map(c => `<button type="button" class="chip" data-c="${c}">${c}</button>`).join('')}</div>
+      <textarea id="mh-t" rows="3" dir="auto" placeholder="${A ? 'مثال: اجعل لكل قسم مسؤولًا، واذكر الأرقام المالية في جدول' : 'e.g. group the tasks by department, put the money figures in a table'}"></textarea>
+      <div class="cf-b"><button type="button" class="ghost" id="mh-x">${A ? 'إلغاء' : 'Cancel'}</button><button type="button" class="primary" id="mh-go">${A ? 'اكتب المحضر' : 'Write the minutes'}</button></div>`;
+    document.body.appendChild(d); d.showModal();
+    const t = d.querySelector('#mh-t'); t.value = store.get('minutesHow', '') || '';
+    d.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { t.value = (t.value.trim() ? t.value.trim() + '، ' : '') + b.dataset.c; });
+    let v = null;
+    d.querySelector('#mh-x').onclick = () => d.close();
+    d.querySelector('#mh-go').onclick = () => { v = t.value.trim(); store.set('minutesHow', v); d.close(); };
+    d.addEventListener('close', () => { d.remove(); done(v); });
+  });
+}
 // the corrected transcript: same words, mishearings fixed, fillers removed (nothing added)
 async function cleanText(text, signal, onPart) {
   const lang = langOf(text), parts = splitText(text, 2500), done = [];
@@ -1759,6 +1799,8 @@ async function cleanText(text, signal, onPart) {
 }
 let scriptOf = null;
 async function makeScript(p, minutes = false) {
+  let how = '';
+  if (minutes) { how = await minutesHow(); if (how == null) return; }
   scriptOf = { p, minutes };
   const box = $('#script-box'), out = $('#script-text');
   box.hidden = false; $('#script-title').textContent = (minutes ? 'Meeting minutes: ' : 'Clean script: ') + p.unit;
@@ -1769,7 +1811,7 @@ async function makeScript(p, minutes = false) {
   try {
     const parts = minutes ? [p.text] : splitText(p.text, 2500), done = [];
     for (let i = 0; i < parts.length; i++) {
-      const r = await callServer({ system: (minutes ? MINUTES_RULES : SCRIPT_RULES)[lang], user: parts[i], json: false, maxTokens: 30000,
+      const r = await callServer({ system: (minutes ? MINUTES_RULES : SCRIPT_RULES)[lang] + (minutes && how ? `\n\n${lang === 'ar' ? 'طلب المستخدم لهذا المحضر (اتبعه)' : 'What the user wants for these minutes (follow it)'}: ${how}` : ''), user: parts[i], json: false, maxTokens: 30000,
         onText: t => { out.value = [...done, t].join('\n\n'); $('#script-status').textContent = parts.length > 1 ? `Part ${ar(i + 1)} of ${ar(parts.length)}…` : 'Writing…'; } });
       done.push(r.text.trim());
     }

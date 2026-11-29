@@ -160,7 +160,7 @@ public class ReminderReceiver extends BroadcastReceiver {
         manager.createNotificationChannel(p);
     }
 
-    private static void notify(Context context, String tag, String title, String body, String kind, String view) {
+    static void notify(Context context, String tag, String title, String body, String kind, String view) {
         if (!notifications(context)) return;
         NotificationManager manager = context.getSystemService(NotificationManager.class);
         boolean prayer = "prayer".equals(kind);

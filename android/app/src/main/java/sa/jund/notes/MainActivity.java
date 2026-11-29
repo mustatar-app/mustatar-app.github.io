@@ -218,6 +218,7 @@ public class MainActivity extends Activity {
                             // which version this app is, so the page can offer a newer one
                             // the alarm clock (AlarmClock.java) and the focus lock
                             case "alarmSet": AlarmClock.replace(this, command.optJSONArray("alarms") == null ? new JSONArray() : command.getJSONArray("alarms")); answer(reply, command.optString("job"), AlarmClock.status(this)); return;
+                            case "watchSet": WatchCheck.set(this, command.optString("base"), command.optString("dev")); answer(reply, command.optString("job"), new JSONObject().put("ok", true)); return;
                             case "alarmStop": AlarmService.stop(this); answer(reply, command.optString("job"), new JSONObject().put("ok", true)); return;
                             // choose the alarm sound from the phone's own alarm sounds, ringtones or music
                             case "alarmSound": {

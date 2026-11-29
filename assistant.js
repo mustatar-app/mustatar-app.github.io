@@ -91,15 +91,19 @@ function build() {
     <div class="intro" id="hm-about" hidden><b>Welcome!</b> Tell the app your name, and whether you use it for study or work, so everything fits you. <button type="button" class="link" data-go="settings">Open Settings → About you</button></div>
     <div class="intro due" id="rec-banner" hidden></div>
     <div class="chips hm-study" id="hm-study" hidden></div>
-    <div class="hm-sec"><div class="row-between"><div class="sec-t">Up next <span class="muted" id="hm-brief"></span></div><span class="dc-left muted" id="hm-left"></span></div>
+    <div class="hm-sec" data-home="upnext"><div class="row-between"><div class="sec-t">Up next <span class="muted" id="hm-brief"></span></div><span class="dc-left muted" id="hm-left"></span></div>
       <div class="hm-card"><div class="upnext" id="hm-next"></div><div class="pbar" id="hm-prayer"></div></div></div>
-    <div class="hm-sec" id="hm-habits-wrap"><div class="habits" id="hm-habits"></div></div>
-    <div class="hm-tiles" id="hm-tiles">
+    <div class="hm-sec" id="az-today" data-home="adhkar" hidden data-noi18n></div>
+    <div class="hm-sec" id="gl-today" data-home="goal" hidden data-noi18n></div>
+    <div class="hm-sec" id="hm-habits-wrap" data-home="habits"><div class="habits" id="hm-habits"></div></div>
+    <div class="hm-sec" id="ov-today" data-home="overview" hidden data-noi18n></div>
+    <div class="hm-tiles" id="hm-tiles" data-home="tiles">
       <button type="button" class="hm-tile" data-tile="note"><span class="hm-ti t-note"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></svg></span>Note</button>
       <button type="button" class="hm-tile" data-tile="notes"><span class="hm-ti t-notes"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="7" height="9" rx="1.5"/><rect x="13" y="4" width="7" height="5" rx="1.5"/><rect x="4" y="15" width="7" height="5" rx="1.5"/><rect x="13" y="11" width="7" height="9" rx="1.5"/></svg></span>My notes</button>
       <button type="button" class="hm-tile" data-tile="studio"><span class="hm-ti t-studio">Aa</span>Studio</button>
       <button type="button" class="hm-tile" data-tile="rec"><span class="hm-ti t-rec"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span>Record</button>
     </div>
+    <div class="hm-edit-row" id="hm-edit-row"><button type="button" class="link hm-edit" id="hm-edit" data-noi18n>✎ ${window.ZadLang === 'ar' ? 'خصّص هذه الصفحة' : 'Customise this page'}</button></div>
     <div class="hm-sec" id="hm-recent-wrap" hidden><div id="hm-recent"></div></div>
     <div class="as-log" id="as-log"></div>
     <div class="as-try" id="as-try"></div>
@@ -153,7 +157,30 @@ function nextPrayerText() {
   return `<span class="np"><i></i><b>${np.name}</b> ${tm}${lt}</span>`;
 }
 // how much of today is left — day management, so it sits outside the prayer card
-function homeShow() { return { prayer: true, sched: true, habits: true, count: true, ...(store.get('homeShow', {}) || {}) }; }
+function homeShow() { return { prayer: true, sched: true, habits: true, count: true, adhkar: true, goal: true, tiles: true, overview: false, ...(store.get('homeShow', {}) || {}) }; }
+/* ---------- Today, arranged his way: which parts show, and in what order ---------- */
+const HOME_ORDER = ['upnext', 'adhkar', 'goal', 'habits', 'overview', 'tiles'];
+const homeOrder = () => { const o = (store.get('homeOrder', []) || []).filter(k => HOME_ORDER.includes(k)); return [...o, ...HOME_ORDER.filter(k => !o.includes(k))]; };
+function homeLayout() {
+  const s = $('#screen-assistant'), anchor = $('#hm-edit-row'); if (!s || !anchor) return;
+  const sh = homeShow();
+  for (const k of homeOrder()) { const el = $(`[data-home="${k}"]`, s); if (el) anchor.before(el); }
+  const tiles = $('#hm-tiles'); if (tiles) tiles.hidden = !sh.tiles;
+  window.JundAdhkar?.paintToday?.();
+  // the most important step today, from his goals
+  const gl = $('#gl-today'), f = sh.goal ? window.JundGoals?.frog?.() : null, A = window.ZadLang === 'ar';
+  if (gl) { gl.hidden = !f; if (f) { gl.innerHTML = `<button type="button" class="az-home gl-home" id="gl-today-b"><span>🎯</span><b dir="auto">${esc(f.text)}</b><small>${A ? 'أهم شيء اليوم' : 'Most important today'}</small><span class="az-chev">‹</span></button>`; $('#gl-today-b').onclick = () => window.JundGoals.open(); } }
+  // overview (a draft, off unless he turns it on): his day in one line
+  const ov = $('#ov-today');
+  if (ov) { ov.hidden = !sh.overview; if (sh.overview) {
+    const td = window.JundCal?.today?.(), ev = (window.JundCal?.events?.() || []).filter(e => e.date === td && e.repeat !== 'weekly');
+    const hb = store.get('habits', []) || [], hdone = hb.filter(h => h.days?.[td]).length, gs = (window.JundGoals?.all?.() || []).filter(g => g.status !== 'done');
+    const avg = gs.length ? Math.round(gs.reduce((a, g) => a + (window.JundGoals.progress(g) || 0), 0) / gs.length * 100) : 0;
+    ov.innerHTML = `<div class="ov-card"><b>${A ? 'نظرة عامة' : 'Overview'} <small class="muted">${A ? '(تجريبي)' : '(draft)'}</small></b>
+      <div class="ov-grid"><span><b>${ev.filter(e => e.done).length}/${ev.length}</b><small>${A ? 'مهام اليوم' : 'tasks today'}</small></span><span><b>${hdone}/${hb.length}</b><small>${A ? 'عادات' : 'habits'}</small></span><span><b>${gs.length}</b><small>${A ? 'أهداف' : 'goals'}</small></span><span><b>${avg}%</b><small>${A ? 'تقدّم الأهداف' : 'goal progress'}</small></span></div></div>`;
+  } }
+  const ed = $('#hm-edit'); if (ed) ed.onclick = () => window.JundHomeEdit?.();
+}
 window.JundHomeShow = homeShow;
 function dayLeft() {
   const now = new Date(), left = 1440 - (now.getHours() * 60 + now.getMinutes());
@@ -231,6 +258,7 @@ async function renderHome() {
     const hw = $('#hm-habits-wrap'); if (hw && !sh.habits) hw.hidden = true;
     const cd = $('#hm-count'); if (cd) cd.hidden = !sh.count;
     if (card) card.hidden = !sh.prayer && !sh.sched && !sh.count; }
+  homeLayout();
   $('#hm-left').textContent = dayLeft();
   if (!up.length) $('#hm-brief').textContent = '· ' + (window.ZadLang === 'ar' ? 'يومك خالٍ' : 'Your day is clear');
   $('#screen-assistant')?.classList.toggle('day-clear', !up.length);
@@ -346,6 +374,58 @@ function wireTools(box) {
   });
   $$('[data-choice]', box).forEach(b => b.onclick = () => { const last = log[log.length - 1]; if (last) last.choices = []; $('#as-text').value = b.textContent; send(); });
 }
+
+/* ---------- the web: look things up now, and keep checking (watches) ---------- */
+const devId = () => { let d = store.get('watchDev'); if (!d) { d = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join(''); store.set('watchDev', d); } return d; };
+async function webFetch(path, body) {
+  const res = await J.serverFetch(path, body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {});
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok) throw Object.assign(new Error(j.error || 'failed'), { code: j.code });
+  return j;
+}
+const srcList = s => (s || []).slice(0, 5).map((x, i) => `${i + 1}. ${x.title} — ${x.url}`).join('\n');
+async function runWeb(acts, said) {
+  const A = AR_();
+  for (const a of acts) {
+    const msg = { who: 'ai', text: A ? '🔎 أبحث في الإنترنت…' : '🔎 Searching the web…', working: true, web: true };
+    log.push(msg); persist(); render();
+    let first = '';
+    try {
+      if (a.do === 'research' || !acts.some(x => x.do === 'research')) {
+        const r = await webFetch('/research', { q: a.q, lang: A ? 'ar' : 'en', context: `Today: ${new Date().toDateString()}. His words: ${String(said || '').slice(0, 600)}` });
+        first = r.text;
+        msg.text = '🔎 ' + r.text + (r.sources?.length ? `\n\n${A ? 'المصادر' : 'Sources'}:\n${srcList(r.sources)}` : '');
+      } else msg.text = '';
+      if (a.do === 'watch') {
+        const w = await webFetch('/watch/add', { dev: devId(), pushId: store.get('pushId') || '', q: a.q, what: a.what || '', every: a.every || 8, days: a.days || 7, lang: A ? 'ar' : 'en', first });
+        window.JundPhone?.watchCheck?.(devId());
+        const hrs = w.watch.every, days = Math.round((w.watch.until - Date.now()) / 864e5);
+        msg.text = (msg.text ? msg.text + '\n\n' : '') + (A ? `🔔 سأتابع هذا بنفسي كل ${hrs} ساعات لمدة ${days} أيام، وأخبرك حين أجد جديدًا.` : `🔔 I'll keep checking this every ${hrs} hours for ${days} days and tell you when there's news.`);
+      }
+    } catch (e) {
+      msg.text = '✗ ' + (e.code === 'noclaude' || /Claude key/.test(e.message) ? (A ? 'البحث في الإنترنت يحتاج مفتاح Claude.' : 'Web search needs the Claude key.')
+        : e.code === 'limit' ? (A ? 'وصلت إلى الحد: ' : 'Limit reached: ') + e.message : (A ? 'تعذّر البحث الآن. حاول مرة أخرى.' : 'The search did not work. Try again.'));
+    }
+    msg.working = false; persist(); render();
+  }
+}
+// news found by a watch while he was away: shown in the chat
+async function watchNews() {
+  if (!store.get('watchDev')) return;
+  try {
+    const since = Number(store.get('watchSince', 0)) || 0;
+    const r = await webFetch(`/watch/list?dev=${devId()}&since=${since}`);
+    store.set('watches', r.watches || []);
+    if (!r.found?.length) return;
+    const A = AR_();
+    for (const f of r.found) log.push({ who: 'ai', web: true, text: `🔔 ${A ? 'جديد في ما طلبتَ متابعته' : 'News on what you asked me to follow'}: «${f.q.slice(0, 80)}»\n\n${f.text}${f.sources?.length ? `\n\n${A ? 'المصادر' : 'Sources'}:\n${srcList(f.sources)}` : ''}` });
+    store.set('watchSince', Math.max(...r.found.map(f => f.at)));
+    persist(); render();
+  } catch {}
+}
+setTimeout(watchNews, 3000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) watchNews(); });
+window.JundWatch = { list: () => store.get('watches', []), stop: async id => { await webFetch('/watch/remove', { dev: devId(), id }); await watchNews(); }, news: watchNews, dev: devId };
 
 function lessonLinks(message) {
   const lessons = message.lessons || (message.open ? [{ id: message.open }] : []);
@@ -468,11 +548,16 @@ You can act on his calendar and habit tracker. Reply with JSON only, in this sha
    {"do": "timer", "minutes": number, "label": "short name or empty"},
    {"do": "note", "title": "...", "text": "...", "items": ["only for a checklist"]},
    {"do": "countdown", "title": "...", "date": "YYYY-MM-DD", "yearly": true or false},
+   {"do": "research", "q": "what to look up on the web now, written as a full request with his details (budget, place, specs, dates)"},
+   {"do": "watch", "q": "what to keep checking on the web", "what": "what counts as news for him (lower price, back in stock, a better offer, a date announced…)", "every": hours between checks (4–48, usually 8), "days": how many days to keep checking (1–14)},
    {"do": "goal", "title": "the goal", "why": "his reason, if he gave one", "due": "YYYY-MM-DD or empty", "area": "faith|knowledge|health|family|work|money|self", "imp": true or false, "urg": true or false, "target": number or 0, "unit": "pages, books… or empty"}
  ],
  "open": "a lesson id to offer to open, or empty",
  "ask": {"q": "ONE short question when you must ask", "choices": ["2 to 4 short answers he can tap"]} or null}
 Rules:
+- YOU ARE HIS PERSONAL ASSISTANT FOR EVERYTHING, not only notes and calendar: answer any question well (knowledge, advice, writing, rewriting or reformatting a memo or message he pastes, comparing options, explaining), like a capable general AI. Act, don't just talk.
+- THE WEB: for anything current — prices, products, offers, availability, places, housing, flights, news, opening hours, "what's the best…" — use a "research" action (do not answer prices or stock from memory). Before researching a purchase, if a key detail is missing (budget, what he will use it for, city), ask ONE question with tap answers first. Your "reply" then says briefly what you are looking up; the results come as the next message.
+- FOLLOW-UP: when he wants you to keep looking ("tell me if the price drops", "keep searching for a flat", "let me know when it's back in stock"), or when a search found nothing good yet, add a "watch" action (with a research action for the first look). Mustatar checks again by itself and comes back with news.
 - UNDERSTAND FIRST. His messages are often typed by voice: words can be misheard, cut, or come out in the wrong language. Work out what he means from the whole message and the chat. If a part that matters is unclear (what, which day, Hijri or Gregorian, how often), do NOT guess: do the parts that are clear, and ask about the unclear part with "ask" (quote the unclear words, give 2–4 tap answers). Never invent a meaning to fill a gap.
 - A long message with several requests: answer with a short numbered list of what you understood and what you did for each; ask about anything you did not understand.
 - HIJRI DATES: in Saudi Arabia dates are often Hijri — Arabic month names (محرم، صفر، ربيع الأول، ربيع الآخر، جمادى الأولى، جمادى الآخرة، رجب، شعبان، رمضان، شوال، ذو القعدة، ذو الحجة), "هـ", or a year like 1447/1448. NEVER read Hijri day/month numbers as Gregorian ones. For a Hijri date write the action's date as "h1448-06-15" (year-month-day, Hijri): Mustatar converts it exactly. Use the HIJRI MONTHS table for "how many days" questions. In the reply give both dates. If a number date like ١٥/٦ could be either calendar and nothing shows which, ask (choices: "هجري" / "ميلادي").
@@ -675,7 +760,7 @@ async function send({ retryNotes = false } = {}) {
     let r;
     if (att) {
       st = S.start(ar ? `قراءة الملف: ${att.name}` : `Reading the file: ${att.name}`, `${(att.size / 1048576).toFixed(1)} MB`);
-      r = await window.JundAttach.askFiles(files, { system: SYSTEM(), user: user + '\n\n(The file above is attached to this message. Read it to answer; if it has dates, times or tasks and the student asks, add them with actions.)', json: true, assistant: true, maxTokens: 6000,
+      r = await window.JundAttach.askFiles(files, { system: SYSTEM(), user: user + '\n\n(The file above is attached to this message. Read it to answer; if it has dates, times or tasks and the student asks, add them with actions. A photo of a timetable or academic calendar: read every row, Hijri and Gregorian dates, and offer to add them all.)', json: true, assistant: true, maxTokens: 6000,
         signal: AbortSignal.timeout(180000),
         onText: x => S.note(st, ar ? `يكتب… ${x.length} حرفًا` : `writing… ${x.length} characters`) });
     } else {
@@ -683,8 +768,16 @@ async function send({ retryNotes = false } = {}) {
       r = await J.callServer({ system: SYSTEM(), user, assistant: true, maxTokens: 2500, signal: AbortSignal.timeout(90000),
         onText: x => { const live = partialReply(x); if (live && live !== pend.live) { pend.live = live; paintWork(pend); } } });
     }
-    if (r.stop !== 'STOP') throw Object.assign(new Error(ar ? 'لم يكتمل الرد. أعد المحاولة.' : 'The response was interrupted. Try sending it again.'), { code: 'ai_busy' });
-    const out = JSON.parse(r.text);
+    let out = null;
+    try { if (r.stop === 'STOP') out = JSON.parse(r.text); } catch {}
+    if (!out && !att) {
+      // cut off or not readable: one quiet second try, asking for a shorter answer
+      S.note(st, ar ? 'محاولة ثانية…' : 'trying again…');
+      const r2 = await J.callServer({ system: SYSTEM() + '\nKeep the reply short this time.', user, assistant: true, maxTokens: 3500, signal: AbortSignal.timeout(90000) }).catch(() => null);
+      try { if (r2?.stop === 'STOP') out = JSON.parse(r2.text); } catch {}
+      if (r2) r = r2;
+    }
+    if (!out) throw Object.assign(new Error(ar ? 'لم يكتمل الرد. أعد المحاولة.' : 'The response was interrupted. Try sending it again.'), { code: 'ai_busy' });
     if (typeof out?.reply !== 'string' || !out.reply.trim() || (out.actions != null && !Array.isArray(out.actions))) throw new Error('no json');
     const acts = (out.actions || []).filter(action => typeof action?.do === 'string');
     S.ok(st, att ? (ar ? 'تمت القراءة' : 'read') : '');
@@ -694,6 +787,9 @@ async function send({ retryNotes = false } = {}) {
       if (pend.done.length) S.ok(st, pend.done.join(' · ')); else S.fail(st, ar ? 'لم يُنفَّذ شيء (تاريخ أو معرّف غير صالح)' : 'nothing could be done (missing date or unknown item)');
     }
     pend.text = out.reply || 'Done.';
+    // web research and follow-ups run after the reply is shown (they take a few seconds)
+    const webActs = acts.filter(a => (a.do === 'research' || a.do === 'watch') && a.q);
+    if (webActs.length) setTimeout(() => runWeb(webActs, t), 50);
     if (acts.length && pend.done && pend.done.length < acts.length) pend.text += `
 ⚠ ${pend.done.length} of ${acts.length} changes were made; the rest were skipped or declined.`;
     if (out.open && /^L/.test(out.open)) pend.open = out.open;

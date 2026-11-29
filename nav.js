@@ -10,6 +10,7 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 
 const IC = {
+  adhkar: '<path d="M12 3v2M7 6l1 1.7M17 6l-1 1.7"/><circle cx="12" cy="14" r="6"/><circle cx="12" cy="14" r="1.5"/>',
   goal: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1"/>',
   rec: '<circle cx="12" cy="12" r="4" fill="#E5484D" stroke="none"/><circle cx="12" cy="12" r="8"/>',
   up: '<path d="M12 15V4m0 0 4 4m-4-4-4 4M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3"/>',
@@ -128,6 +129,7 @@ function me() {
     <div class="mx-h">${L('Growth', 'النموّ')}</div>
     <div class="mx-group">
       ${row('checkin', L('Self-review', 'محاسبة النفس'), L('Every evening, card by card, by voice', 'كل مساء، بطاقة بطاقة، بصوتك'))}
+      ${row('adhkar', L('Adhkar (Hisn al-Muslim)', 'الأذكار (حصن المسلم)'), '', '')}
       ${row('goal', L('Goals & priorities', 'الأهداف والأولويات'), '', (window.JundGoals?.all?.().filter(g => g.status !== 'done').length || '') || '')}
       ${row('habit', L('Habits', 'العادات'), '', habits || '')}
       ${row('review', L('Weekly review', 'مراجعة الأسبوع'), '')}
@@ -164,6 +166,7 @@ function me() {
   const on = (k, fn) => { const b = $(`[data-k="${k}"]`, sc); if (b) b.onclick = fn; };
   on('habit', () => J.show('habits'));
   on('goal', () => window.JundGoals?.open());
+  on('adhkar', () => window.JundAdhkar?.open());
   on('checkin', () => window.JundCheckin?.open());
   on('alarm', () => window.JundAlarm?.open());
   on('lock', () => window.JundLock?.open());

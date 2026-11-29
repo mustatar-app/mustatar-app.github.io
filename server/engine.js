@@ -352,8 +352,9 @@ export async function talk(env, ctx, h, { system = '', user = '', images = [], j
   const inTok = estTokens(system) + estTokens(user) + images.length * 1100;
   const streaming = stream && !formatResult;
   const order = prefer === 'groq' ? ['groq', 'cf'] : ['cf', 'groq'];
-  // the assistant's jobs (chat, plans, check-in, translations) go to Claude first when its key is there
-  if ((prefer === 'groq' || claude) && claudeKey(env) && !env.CLAUDE_OFF) {
+  // Claude only for the jobs that need it (notes, meeting minutes, reading files, the web research itself);
+  // everyday chat goes to the cheaper models first, and reaches Claude only if they all fail
+  const viaClaude = async () => {
     try {
       const c = await claudeWrite(env, { system, user, images, wantJson, maxTokens });
       if (c.ok && c.text) {
@@ -363,7 +364,10 @@ export async function talk(env, ctx, h, { system = '', user = '', images = [], j
       }
       tally.no('claude', { status: c.status || 502 });
     } catch { tally.no('claude', { status: 504 }); }
-  }
+    return null;
+  };
+  const useClaude = claudeKey(env) && !env.CLAUDE_OFF;
+  if (claude && useClaude) { const r = await viaClaude(); if (r) return r; }
   for (const source of order) {
     if (source === 'cf' && env.AI) {
       const b = await brakeState(env);
@@ -438,6 +442,7 @@ export async function talk(env, ctx, h, { system = '', user = '', images = [], j
       }
     }
   }
+  if (!claude && useClaude && prefer === 'groq') { const r = await viaClaude(); if (r) return r; }   // the cheaper ones failed: Claude as the last resort
   return tally.answer(h);
 }
 

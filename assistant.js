@@ -300,6 +300,44 @@ async function renderHome() {
   $('#hm-recent').innerHTML = ls.map(l => `<button type="button" class="rc" data-open="${l.id}" dir="auto">${l.draft ? '<span class="tag">Draft</span> ' : ''}<b>${esc(l.notes?.title || l.unit)}</b><small>${esc(l.subject?.name || '')} · ${new Date(l.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</small></button>`).join('');
   $$('[data-open]', $('#hm-recent')).forEach(b => b.onclick = async () => { const l = (await J.allLessons()).find(x => x.id === b.dataset.open); if (l) J.openLesson(l); });
 }
+/* the assistant's replies written like Claude's: bold, headings, lists, quotes, tables and links
+   (the text is escaped first, so nothing in a reply can run as code) */
+function md(src) {
+  const inl = s => s
+    .replace(/`([^`\n]+)`/g, '<code>$1</code>')
+    .replace(/\*\*([^*\n]+?)\*\*/g, '<b>$1</b>').replace(/__([^_\n]+?)__/g, '<b>$1</b>')
+    .replace(/(^|[\s(«])\*([^*\s][^*\n]*?)\*(?=[\s.,،:;!?)»]|$)/g, '$1<i>$2</i>')
+    .replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
+    .replace(/(^|[\s(])(https?:\/\/[^\s<)]+[^\s<).,،])/g, '$1<a href="$2" target="_blank" rel="noopener" dir="ltr">$2</a>');
+  const lines = esc(String(src || '')).replace(/\r/g, '').split('\n');
+  const out = []; let list = null, para = [];
+  const flushP = () => { if (para.length) { out.push(`<p>${para.map(inl).join('<br>')}</p>`); para = []; } };
+  const flushL = () => { if (list) { out.push(`<${list.t}>${list.items.map(x => `<li>${inl(x)}</li>`).join('')}</${list.t}>`); list = null; } };
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i], t = l.trim();
+    if (/^```/.test(t)) { flushP(); flushL(); const code = []; while (++i < lines.length && !/^```/.test(lines[i].trim())) code.push(lines[i]); out.push(`<pre><code>${code.join('\n')}</code></pre>`); continue; }
+    if (!t) { flushP(); flushL(); continue; }
+    let m;
+    if ((m = t.match(/^(#{1,4})\s+(.+)$/))) { flushP(); flushL(); out.push(`<h${Math.min(6, m[1].length + 2)} class="md-h">${inl(m[2].replace(/\s*#+$/, ''))}</h${Math.min(6, m[1].length + 2)}>`); continue; }
+    if (/^(-{3,}|\*{3,}|_{3,})$/.test(t)) { flushP(); flushL(); out.push('<hr>'); continue; }
+    if (/^\|.*\|$/.test(t)) {   // a table: | a | b |, with a |---| line under the head
+      flushP(); flushL(); const rows = [];
+      for (; i < lines.length && /^\|.*\|$/.test(lines[i].trim()); i++) rows.push(lines[i].trim().slice(1, -1).split('|').map(c => c.trim()));
+      i--;
+      const body = rows.filter(r => !r.every(c => /^:?-{2,}:?$/.test(c)));
+      const head = rows.length > 1 && rows[1].every(c => /^:?-{2,}:?$/.test(c)) ? body.shift() : null;
+      out.push(`<div class="md-tw"><table>${head ? `<thead><tr>${head.map(c => `<th>${inl(c)}</th>`).join('')}</tr></thead>` : ''}<tbody>${body.map(r => `<tr>${r.map(c => `<td>${inl(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`);
+      continue;
+    }
+    if ((m = t.match(/^&gt;\s?(.*)$/))) { flushP(); flushL(); out.push(`<blockquote>${inl(m[1])}</blockquote>`); continue; }
+    if ((m = t.match(/^[-*•]\s+(.+)$/))) { flushP(); if (list?.t !== 'ul') { flushL(); list = { t: 'ul', items: [] }; } list.items.push(m[1]); continue; }
+    if ((m = t.match(/^[\d٠-٩]+[.)]\s+(.+)$/))) { flushP(); if (list?.t !== 'ol') { flushL(); list = { t: 'ol', items: [] }; } list.items.push(m[1]); continue; }
+    if (list && /^\s{2,}/.test(l)) { list.items[list.items.length - 1] += '<br>' + t; continue; }
+    flushL(); para.push(t);
+  }
+  flushP(); flushL();
+  return `<div class="md">${out.join('')}</div>`;
+}
 let helloTimer = null;
 // once you start doing something (typing, talking, recording, a task…) — or after 2½ minutes — the verse, the mark and the
 // greeting fold away, and only Up next (timeline + prayers) stays
@@ -321,7 +359,7 @@ function render() {
   renderHome();
   const box = $('#as-log'); if (!box) return;
   box.innerHTML = log.length ? log.map((m, i) => m.who !== 'me' && m.working && busy ? `<div class="msg ai working" data-i="${i}"><details class="ws"><summary>${window.MustatarMark?.(22, true) || ''}<span class="ws-now"></span><span class="ws-chev">›</span></summary><div class="ws-body">${m.steps ? stepsHtml(m) : ''}</div></details><div class="ws-live" dir="auto">${esc(m.live || '')}</div></div>`
-    : `<div class="msg ${m.who === 'me' ? 'me' : 'ai'}" dir="auto" data-i="${i}">${m.quote ? `<div class="as-quote" dir="auto">${esc(m.quote)}</div>` : ''}${m.who !== 'me' && m.steps?.length ? `<details class="ws ws-done"><summary><span class="ws-now">${m.steps.length} ${AR_() ? 'خطوات' : m.steps.length > 1 ? 'steps' : 'step'} · ${((m.ms || 0) / 1000).toFixed(1)}s${m.steps.some(x => x.state === 'fail') ? ' · ✗' : ''}</span><span class="ws-chev">›</span></summary><div class="ws-body">${stepsHtml(m)}</div></details>` : ''}${esc(m.text)}${m.done?.length ? `<div class="as-done">${m.done.map(d => `<div dir="auto">✓ ${esc(d)}</div>`).join('')}</div>` : ''}${lessonLinks(m)}${m.retryNotes && i === log.length - 1 ? `<div><button type="button" class="link as-notes-retry">${AR_() ? 'أعد المحاولة' : 'Retry notes'}</button></div>` : ''}${m.choices?.length && i === log.length - 1 ? `<div class="as-choices">${m.choices.map(c => `<button type="button" class="chip-b" data-choice dir="auto">${esc(c)}</button>`).join('')}</div>` : ''}</div>${msgTools(m, i)}`).join('')
+    : `<div class="msg ${m.who === 'me' ? 'me' : 'ai'}" dir="auto" data-i="${i}">${m.quote ? `<div class="as-quote" dir="auto">${esc(m.quote)}</div>` : ''}${m.who !== 'me' && m.steps?.length ? `<details class="ws ws-done"><summary><span class="ws-now">${m.steps.length} ${AR_() ? 'خطوات' : m.steps.length > 1 ? 'steps' : 'step'} · ${((m.ms || 0) / 1000).toFixed(1)}s${m.steps.some(x => x.state === 'fail') ? ' · ✗' : ''}</span><span class="ws-chev">›</span></summary><div class="ws-body">${stepsHtml(m)}</div></details>` : ''}${m.who === 'me' ? esc(m.text) : md(m.text)}${m.done?.length ? `<div class="as-done">${m.done.map(d => `<div dir="auto">✓ ${esc(d)}</div>`).join('')}</div>` : ''}${lessonLinks(m)}${m.retryNotes && i === log.length - 1 ? `<div><button type="button" class="link as-notes-retry">${AR_() ? 'أعد المحاولة' : 'Retry notes'}</button></div>` : ''}${m.choices?.length && i === log.length - 1 ? `<div class="as-choices">${m.choices.map(c => `<button type="button" class="chip-b" data-choice dir="auto">${esc(c)}</button>`).join('')}</div>` : ''}</div>${msgTools(m, i)}`).join('')
     : '';
   $$('[data-open]', box).forEach(b => b.onclick = async () => { const l = (await J.allLessons()).find(x => x.id === b.dataset.open); if (l) J.openLesson(l); });
   wireTools(box);
@@ -395,7 +433,9 @@ function wireTools(box) {
     const i = Number(b.closest('[data-ti]').dataset.ti), m = log[i]; if (!m) return;
     const A = AR_();
     if (b.dataset.t === 'copy') {
-      try { await navigator.clipboard.writeText(m.text); } catch { const ta = document.createElement('textarea'); ta.value = m.text; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); }
+      // copied as clean text: no ** or # marks
+      const plain = m.who === 'me' ? m.text : String(m.text).replace(/\*\*([^*]+)\*\*/g, '$1').replace(/^#{1,4}\s+/gm, '').replace(/^\s*[-*]\s+/gm, '• ');
+      try { await navigator.clipboard.writeText(plain); } catch { const ta = document.createElement('textarea'); ta.value = plain; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); }
       window.JundCal?.toast(A ? '✓ نُسخ' : '✓ Copied', 1500);
     } else if (b.dataset.t === 'reply') { replyTo = { who: m.who, text: m.text }; paintReplyTo(); $('#as-text')?.focus(); }
     else if (b.dataset.t === 'up') rate(i, 1);
@@ -796,7 +836,7 @@ async function send({ retryNotes = false } = {}) {
         onText: x => S.note(st, ar ? `يكتب… ${x.length} حرفًا` : `writing… ${x.length} characters`) });
     } else {
       st = S.start(ar ? 'يكتب' : 'Writing');
-      r = await J.callServer({ system: SYSTEM(), user, assistant: true, maxTokens: /محضر|minutes|reformat|أعد صياغ|نسّق/i.test(user) ? 8000 : 2500, signal: AbortSignal.timeout(90000),
+      r = await J.callServer({ system: SYSTEM(), user, assistant: true, claude: /محضر|minutes/i.test(t), maxTokens: /محضر|minutes|reformat|أعد صياغ|نسّق/i.test(user) ? 8000 : 2500, signal: AbortSignal.timeout(90000),
         onText: x => { const live = partialReply(x); if (live && live !== pend.live) { pend.live = live; paintWork(pend); } } });
     }
     let out = null;

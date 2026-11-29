@@ -451,7 +451,11 @@ $('#go-today').onclick = () => { window.JundCal?.goToday(); show('calendar'); };
 $('#top-search').onclick = () => { show('library'); setTimeout(() => { const i = $('#lib-search'); i?.focus(); i?.scrollIntoView({ block: 'center' }); }, 60); };
 $('#top-new').onclick = () => { window.JundAssistant?.newChat(); show('assistant'); setTimeout(() => $('#as-text')?.focus(), 150); };
 document.body.dataset.screen = 'assistant';
-$$('.tabbar [data-nav]').forEach(b => b.onclick = () => show(b.dataset.nav));
+// "Today" while you are already chatting on Today: back to the Today page with a fresh chat (the chat is kept in ☰)
+$$('.tabbar [data-nav]').forEach(b => b.onclick = () => {
+  if (b.dataset.nav === 'assistant' && screenNow === 'assistant' && document.body.classList.contains('as-talking')) { window.JundAssistant?.newChat(); scrollTo({ top: 0, behavior: 'smooth' }); return; }
+  show(b.dataset.nav);
+});
 document.addEventListener('click', e => { const g = e.target.closest('[data-go]'); if (g) show(g.dataset.go); });
 
 /* ---------- settings ---------- */
@@ -855,8 +859,8 @@ async function serverFetch(path, init = {}) {
   }
   return res;
 }
-async function callServer({ system, user, maxTokens = 30000, onText, signal, json = true, deep = false, studyNotes = false, assistant = false, preferBackup = false }) {
-  const res = await serverFetch('/write', { method: 'POST', signal, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ system, user, maxTokens, json, deep, studyNotes, assistant, preferBackup }) });
+async function callServer({ system, user, maxTokens = 30000, onText, signal, json = true, deep = false, studyNotes = false, assistant = false, preferBackup = false, claude = false }) {
+  const res = await serverFetch('/write', { method: 'POST', signal, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ system, user, maxTokens, json, deep, studyNotes, assistant, preferBackup, claude }) });
   return readStream(res, onText);
 }
 const cutOff = s => s === 'max_tokens' || s === 'incomplete';
@@ -942,7 +946,8 @@ async function readStream(res, onText) {
 // the strong AI: the free server, or Claude with the owner's own key
 async function callBig({ system, messages, onText, signal, maxTokens, deep, studyNotes, preferBackup }) {
   if (engineKind() === 'claude') return callClaude({ system, messages, onText, signal, maxTokens });
-  return callServer({ system, user: messages.map(m => m.content).join('\n\n'), onText, signal, maxTokens, deep, studyNotes, preferBackup });
+  // notes are worth the better model: they go to Claude (everyday chat does not)
+  return callServer({ system, user: messages.map(m => m.content).join('\n\n'), onText, signal, maxTokens, deep, studyNotes, preferBackup, claude: true });
 }
 
 async function getJSON(text, signal) {
@@ -1811,7 +1816,7 @@ async function makeScript(p, minutes = false) {
   try {
     const parts = minutes ? [p.text] : splitText(p.text, 2500), done = [];
     for (let i = 0; i < parts.length; i++) {
-      const r = await callServer({ system: (minutes ? MINUTES_RULES : SCRIPT_RULES)[lang] + (minutes && how ? `\n\n${lang === 'ar' ? 'طلب المستخدم لهذا المحضر (اتبعه)' : 'What the user wants for these minutes (follow it)'}: ${how}` : ''), user: parts[i], json: false, maxTokens: 30000,
+      const r = await callServer({ claude: minutes, system: (minutes ? MINUTES_RULES : SCRIPT_RULES)[lang] + (minutes && how ? `\n\n${lang === 'ar' ? 'طلب المستخدم لهذا المحضر (اتبعه)' : 'What the user wants for these minutes (follow it)'}: ${how}` : ''), user: parts[i], json: false, maxTokens: 30000,
         onText: t => { out.value = [...done, t].join('\n\n'); $('#script-status').textContent = parts.length > 1 ? `Part ${ar(i + 1)} of ${ar(parts.length)}…` : 'Writing…'; } });
       done.push(r.text.trim());
     }

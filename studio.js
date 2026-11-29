@@ -832,7 +832,13 @@ const TX = [
   [/^Thinking… (\d+) words/, (m) => `يفكّر… ${m[1]} كلمة`],
 ];
 const trAr = t => { if (!AR || !t) return t; for (const [re, a] of TX) { const m = re.exec(t); if (m) return typeof a === 'function' ? a(m) : a; } return t; };
-function status(t) { const s = $('#st-status'); if (s) s.textContent = trAr(t); }
+let statusTimer = 0;
+function status(t) {
+  const s = $('#st-status'); if (!s) return;
+  s.textContent = trAr(t); clearTimeout(statusTimer);
+  // work in progress ("…", "⏳") stays until replaced; anything else clears itself after a few seconds
+  if (t && !/…$|^⏳/.test(String(t).trim())) statusTimer = setTimeout(() => { if (s.textContent === trAr(t)) s.textContent = ''; }, 7000);
+}
 async function deliver(blob, name, share) {
   const file = new File([blob], name, { type: blob.type });
   if (!blob || !blob.size) { status('✗ The picture could not be made. Try again, or pick a smaller photo.'); return; }
@@ -941,7 +947,8 @@ async function videoAudio(file, from, to) {
 async function soundParts(file, from, to) {
   const keep = p => (p.end == null || p.end > from) && (p.at < (to || Infinity));
   try {
-    const r = await window.JundMedia?.prepare(file, null, null, { pieceSec: 60 });
+    // long pieces: every cut between pieces can lose the word that falls on it
+    const r = await window.JundMedia?.prepare(file, null, null, { pieceSec: 240 });
     if (r?.pieces?.length) {
       const parts = r.pieces.map(p => ({ blob: p.blob, mime: p.mime || 'audio/mp4', at: Number(p.start) || 0, end: p.end })).filter(keep);
       if (parts.length) return parts;
@@ -950,6 +957,19 @@ async function soundParts(file, from, to) {
   try { return [{ blob: await videoAudio(file, from, to), mime: 'audio/wav', at: from }]; } catch {}
   if (file.size <= 95 * 1024 * 1024) return [{ blob: file, mime: file.type || 'video/mp4', at: 0 }];
   throw new Error(L('This video is too big to read here. Trim it shorter, or save it as a smaller video, then try again.', 'هذا الفيديو كبير جدًا. قصّه أقصر أو احفظه بحجم أصغر ثم حاول مرة أخرى.'));
+}
+// every line stays on screen long enough to read, and until the next one starts when the gap is short,
+// so no words flash by unseen (that was "some words are written and some are not")
+function steady(cues) {
+  cues.sort((a, b) => a.s - b.s);
+  for (let i = 0; i < cues.length; i++) {
+    const c = cues[i], n = cues[i + 1], words = String(c.t || c.tr || '').split(/\s+/).length;
+    const need = Math.max(0.9, words * 0.28);
+    if (!(c.e > c.s)) c.e = c.s + need;
+    if (c.e - c.s < need) c.e = c.s + need;
+    if (n) { if (n.s - c.e < 1.2) c.e = n.s; if (c.e > n.s) c.e = n.s; if (c.e <= c.s) c.e = c.s + 0.3; }
+  }
+  return cues;
 }
 // long pieces are cut into short lines that fit on the screen, timed by their length
 function cutCues(segs, field) {
@@ -965,6 +985,7 @@ function cutCues(segs, field) {
 }
 function subsSheet() {
   if (bg.kind !== 'video') return;
+  status('');
   const A = AR, d = document.createElement('dialog'); d.className = 'cf-dlg st-subs-dlg'; d.dir = A ? 'rtl' : 'ltr'; d.setAttribute('data-noi18n', '');
   const has = !!subs?.segs;
   d.innerHTML = `<b class="cf-t">${L('Words of this video', 'كلام هذا الفيديو')}</b>
@@ -1025,8 +1046,8 @@ function subsSheet() {
       } else subs.mode = 'orig';
       subs.look = d.querySelector('#sb-look').value; subs.y = Number(d.querySelector('#sb-y').value);
       // the lines on screen: short pieces for one language; whole pieces (two lines) for both
-      subs.cues = subs.mode === 'both' ? subs.segs.map(x => ({ s: x.s, e: x.e, t: x.t, tr: x.tr }))
-        : subs.mode === 'tr' ? cutCues(subs.segs, 'tr') : cutCues(subs.segs, 't');
+      subs.cues = steady(subs.mode === 'both' ? subs.segs.map(x => ({ s: x.s, e: x.e, t: x.t, tr: x.tr }))
+        : subs.mode === 'tr' ? cutCues(subs.segs, 'tr') : cutCues(subs.segs, 't'));
       d.close(); bg.video.currentTime = Math.max(trim.start, subs.cues[0]?.s || trim.start); draw();
       status(L('✓ Subtitles are on the video. Press play to watch, then save the video.', '✓ الترجمة على الفيديو. اضغط تشغيل لتراها، ثم احفظ الفيديو.'));
     } catch (e) { st('✗ ' + (e.message || e)); go.disabled = false; }

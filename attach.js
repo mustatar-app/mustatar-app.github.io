@@ -103,7 +103,7 @@ function chip(where, file, extra) {
 }
 
 /* ---------- Home message box ---------- */
-let homeFiles = [];
+let homeFiles = [], homeTouched = false;
 function renderHome() {
   const bar = $('#as-attbar'); if (!bar) return;
   bar.replaceChildren(); bar.hidden = !homeFiles.length;
@@ -115,6 +115,8 @@ function renderHome() {
     remove.onclick = () => { homeFiles.splice(i, 1); renderHome(); };
     row.append(label, remove); bar.append(row);
   });
+  // (only once he has touched the tray on this opening: the empty tray at start must not wipe what an earlier opening left)
+  if (homeFiles.length) { homeTouched = true; window.JundRescue?.keep('att', { kind: 'files', files: [...homeFiles], text: $('#as-text')?.value || '' }); } else if (homeTouched) window.JundRescue?.drop('att');
   const t = $('#as-text'); if (t) t.placeholder = homeFiles.length ? L('What would you like me to do with these files?', 'ماذا تريد أن أفعل بهذه الملفات؟') : L('Message Mustatar…', 'اكتب إلى مستطر…');
 }
 function addHome(files) {

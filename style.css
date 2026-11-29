@@ -2385,3 +2385,16 @@ body.sr-open { overflow: hidden; }
 .ov-card { padding: 12px 14px; border-radius: 16px; border: 1px dashed var(--line); background: var(--surface); }
 .ov-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; text-align: center; }
 .ov-grid span { display: flex; flex-direction: column; } .ov-grid b { font-size: 1.1rem; } .ov-grid small { color: var(--ink-2); font-size: .7rem; }
+/* kept safe when the app closed */
+.rs-banner { display: flex; flex-direction: column; gap: 8px; margin: 0 0 12px; }
+.rs-row { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 16px; border: 1px solid color-mix(in srgb, var(--warn, #f5a524) 55%, var(--line)); background: color-mix(in srgb, var(--warn, #f5a524) 9%, var(--surface)); }
+.rs-t { flex: 1; font-size: .9rem; line-height: 1.6; } .rs-b { display: flex; gap: 6px; }
+/* kept safe when the app closed */
+.rs-banner { display: flex; flex-direction: column; gap: 8px; margin: 0 0 12px; }
+.rs-row { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 16px; border: 1px solid color-mix(in srgb, var(--warn, #f5a524) 55%, var(--line)); background: color-mix(in srgb, var(--warn, #f5a524) 9%, var(--surface)); }
+.rs-t { flex: 1; font-size: .9rem; line-height: 1.6; } .rs-b { display: flex; gap: 6px; }
+.az-g { margin: 14px 4px 2px; font-size: .95rem; color: var(--accent); }
+.az-src { margin: -6px 0 10px; color: var(--ink-2); font-size: .8rem; line-height: 1.7; }
+.az-tap.open { background: var(--surface-2); color: var(--ink); border: 1px solid var(--line); }
+.az-more { display: block; margin: 14px auto 0; }
+.mh-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; } .mh-chips .chip { font-size: .8rem; }

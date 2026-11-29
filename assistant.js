@@ -91,6 +91,7 @@ function build() {
     <div class="intro" id="hm-about" hidden><b>Welcome!</b> Tell the app your name, and whether you use it for study or work, so everything fits you. <button type="button" class="link" data-go="settings">Open Settings → About you</button></div>
     <div class="intro due" id="rec-banner" hidden></div>
     <div class="chips hm-study" id="hm-study" hidden></div>
+    <div class="rs-banner" id="rs-banner" hidden data-noi18n></div>
     <div class="hm-sec" data-home="upnext"><div class="row-between"><div class="sec-t">Up next <span class="muted" id="hm-brief"></span></div><span class="dc-left muted" id="hm-left"></span></div>
       <div class="hm-card"><div class="upnext" id="hm-next"></div><div class="pbar" id="hm-prayer"></div></div></div>
     <div class="hm-sec" id="az-today" data-home="adhkar" hidden data-noi18n></div>
@@ -258,7 +259,7 @@ async function renderHome() {
     const hw = $('#hm-habits-wrap'); if (hw && !sh.habits) hw.hidden = true;
     const cd = $('#hm-count'); if (cd) cd.hidden = !sh.count;
     if (card) card.hidden = !sh.prayer && !sh.sched && !sh.count; }
-  homeLayout();
+  homeLayout(); window.JundRescue?.paint();
   $('#hm-left').textContent = dayLeft();
   if (!up.length) $('#hm-brief').textContent = '· ' + (window.ZadLang === 'ar' ? 'يومك خالٍ' : 'Your day is clear');
   $('#screen-assistant')?.classList.toggle('day-clear', !up.length);
@@ -556,6 +557,7 @@ You can act on his calendar and habit tracker. Reply with JSON only, in this sha
  "ask": {"q": "ONE short question when you must ask", "choices": ["2 to 4 short answers he can tap"]} or null}
 Rules:
 - YOU ARE HIS PERSONAL ASSISTANT FOR EVERYTHING, not only notes and calendar: answer any question well (knowledge, advice, writing, rewriting or reformatting a memo or message he pastes, comparing options, explaining), like a capable general AI. Act, don't just talk.
+- MEETING MINUTES (محضر اجتماع): when he asks for minutes from an attached file, recording, transcript or pasted text, write them yourself in "reply" as a professional secretary would: follow any shape he or a speaker asks for first; otherwise a title line, date/place/attendees only if said, a short summary, topics (### headings with short points, speaker names if known), numbered decisions, an action table (| # | Task | Owner | Due |), open points, next meeting. Gather scattered remarks under their topic; drop pleasantries; never invent names or dates ("not set"/"غير محدد"). Then add a "note" action with the full minutes so they are saved in his notes, and put dated action items in the calendar with "add" actions only if he asks.
 - THE WEB: for anything current — prices, products, offers, availability, places, housing, flights, news, opening hours, "what's the best…" — use a "research" action (do not answer prices or stock from memory). Before researching a purchase, if a key detail is missing (budget, what he will use it for, city), ask ONE question with tap answers first. Your "reply" then says briefly what you are looking up; the results come as the next message.
 - FOLLOW-UP: when he wants you to keep looking ("tell me if the price drops", "keep searching for a flat", "let me know when it's back in stock"), or when a search found nothing good yet, add a "watch" action (with a research action for the first look). Mustatar checks again by itself and comes back with news.
 - UNDERSTAND FIRST. His messages are often typed by voice: words can be misheard, cut, or come out in the wrong language. Work out what he means from the whole message and the chat. If a part that matters is unclear (what, which day, Hijri or Gregorian, how often), do NOT guess: do the parts that are clear, and ask about the unclear part with "ask" (quote the unclear words, give 2–4 tap answers). Never invent a meaning to fill a gap.
@@ -760,12 +762,12 @@ async function send({ retryNotes = false } = {}) {
     let r;
     if (att) {
       st = S.start(ar ? `قراءة الملف: ${att.name}` : `Reading the file: ${att.name}`, `${(att.size / 1048576).toFixed(1)} MB`);
-      r = await window.JundAttach.askFiles(files, { system: SYSTEM(), user: user + '\n\n(The file above is attached to this message. Read it to answer; if it has dates, times or tasks and the student asks, add them with actions. A photo of a timetable or academic calendar: read every row, Hijri and Gregorian dates, and offer to add them all.)', json: true, assistant: true, maxTokens: 6000,
+      r = await window.JundAttach.askFiles(files, { system: SYSTEM(), user: user + '\n\n(The file above is attached to this message. Read it to answer; if it has dates, times or tasks and the student asks, add them with actions. A photo of a timetable or academic calendar: read every row, Hijri and Gregorian dates, and offer to add them all.)', json: true, assistant: true, maxTokens: /محضر|minutes/i.test(user) ? 10000 : 6000,
         signal: AbortSignal.timeout(180000),
         onText: x => S.note(st, ar ? `يكتب… ${x.length} حرفًا` : `writing… ${x.length} characters`) });
     } else {
       st = S.start(ar ? 'يكتب' : 'Writing');
-      r = await J.callServer({ system: SYSTEM(), user, assistant: true, maxTokens: 2500, signal: AbortSignal.timeout(90000),
+      r = await J.callServer({ system: SYSTEM(), user, assistant: true, maxTokens: /محضر|minutes|reformat|أعد صياغ|نسّق/i.test(user) ? 8000 : 2500, signal: AbortSignal.timeout(90000),
         onText: x => { const live = partialReply(x); if (live && live !== pend.live) { pend.live = live; paintWork(pend); } } });
     }
     let out = null;

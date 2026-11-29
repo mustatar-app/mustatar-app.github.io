@@ -111,18 +111,26 @@ final class FileOut {
             try {
                 ContentResolver cr = activity.getContentResolver();
                 for (Part p : list) {
+                    // the gallery or music library refuses some kinds (a .webm recording, say): then Downloads, as-is, then as a plain file
                     String folder = folderFor(p.mime);
-                    Uri collection = folder.equals(Environment.DIRECTORY_PICTURES) ? MediaStore.Images.Media.EXTERNAL_CONTENT_URI
-                        : folder.equals(Environment.DIRECTORY_MOVIES) ? MediaStore.Video.Media.EXTERNAL_CONTENT_URI
-                        : folder.equals(Environment.DIRECTORY_MUSIC) ? MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
-                        : MediaStore.Downloads.EXTERNAL_CONTENT_URI;
-                    ContentValues v = new ContentValues();
-                    v.put(MediaStore.MediaColumns.DISPLAY_NAME, p.name);
-                    v.put(MediaStore.MediaColumns.MIME_TYPE, p.mime);
-                    v.put(MediaStore.MediaColumns.RELATIVE_PATH, folder + "/Mustatar");
-                    v.put(MediaStore.MediaColumns.IS_PENDING, 1);
-                    Uri item = cr.insert(collection, v);
-                    if (item == null) throw new IllegalStateException("the phone did not make room for the file");
+                    Uri item = null; Exception why = null;
+                    String[][] tries = { { folder, p.mime }, { Environment.DIRECTORY_DOWNLOADS, p.mime }, { Environment.DIRECTORY_DOWNLOADS, "application/octet-stream" } };
+                    for (String[] t : tries) {
+                        if (item != null) break;
+                        if (t != tries[0] && t[0].equals(tries[0][0]) && t[1].equals(tries[0][1])) continue;
+                        Uri collection = t[0].equals(Environment.DIRECTORY_PICTURES) ? MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+                            : t[0].equals(Environment.DIRECTORY_MOVIES) ? MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+                            : t[0].equals(Environment.DIRECTORY_MUSIC) ? MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
+                            : MediaStore.Downloads.EXTERNAL_CONTENT_URI;
+                        ContentValues v = new ContentValues();
+                        v.put(MediaStore.MediaColumns.DISPLAY_NAME, p.name);
+                        v.put(MediaStore.MediaColumns.MIME_TYPE, t[1]);
+                        v.put(MediaStore.MediaColumns.RELATIVE_PATH, t[0] + "/Mustatar");
+                        v.put(MediaStore.MediaColumns.IS_PENDING, 1);
+                        try { item = cr.insert(collection, v); if (item != null) folder = t[0]; }
+                        catch (Exception e) { why = e; }
+                    }
+                    if (item == null) throw why != null ? why : new IllegalStateException("the phone did not make room for the file");
                     try (InputStream in = new FileInputStream(p.file); OutputStream out = cr.openOutputStream(item)) { copy(in, out); }
                     ContentValues ready = new ContentValues();
                     ready.put(MediaStore.MediaColumns.IS_PENDING, 0);

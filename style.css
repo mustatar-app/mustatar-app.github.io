@@ -2481,3 +2481,111 @@ body:not(.as-talking) #top-new, body:not(.on-home) #top-new { display: none !imp
 .md table { border-collapse: collapse; width: 100%; font-size: .92em; }
 .md th, .md td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: start; vertical-align: top; }
 .md th { background: var(--surface-2); font-weight: 700; } .md tr:last-child td { border-bottom: 0; }
+
+/* ====================================================================================================
+   CALM — the new default look (studied from the best minimal apps): one warm ink colour in a few strengths,
+   lots of space, rows instead of boxes, small clear buttons, a serif for titles, a floating pill for the menu.
+   Day and night versions. Everything below applies only while the Calm theme is on (Settings → Theme).
+   ==================================================================================================== */
+@font-face { font-family: 'Instrument Serif'; src: url(fonts/instrument-serif-400.woff2) format('woff2'); font-weight: 400; font-display: swap; }
+:root[data-calm] {
+  --bg: #FDFCFB; --surface: #FFFFFF; --surface-2: #F6F2EF; --line: rgb(77 53 51 / .10);
+  --ink: #4D3533; --ink-2: rgb(77 53 51 / .62); --ink-3: rgb(77 53 51 / .42);
+  --accent: #4D3533; --accent-2: #3B2826; --on-accent: #FDFCFB;
+  --gold: #A9744F; --danger: #ED313E; --ok: #5E9A89; --warn: #C08A2E;
+  --ring: 0 0 0 1px rgb(77 53 51 / .10);
+  --shadow: 0 2px 5px rgb(77 53 51 / .075), 0 9px 10px rgb(77 53 51 / .064), 0 21px 13px rgb(77 53 51 / .038);
+  --lift: 0 0 0 1px rgb(77 53 51 / .05), 0 6px 12px rgb(77 53 51 / .10), 0 22px 23px rgb(77 53 51 / .085);
+  --head: 'Instrument Serif', 'Amiri', 'IBM Plex Sans Arabic', serif;
+  --t-task: #4D6FA8; --t-homework: #C08A2E; --t-exam: #C2474F; --t-class: #5E9A89; --t-meeting: #8A6BB0; --t-study: #3F8C8C;
+  color-scheme: light;
+}
+:root[data-calm="night"] {
+  --bg: #16110F; --surface: #1F1916; --surface-2: #2A221F; --line: rgb(243 235 230 / .10);
+  --ink: #F3EBE6; --ink-2: rgb(243 235 230 / .62); --ink-3: rgb(243 235 230 / .42);
+  --accent: #F3EBE6; --accent-2: #FFFFFF; --on-accent: #2A1F1D;
+  --gold: #D9A77E; --danger: #FF6B72; --ok: #7FC0AD; --warn: #E2B25E;
+  --ring: 0 0 0 1px rgb(243 235 230 / .10);
+  --shadow: 0 8px 28px rgb(0 0 0 / .45); --lift: 0 0 0 1px rgb(243 235 230 / .06), 0 16px 40px rgb(0 0 0 / .5);
+  color-scheme: dark;
+}
+:root[data-calm] body { background: var(--bg) !important; color: var(--ink); letter-spacing: -.005em; }
+:root[data-calm] .app-bg, :root[data-calm] #app-bg-layer, :root[data-calm] .bg-art { display: none !important; }
+
+/* titles: a calm serif (English) / Amiri (Arabic) */
+:root[data-calm] .screen-title { font-family: var(--head); font-weight: 400; font-size: 2rem; letter-spacing: -.01em; margin: 10px 0 18px; }
+:root[data-calm][lang="ar"] .screen-title, :root[data-calm] [dir="rtl"] .screen-title { font-weight: 700; font-size: 1.75rem; }
+:root[data-calm] .sec-t, :root[data-calm] .card-h, :root[data-calm] .mx-h, :root[data-calm] .az-g, :root[data-calm] .is-h { font-family: var(--ui); font-size: 1.06rem; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--ink); margin: 26px 2px 8px; }
+
+/* top bar: no line, no boxes — just quiet round icons */
+:root[data-calm] .topbar { background: color-mix(in srgb, var(--bg) 90%, transparent); border-bottom: 0; box-shadow: none; }
+:root[data-calm] .topbar .icon-btn, :root[data-calm] .topbar .top-ic { background: transparent !important; border: 0 !important; box-shadow: none !important; color: var(--ink); border-radius: 50%; width: 40px; height: 40px; }
+:root[data-calm] .topbar .icon-btn:active { background: var(--surface-2) !important; }
+
+/* buttons: dark ink primary, white with a hairline ring, red tint only for deleting */
+:root[data-calm] button, :root[data-calm] .btn { border-radius: 10px; }
+:root[data-calm] button.primary, :root[data-calm] .primary { background: var(--ink) !important; color: var(--bg) !important; border: 0 !important; box-shadow: none !important; font-weight: 500; }
+:root[data-calm] button.ghost, :root[data-calm] .ghost { background: var(--surface) !important; color: var(--ink) !important; border: 0 !important; box-shadow: var(--ring), 0 1px 2px rgb(77 53 51 / .05) !important; font-weight: 500; }
+:root[data-calm] button.danger, :root[data-calm] .danger { background: color-mix(in srgb, var(--danger) 10%, transparent) !important; color: var(--danger) !important; border: 0 !important; box-shadow: none !important; }
+:root[data-calm] button.small, :root[data-calm] .small { min-height: 34px; padding: 0 12px; font-size: .86rem; }
+:root[data-calm] .chip, :root[data-calm] .chip-b { background: var(--surface); border: 0; box-shadow: var(--ring); color: var(--ink); border-radius: 99px; }
+
+/* boxes become quiet: white on warm paper, a hairline ring instead of a border */
+:root[data-calm] .card, :root[data-calm] .hm-card, :root[data-calm] .pt-card, :root[data-calm] .ov-card, :root[data-calm] .az-card,
+:root[data-calm] .az-tile, :root[data-calm] .is-tile, :root[data-calm] .is-link, :root[data-calm] .is-ev, :root[data-calm] .px-big,
+:root[data-calm] .lib-item, :root[data-calm] .rs-row, :root[data-calm] .tl-fold, :root[data-calm] .az-home {
+  background: var(--surface) !important; border: 0 !important; box-shadow: var(--ring) !important; border-radius: 14px;
+}
+:root[data-calm] .ov-card { border-style: none !important; }
+
+/* lists of settings and tools (Me, the + sheet): rows on the page, hairlines between, no box around */
+:root[data-calm] .mx-group { background: transparent !important; border: 0 !important; border-radius: 0; box-shadow: none !important; }
+:root[data-calm] .mx-row { padding: 14px 2px; min-height: 60px; }
+:root[data-calm] .mx-row + .mx-row { border-top: 1px solid var(--line); }
+:root[data-calm] .mx-ic { background: transparent !important; color: var(--ink); width: 22px; }
+:root[data-calm] .mx-row small, :root[data-calm] .mx-row .muted { color: var(--ink-2); font-size: .84rem; }
+
+/* typing boxes */
+:root[data-calm] input:where(:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color])), :root[data-calm] textarea, :root[data-calm] select {
+  background: var(--surface) !important; border: 0 !important; box-shadow: var(--ring) !important; border-radius: 12px; color: var(--ink);
+}
+:root[data-calm] input:focus, :root[data-calm] textarea:focus, :root[data-calm] select:focus { outline: 0; box-shadow: 0 0 0 2px var(--ink) !important; }
+
+/* the chat box: white, lifted */
+:root[data-calm] .as-dock .as-input { background: var(--surface) !important; border: 0 !important; box-shadow: var(--lift) !important; }
+:root[data-calm] #as-log .msg.me { background: var(--surface-2) !important; }
+:root[data-calm] .as-go, :root[data-calm] #as-send { background: var(--ink) !important; color: var(--bg) !important; }
+
+/* prayer times: the coming prayer in ink, not gold */
+:root[data-calm] .pt-next b, :root[data-calm] .pt-p.next small { color: var(--ink); }
+:root[data-calm] .pt-p.next { background: var(--surface-2); outline: 0; }
+
+/* sheets and dialogs */
+:root[data-calm] dialog, :root[data-calm] .sheet, :root[data-calm] .px > div, :root[data-calm] .drawer-panel { background: var(--surface) !important; border: 0 !important; box-shadow: var(--lift) !important; }
+
+/* ---------- the menu: a floating pill (icons; the open page shows its name) ---------- */
+:root[data-calm] body.nav2 .tabbar {
+  display: flex !important; gap: 2px; align-items: center; justify-content: center;
+  position: fixed; left: 50%; right: auto; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%);
+  width: max-content; max-width: calc(100vw - 24px); height: 58px; padding: 0 6px; border: 0 !important; border-radius: 29px;
+  background: var(--ink) !important; box-shadow: var(--lift) !important; backdrop-filter: none;
+  transition: transform .35s cubic-bezier(.32,.72,0,1);
+}
+:root[data-calm] body.nav2 .tabbar.small { transform: translateX(-50%) scale(.9); }
+:root[data-calm] body.nav2 .tabbar button { flex: none; flex-direction: row; gap: 6px; min-height: 0; height: 46px; padding: 0 13px; border-radius: 23px; color: color-mix(in srgb, var(--bg) 62%, transparent) !important; font-size: .82rem; font-weight: 500; transition: background .25s, color .25s, padding .25s; }
+:root[data-calm] body.nav2 .tabbar button span { display: none; }
+:root[data-calm] body.nav2 .tabbar button.on { background: color-mix(in srgb, var(--bg) 16%, transparent); color: var(--bg) !important; padding: 0 16px 0 14px; }
+:root[data-calm] body.nav2 .tabbar button.on span { display: inline; }
+:root[data-calm] body.nav2 .tabbar button svg, :root[data-calm] body.nav2 .tabbar button.on svg { width: 22px; height: 22px; background: none; padding: 0; }
+:root[data-calm] body.nav2 .tabbar .tab-plus { width: 46px; height: 46px; padding: 0; margin: 0 4px; border-radius: 50%; background: var(--bg) !important; color: var(--ink) !important; box-shadow: none; display: grid; place-items: center; }
+:root[data-calm] body.nav2 .tabbar .tab-plus svg { stroke-width: 2.2; }
+:root[data-calm] main, :root[data-calm] .screen { padding-bottom: 110px; }
+
+/* calm reading width on big screens, like a page */
+@media (min-width: 900px) { :root[data-calm] main { max-width: 760px; margin-inline: auto; } }
+:root[data-calm] #app-bg-f { display: none !important; }
+:root[data-calm] .as-input textarea, :root[data-calm] .as-input input, :root[data-calm] .kp-quick textarea, :root[data-calm] .kp-quick input { background: transparent !important; box-shadow: none !important; }
+:root[data-calm] .as-input textarea:focus { box-shadow: none !important; }
+/* the Studio is a full-screen editor with its own close button: the floating menu steps aside there */
+:root[data-calm] body[data-screen="studio"] .tabbar { display: none !important; }
+:root[data-calm] #screen-studio { padding-bottom: 0 !important; }

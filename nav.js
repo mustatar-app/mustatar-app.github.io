@@ -266,5 +266,7 @@ function editWords() {
 $('#tab-plus')?.addEventListener('click', openSheet);
 // the Today screen: the ＋ button replaces the four quick buttons above the message box
 document.body.classList.add('nav2');
+// the floating menu shrinks a little while you scroll down, and comes back when you scroll up (Calm look)
+{ let y0 = scrollY; addEventListener('scroll', () => { const t = document.querySelector('.tabbar'); if (!t) return; const y = scrollY; if (Math.abs(y - y0) > 6) { t.classList.toggle('small', y > y0 && y > 80); y0 = y; } }, { passive: true }); }
 window.JundNav = { me, openSheet, closeSheet, pickField, editWords };
 })();

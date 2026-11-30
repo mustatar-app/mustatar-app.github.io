@@ -207,8 +207,11 @@ function prayerCard() {
   if (!next) next = 'Fajr';
   const left = nextM - mins, lh = Math.floor(left / 60), lm = left % 60;
   const leftTxt = AR ? `بعد ${lh ? DIG(lh) + ' س ' : ''}${DIG(lm)} د` : `in ${lh ? lh + 'h ' : ''}${lm}m`;
+  // the day as a line (from Fajr to Isha): a tick for each prayer, the part already lived in saffron, now as a dot
+  const f0 = toM(t.Fajr), f1 = toM(t.Isha), span = Math.max(60, f1 - f0), pos = m => Math.max(0, Math.min(100, (m - f0) / span * 100));
+  const lineHtml = f0 != null && f1 != null ? `<div class="pt-line" aria-hidden="true"><i class="pt-done" style="width:${pos(mins).toFixed(1)}%"></i>${list.map(n => `<i class="pt-tick${toM(t[n]) <= mins ? ' past' : ''}" style="inset-inline-start:${pos(toM(t[n])).toFixed(1)}%"></i>`).join('')}${mins >= f0 && mins <= f1 ? `<i class="pt-now" style="inset-inline-start:${pos(mins).toFixed(1)}%"></i>` : ''}</div>` : '';
   return `<div class="pt-card"><div class="pt-top"><span class="pt-next"><b>${NAMES[next]}</b> ${leftTxt}</span><span class="pt-date">${esc(greg)}${hijri ? `<br>${esc(hijri)}` : ''}</span></div>
-    <div class="pt-row">${list.map(n => { const m = toM(t[n]), past = m != null && m <= mins && n !== next; return `<span class="pt-p${n === next && toM(t[n]) > mins ? ' next' : ''}${past ? ' past' : ''}"><small>${NAMES[n]}</small><b>${fmt(t[n])}</b></span>`; }).join('')}</div></div>`;
+    ${lineHtml}<div class="pt-row">${list.map(n => { const m = toM(t[n]), past = m != null && m <= mins && n !== next; return `<span class="pt-p${n === next && toM(t[n]) > mins ? ' next' : ''}${past ? ' past' : ''}"><small>${NAMES[n]}</small><b>${fmt(t[n])}</b></span>`; }).join('')}</div></div>`;
 }
 function dayLeft() {
   const now = new Date(), left = 1440 - (now.getHours() * 60 + now.getMinutes());

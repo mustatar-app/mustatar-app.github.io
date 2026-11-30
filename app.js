@@ -530,7 +530,7 @@ function initSettings() {
   // appearance and defaults
   $('#ui-lang').value = window.ZadLang || 'en';
   $('#ui-lang').onchange = () => { store.set('uiLang', $('#ui-lang').value); location.reload(); };
-  $('#theme').value = store.get('theme', 'calm');
+  $('#theme').value = store.get('theme', 'mustatar');
   $('#theme').onchange = () => { store.set('theme', $('#theme').value); applyTheme(); };
   paintFonts();
   $('#lang-default').value = store.get('langDefault', 'auto');
@@ -3364,20 +3364,20 @@ async function renderLearned() {
 
 /* ---------- theme ---------- */
 // themes: Auto (follows the phone's light/dark setting), Night, Day
-// Calm is the new default (day or night with the phone); everyone moves to it once, and can switch back in Settings
-if ((store.get('designV', 0) || 0) < 1) { store.set('theme', 'calm'); store.set('appBg', ''); store.set('designV', 1); }
+// Mustatar's own identity ("the line": night-ink, paper, saffron) is the default (day or night with the phone);
+// everyone moves to it once, and the classic looks stay in Settings → Theme
+if ((store.get('designV', 0) || 0) < 2) { const th = store.get('theme', ''); if (!th || /^calm/.test(th) || (store.get('designV', 0) || 0) < 1) store.set('theme', 'mustatar'); store.set('appBg', ''); store.set('designV', 2); }
 function applyTheme() {
-  const pick = store.get('theme', 'calm');
-  const calm = /^calm/.test(pick);
-  if (calm) {
-    const night = pick === 'calm-night' || (pick === 'calm' && !matchMedia('(prefers-color-scheme: light)').matches);
+  const pick = store.get('theme', 'mustatar');
+  if (/^mustatar/.test(pick)) {
+    const night = pick === 'mustatar-night' || (pick === 'mustatar' && !matchMedia('(prefers-color-scheme: light)').matches);
     document.documentElement.dataset.theme = night ? 'navy' : 'light';
-    document.documentElement.dataset.calm = night ? 'night' : 'day';
+    document.documentElement.dataset.ink = night ? 'night' : 'day';
     delete document.documentElement.dataset.glass;
-    $('meta[name="theme-color"]')?.setAttribute('content', night ? '#16110F' : '#FDFCFB');
+    $('meta[name="theme-color"]')?.setAttribute('content', night ? '#0D1222' : '#F5F4EF');
     return;
   }
-  delete document.documentElement.dataset.calm;
+  delete document.documentElement.dataset.ink;
   let t = pick === 'auto' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'navy') : pick;
   // a wallpaper decides day or night so words stay readable on it
   const wall = store.get('appBg', '');
@@ -3388,7 +3388,7 @@ function applyTheme() {
   if (glass) document.documentElement.dataset.glass = /^glass/.test(pick) ? 'own' : 'wall'; else delete document.documentElement.dataset.glass;
   $('meta[name="theme-color"]')?.setAttribute('content', t === 'light' ? '#FFFFFF' : '#0C0C0E');
 }
-matchMedia('(prefers-color-scheme: light)').addEventListener?.('change', () => { if (['auto', 'calm'].includes(store.get('theme', 'calm'))) applyTheme(); });
+matchMedia('(prefers-color-scheme: light)').addEventListener?.('change', () => { if (['auto', 'mustatar'].includes(store.get('theme', 'mustatar'))) applyTheme(); });
 applyTheme();
 window.JundApplyTheme = applyTheme;
 /* the app's font: a few clear Arabic + English typefaces to choose from (loaded only when chosen) */

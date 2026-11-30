@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Mustatar</title>
-<meta name="theme-color" content="#0C0C0E">
+<meta name="theme-color" content="#0D1222">
 <script src="native.js"></script>
 <script src="i18n.js"></script>
 <script src="mark.js"></script>
@@ -48,7 +48,7 @@
 </script>
 
 <header class="topbar">
-  <button class="brand" id="go-home" type="button"><svg class="logo" viewBox="0 0 512 512" aria-hidden="true"><defs><linearGradient id="lg-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#16295A"/><stop offset="1" stop-color="#0A1430"/></linearGradient><linearGradient id="lg-au" gradientUnits="userSpaceOnUse" x1="100" y1="0" x2="420" y2="0"><stop offset="0" stop-color="#F0D59A"/><stop offset="1" stop-color="#C99A4B"/></linearGradient></defs><rect width="512" height="512" rx="112" fill="url(#lg-bg)"/><g stroke="url(#lg-au)" stroke-linecap="round" stroke-width="40" fill="none"><path d="M150 170H380"/><path d="M210 256H380"/><path d="M270 342H380"/></g><circle cx="150" cy="256" r="16" fill="#F0D59A"/><circle cx="196" cy="342" r="28" fill="#F0D59A"/></svg><span>Mustatar</span></button>
+  <button class="brand" id="go-home" type="button"><svg class="logo" viewBox="0 0 512 512" aria-hidden="true">  <rect width="512" height="512" rx="120" fill="#141B33"/>  <g fill="none" stroke-linecap="round" transform="translate(14 8)">    <circle cx="340" cy="232" r="50" stroke="#F4F2EC" stroke-width="40"/>    <path d="M340 282 H158" stroke="#F4F2EC" stroke-width="40"/>    <path d="M372 368 H204" stroke="#F4F2EC" stroke-opacity=".26" stroke-width="26"/>    <circle cx="112" cy="282" r="25" fill="#E9A23B"/>  </g></svg><span>Mustatar</span></button>
   <div class="bar-right">
     <span class="server-dot" id="server-dot" title="Server"></span>
     <button type="button" class="chip rec-pill" id="rec-pill" hidden onclick="document.querySelector('#rec-dialog').showModal()"></button>
@@ -305,9 +305,9 @@
       <label class="field">
         <span>Theme</span>
         <select id="theme">
-          <option value="calm">Calm (follows your phone)</option>
-          <option value="calm-day">Calm — day</option>
-          <option value="calm-night">Calm — night</option>
+          <option value="mustatar">Mustatar (follows your phone)</option>
+          <option value="mustatar-day">Mustatar — paper</option>
+          <option value="mustatar-night">Mustatar — night ink</option>
           <option value="auto">Classic (follows your phone)</option>
           <option value="navy">Classic — night</option>
           <option value="light">Classic — day</option>

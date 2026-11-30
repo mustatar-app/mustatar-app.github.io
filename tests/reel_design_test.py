@@ -8,7 +8,7 @@ async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch()
         c = await b.new_context(viewport={"width": 1280, "height": 860}, service_workers="block")
-        await c.add_init_script("if (!sessionStorage.x) { sessionStorage.x = 1; localStorage.clear(); localStorage.setItem('jn_uiLang', JSON.stringify('ar'));localStorage.setItem('jn_welcomed','true');localStorage.setItem('jn_opened','true');localStorage.setItem('jn_appBg', JSON.stringify('desert')); localStorage.setItem('jn_designV', '1'); localStorage.setItem('jn_theme', JSON.stringify('auto')); }")
+        await c.add_init_script("if (!sessionStorage.x) { sessionStorage.x = 1; localStorage.clear(); localStorage.setItem('jn_uiLang', JSON.stringify('ar'));localStorage.setItem('jn_welcomed','true');localStorage.setItem('jn_opened','true');localStorage.setItem('jn_appBg', JSON.stringify('desert')); localStorage.setItem('jn_designV', '2'); localStorage.setItem('jn_theme', JSON.stringify('auto')); }")
         pg = await c.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
         await pg.goto(BASE); await pg.wait_for_timeout(1500)
         check(await pg.evaluate("document.documentElement.dataset.appBg") == "desert", "desert wallpaper is on")

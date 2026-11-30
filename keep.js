@@ -258,7 +258,7 @@ async function selAction(a, btn) {
   if (a === 'label') { pickLabels(sel, () => paint()); return; }
   clearSel(); paint();
 }
-function toast(m, ms) { window.JundCal?.toast?.(m, ms); }
+function toast(m, ms, label, fn) { window.JundCal?.toast?.(m, ms, label ? { label, fn } : null); }
 function undoToast(sel, what = 'bin') {
   const ids = sel.map(n => n.id || n);
   window.JundCal?.toast?.(what === 'bin' ? t(`✓ Moved ${ids.length} to the bin`, `✓ نُقلت ${num(ids.length)} إلى المحذوفات`) : t(`✓ Archived ${ids.length}`, `✓ أُرشفت ${num(ids.length)}`), 6000,
@@ -350,6 +350,7 @@ async function edit(id, opts = {}) {
       <button type="button" class="kp-ib" id="kp-ed-label" aria-label="${t('Labels', 'التصنيفات')}">${I(IC.label)}</button>
       <input type="file" id="kp-ed-file" accept="image/*" multiple hidden>
       <span class="kp-sp"></span><small class="kp-edited muted" id="kp-edited"></small><span class="kp-sp"></span>
+      <button type="button" class="kp-fixchip" id="kp-ed-fix" aria-label="${t('Correct spelling and grammar', 'صحّح الإملاء والنحو')}">${t('Aa ✓', 'أ ✓')}</button>
       <button type="button" class="kp-aichip" id="kp-ed-ai">${I(IC.ai, 16)} ${t('AI', 'الذكاء')}</button>
     </div>`;
   paintContent(); paintLabels(); edited(); sharedLine();
@@ -374,6 +375,7 @@ async function edit(id, opts = {}) {
 
   $('#kp-ed-file', d).onchange = async e => { const fs = [...e.target.files]; e.target.value = ''; await addPhotos(fs); };
   paintImgs();
+  $('#kp-ed-fix', d).onclick = () => fixGrammar();
   $('#kp-ed-ai', d).onclick = async () => { await flush(); if (isEmpty(cur)) { toast(t('Write something first', 'اكتب شيئًا أولًا')); return; } aiSheet([cur.id]); };
   $('#kp-ed-more', d).onclick = e => pop(e.currentTarget, `<div class="kp-menu">
       ${cur.trashed ? '' : `<button type="button" data-m="friend">${I(IC.people, 18)} ${cur.share?.id ? t('Shared with friends', 'مشاركة مع الأصدقاء') : t('Share with a friend', 'شاركها مع صديق')}</button>`}
@@ -407,8 +409,10 @@ function paintContent() {
   const box = $('#kp-content'); if (!box) return;
   if (!cur.items) {
     box.innerHTML = `<textarea class="kp-text" id="kp-text" dir="auto" placeholder="${t('Note', 'ملاحظة')}">${esc(cur.text || '')}</textarea>`;
-    const ta = $('#kp-text'); const fit = () => { ta.style.height = 'auto'; ta.style.height = Math.max(160, ta.scrollHeight) + 'px'; };
-    ta.addEventListener('input', () => { cur.text = ta.value; fit(); dirty(); }); setTimeout(fit, 0);
+    const ta = $('#kp-text'); const fit = () => { const y = scrollBox(ta)?.scrollTop; ta.style.height = 'auto'; ta.style.height = Math.max(160, ta.scrollHeight) + 'px'; const sb = scrollBox(ta); if (sb && y != null) sb.scrollTop = y; };
+    ta.addEventListener('input', () => { cur.text = ta.value; fit(); dirty(); keepCaret(ta); }); setTimeout(fit, 0);
+    ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && listEnter(ta)) { e.preventDefault(); cur.text = ta.value; fit(); dirty(); keepCaret(ta); } });
+    ['click', 'focus', 'keyup'].forEach(ev => ta.addEventListener(ev, () => keepCaret(ta)));
     return;
   }
   const open = cur.items.map((x, i) => [x, i]).filter(([x]) => !x.done), done = cur.items.map((x, i) => [x, i]).filter(([x]) => x.done);
@@ -419,13 +423,75 @@ function paintContent() {
     const i = +r.dataset.i, inp = $('.kp-it', r);
     $('input[type=checkbox]', r).onchange = e => { cur.items[i].done = e.target.checked; dirty(); paintContent(); };
     inp.addEventListener('input', () => { cur.items[i].t = inp.value; dirty(); });
+    const goTo = (j, at) => { const el = $$('.kp-row', box).find(x => +x.dataset.i === j)?.querySelector('.kp-it'); if (!el) return; el.focus(); const p = at === 'end' ? el.value.length : Math.min(at ?? 0, el.value.length); el.setSelectionRange(p, p); keepCaret(el); };
+    const near = d => { const order = $$('.kp-row', box).map(x => +x.dataset.i), k = order.indexOf(i); return order[k + d]; };
     inp.addEventListener('keydown', e => {
-      if (e.key === 'Enter') { e.preventDefault(); cur.items.splice(i + 1, 0, { t: '', done: false }); dirty(); paintContent(); $$('.kp-row', box).find(x => +x.dataset.i === i + 1)?.querySelector('.kp-it')?.focus(); }
-      if (e.key === 'Backspace' && !inp.value && cur.items.length > 1) { e.preventDefault(); cur.items.splice(i, 1); dirty(); paintContent(); const prev = $$('.kp-row', box).find(x => +x.dataset.i === Math.max(0, i - 1)); prev?.querySelector('.kp-it')?.focus(); }
+      if (e.isComposing) return;
+      const a = inp.selectionStart, b = inp.selectionEnd;
+      if (e.key === 'Enter') {   // split at the cursor: what is after it moves to a new line below
+        e.preventDefault();
+        if (!inp.value.trim() && cur.items.length > 1) { cur.items.splice(i, 1); dirty(); paintContent(); goTo(Math.max(0, i - 1), 'end'); return; }   // Enter on an empty line ends it
+        const rest = inp.value.slice(b); cur.items[i].t = inp.value.slice(0, a);
+        cur.items.splice(i + 1, 0, { t: rest, done: false }); dirty(); paintContent(); goTo(i + 1, 0); return;
+      }
+      if (e.key === 'Backspace' && a === 0 && b === 0 && cur.items.length > 1) {   // join with the line above
+        const j = near(-1); if (j == null) return;
+        e.preventDefault(); const at = cur.items[j].t.length;
+        cur.items[j].t += inp.value; cur.items.splice(i, 1); dirty(); paintContent(); goTo(j > i ? j - 1 : j, at); return;
+      }
+      if (e.key === 'Delete' && a === inp.value.length && b === a) {   // join the line below into this one
+        const j = near(1); if (j == null) return;
+        e.preventDefault(); cur.items[i].t += cur.items[j].t; cur.items.splice(j, 1); dirty(); paintContent(); goTo(j < i ? i - 1 : i, a); return;
+      }
+      if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { const j = near(e.key === 'ArrowUp' ? -1 : 1); if (j != null) { e.preventDefault(); goTo(j, a); } }
     });
+    inp.addEventListener('paste', e => {   // several lines pasted → several items
+      const txt = e.clipboardData?.getData('text') || ''; if (!/\n/.test(txt)) return;
+      e.preventDefault();
+      const lines = txt.split(/\r?\n/).map(s => s.replace(/^\s*(?:[-*•]|[☐☑]|\d+[.)])\s*/, '')).filter(s => s.trim());
+      const a = inp.selectionStart, b = inp.selectionEnd, before = inp.value.slice(0, a), after = inp.value.slice(b);
+      cur.items[i].t = before + (lines.shift() || '');
+      const add = lines.map(t => ({ t, done: false })); if (add.length) add[add.length - 1].t += after; else cur.items[i].t += after;
+      cur.items.splice(i + 1, 0, ...add); dirty(); paintContent(); goTo(i + add.length, 'end');
+    });
+    inp.addEventListener('focus', () => keepCaret(inp));
     $('.kp-rm', r).onclick = () => { cur.items.splice(i, 1); if (!cur.items.length) cur.items.push({ t: '', done: false }); dirty(); paintContent(); };
   });
   $('#kp-additem', box).onclick = () => { cur.items.push({ t: '', done: false }); dirty(); paintContent(); const rows = $$('.kp-list > .kp-row', box); rows.at(-1)?.querySelector('.kp-it')?.focus(); };
+}
+// the element that scrolls around the editor
+function scrollBox(el) { for (let p = el?.parentElement; p; p = p.parentElement) { const o = getComputedStyle(p).overflowY; if ((o === 'auto' || o === 'scroll') && p.scrollHeight > p.clientHeight) return p; } return document.scrollingElement; }
+// keep the line you are typing on above the keyboard and the bottom bar
+function keepCaret(el) {
+  requestAnimationFrame(() => {
+    const sb = scrollBox(el); if (!sb) return;
+    let y;
+    if (el.tagName === 'TEXTAREA') {   // where the cursor is inside the text box: measure it with a hidden copy
+      const m = document.createElement('div'), cs = getComputedStyle(el);
+      for (const p of ['font', 'letterSpacing', 'lineHeight', 'padding', 'border', 'boxSizing', 'whiteSpace', 'wordWrap', 'overflowWrap', 'direction', 'unicodeBidi', 'textAlign']) m.style[p] = cs[p];
+      Object.assign(m.style, { position: 'absolute', visibility: 'hidden', width: el.clientWidth + 'px', whiteSpace: 'pre-wrap', top: '0', left: '-9999px' });
+      m.textContent = el.value.slice(0, el.selectionStart) + '​'; document.body.appendChild(m);
+      y = el.getBoundingClientRect().top + m.scrollHeight; m.remove();
+    } else y = el.getBoundingClientRect().bottom;
+    const bar = document.querySelector('#kp-ed .kp-ed-bot'), vv = window.visualViewport;
+    const bottom = Math.min(vv ? vv.offsetTop + vv.height : innerHeight, bar && bar.offsetParent ? bar.getBoundingClientRect().top : innerHeight) - 16;
+    const top = (document.querySelector('#kp-ed .kp-ed-top')?.getBoundingClientRect().bottom || 0) + 12;
+    if (y > bottom) sb.scrollTop += y - bottom; else if (y - 28 < top) sb.scrollTop -= top - (y - 28);
+  });
+}
+// Enter inside a list in plain text: the next line gets the same mark ("- ", "• ", "☐ ", "1." → "2."); Enter on an empty mark ends the list
+function listEnter(ta) {
+  const v = ta.value, a = ta.selectionStart; if (a !== ta.selectionEnd) return false;
+  const s = v.lastIndexOf('\n', a - 1) + 1, line = v.slice(s, a);
+  const m = line.match(/^(\s*)([-*•]|[☐☑]|(\d+|[٠-٩]+)([.)]))(\s+)/); if (!m) return false;
+  if (!line.slice(m[0].length).trim() && !v.slice(a, (v.indexOf('\n', a) + 1 || v.length + 1) - 1).trim()) {   // empty item: end the list
+    ta.value = v.slice(0, s) + v.slice(a); ta.setSelectionRange(s, s); return true;
+  }
+  let mark = m[2];
+  if (m[3]) { const ar = /[٠-٩]/.test(m[3]), n = Number(ar ? m[3].replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)) : m[3]) + 1; mark = (ar ? String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]) : String(n)) + m[4]; }
+  if (mark === '☑') mark = '☐';
+  const ins = '\n' + m[1] + mark + m[5];
+  ta.value = v.slice(0, a) + ins + v.slice(a); ta.setSelectionRange(a + ins.length, a + ins.length); return true;
 }
 function toList(on) {
   if (on) { cur.items = String(cur.text || '').split('\n').map(s => s.replace(/^\s*(?:[-*•]|[☐☑]|\d+[.)])\s*/, '').trim()).filter(Boolean).map(s => ({ t: s, done: false })); if (!cur.items.length) cur.items = [{ t: '', done: false }]; cur.text = ''; }
@@ -808,6 +874,56 @@ function aiSheet(ids) {
   $('#kp-ai-x', d).onclick = () => d.close();
   $$('.kp-act', d).forEach(b => b.onclick = () => run(b.dataset.k, list, d));
   $('#kp-own', d).onsubmit = e => { e.preventDefault(); const q = $('#kp-own-t', d).value.trim(); if (q) run('own', list, d, q); };
+}
+/* ---------- spelling and grammar: one tap, then he sees every change before it is applied ---------- */
+const tok = s => String(s).match(/\s+|[^\s]+/g) || [];
+function wordDiff(a, b) {   // word by word: what stayed, what went, what came
+  const A = tok(a), B = tok(b), n = A.length, m = B.length;
+  if (n * m > 4e6) return [{ t: 'chg', a, b }];
+  const L = Array.from({ length: n + 1 }, () => new Uint16Array(m + 1));
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) L[i][j] = A[i] === B[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+  const out = []; let i = 0, j = 0;
+  const push = (t, s) => { const l = out[out.length - 1]; if (l && l.t === t) l.s += s; else out.push({ t, s }); };
+  while (i < n && j < m) { if (A[i] === B[j]) { push('same', A[i]); i++; j++; } else if (L[i + 1][j] >= L[i][j + 1]) push('del', A[i++]); else push('add', B[j++]); }
+  while (i < n) push('del', A[i++]); while (j < m) push('add', B[j++]);
+  return out;
+}
+async function fixGrammar() {
+  if (!cur) return;
+  await flush();
+  const lines = cur.items ? cur.items.map(x => x.t) : null, body = lines ? lines.join('\n') : String(cur.text || '');
+  if (!body.trim() && !String(cur.title || '').trim()) { toast(t('Write something first', 'اكتب شيئًا أولًا')); return; }
+  const d = dlg('kp-fix', `<div class="kp-dh"><b>${t('Spelling and grammar', 'الإملاء والنحو')}</b><button type="button" class="kp-ib" id="kp-fix-x" aria-label="${t('Close', 'إغلاق')}">${I(IC.x)}</button></div>
+    <div class="kp-busy" id="kp-fix-busy"><div class="spinner" aria-hidden="true"></div><span>${t('Checking every line…', 'أراجع كل سطر…')}</span></div><div id="kp-fix-out"></div>`);
+  $('#kp-fix-x', d).onclick = () => d.close();
+  const lang = J.langOf(body + ' ' + (cur.title || '')) === 'ar' ? 'Arabic' : 'English';
+  const system = `You are a careful proofreader. Correct ONLY spelling, grammar, agreement and punctuation in the user's note. Keep every word that is not wrong, the meaning, the order, the language of each line (a note may mix Arabic and English), names, numbers, links and the exact line breaks: the corrected text must have the SAME number of lines. Do not rewrite, shorten, add, translate or change the style.
+For Arabic: fix hamzas (أ إ ء ئ ؤ), taa marbuta and haa (ة/ه), alif maqsura and yaa (ى/ي), tanween, «ان/أن/إن», separated or joined words (إن شاء الله, ما شاء الله), and Arabic punctuation (، ؛ ؟). Do not add diacritics that were not there.
+Return JSON only: {"title": "the corrected title", "text": "the corrected note, same lines"}`;
+  let o;
+  try {
+    const r = await J.callServer({ system, user: JSON.stringify({ title: cur.title || '', text: body }), json: true, claude: true, assistant: true, maxTokens: Math.min(12000, 800 + body.length * 2) });
+    o = J.parseJSON(r.text); if (!o || typeof o.text !== 'string') throw new Error(t('Nothing came back. Try again.', 'لم يرجع شيء. حاول مرة أخرى.'));
+  } catch (e) { $('#kp-fix-busy', d).innerHTML = '✗ ' + esc(J.errText(e)); return; }
+  $('#kp-fix-busy', d).remove();
+  let fixed = String(o.text).replace(/\r/g, ''), title = String(o.title ?? cur.title ?? '');
+  if (lines && fixed.split('\n').length !== lines.length) fixed = body;   // a list must keep its lines
+  const dt = wordDiff(cur.title || '', title), db = wordDiff(body, fixed);
+  const count = [...dt, ...db].filter(x => x.t === 'add').length;
+  const show = parts => parts.map(x => x.t === 'same' ? esc(x.s) : x.t === 'del' ? `<del>${esc(x.s)}</del>` : `<ins>${esc(x.s)}</ins>`).join('');
+  const out = $('#kp-fix-out', d);
+  if (!count) { out.innerHTML = `<p class="kp-fixok">✓ ${t('No mistakes found.', 'لا أخطاء، الملاحظة سليمة.')}</p><div class="cf-b"><button type="button" class="primary" id="kp-fix-ok">${t('Done', 'تم')}</button></div>`; $('#kp-fix-ok', d).onclick = () => d.close(); return; }
+  out.innerHTML = `<p class="muted fine">${t(`${count} correction(s). Red is removed, green is the correction.`, `${num(count)} تصحيح. الأحمر يُحذف، والأخضر هو الصواب.`)}</p>
+    ${title !== (cur.title || '') ? `<div class="kp-fixv kp-fixt" dir="auto">${show(dt)}</div>` : ''}<div class="kp-fixv" dir="auto">${show(db)}</div>
+    <div class="cf-b"><button type="button" class="ghost" id="kp-fix-no">${t('Keep mine', 'أبقِ كما هي')}</button><button type="button" class="primary" id="kp-fix-yes">${t('Apply corrections', 'اعتمد التصحيح')}</button></div>`;
+  $('#kp-fix-no', d).onclick = () => d.close();
+  $('#kp-fix-yes', d).onclick = () => {
+    const before = { title: cur.title, text: cur.text, items: cur.items ? JSON.parse(JSON.stringify(cur.items)) : null };
+    cur.title = title; const ti = $('#kp-title'); if (ti) ti.value = title;
+    if (lines) fixed.split('\n').forEach((s, i) => { if (cur.items[i]) cur.items[i].t = s; }); else cur.text = fixed;
+    dirty(true); paintContent(); d.close();
+    toast(t('✓ Corrected', '✓ صُحّحت'), 6000, t('Undo', 'تراجع'), () => { Object.assign(cur, before); const ti2 = $('#kp-title'); if (ti2) ti2.value = before.title || ''; dirty(true); paintContent(); });
+  };
 }
 let aiAbort = null;
 async function run(k, list, d, own = '') {

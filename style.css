@@ -2483,109 +2483,149 @@ body:not(.as-talking) #top-new, body:not(.on-home) #top-new { display: none !imp
 .md th { background: var(--surface-2); font-weight: 700; } .md tr:last-child td { border-bottom: 0; }
 
 /* ====================================================================================================
-   CALM — the new default look (studied from the best minimal apps): one warm ink colour in a few strengths,
-   lots of space, rows instead of boxes, small clear buttons, a serif for titles, a floating pill for the menu.
-   Day and night versions. Everything below applies only while the Calm theme is on (Settings → Theme).
+   هوية مستطر — "السطر" (The Line).  ﴿وَكُلُّ صَغِيرٍ وَكَبِيرٍ مُّسْتَطَرٌ﴾ — everything, small and great, is written on a line.
+   Night-ink (حبر) on paper (ورق), one saffron (زعفران) accent for "now" and for what matters. Lines, not boxes.
+   Readex Pro for titles (Arabic and Latin from one family), IBM Plex Sans Arabic for reading.
+   Applies while the Mustatar theme is on (the default): :root[data-ink="day" | "night"].
    ==================================================================================================== */
-@font-face { font-family: 'Instrument Serif'; src: url(fonts/instrument-serif-400.woff2) format('woff2'); font-weight: 400; font-display: swap; }
-:root[data-calm] {
-  --bg: #FDFCFB; --surface: #FFFFFF; --surface-2: #F6F2EF; --line: rgb(77 53 51 / .10);
-  --ink: #4D3533; --ink-2: rgb(77 53 51 / .62); --ink-3: rgb(77 53 51 / .42);
-  --accent: #4D3533; --accent-2: #3B2826; --on-accent: #FDFCFB;
-  --gold: #A9744F; --danger: #ED313E; --ok: #5E9A89; --warn: #C08A2E;
-  --ring: 0 0 0 1px rgb(77 53 51 / .10);
-  --shadow: 0 2px 5px rgb(77 53 51 / .075), 0 9px 10px rgb(77 53 51 / .064), 0 21px 13px rgb(77 53 51 / .038);
-  --lift: 0 0 0 1px rgb(77 53 51 / .05), 0 6px 12px rgb(77 53 51 / .10), 0 22px 23px rgb(77 53 51 / .085);
-  --head: 'Instrument Serif', 'Amiri', 'IBM Plex Sans Arabic', serif;
-  --t-task: #4D6FA8; --t-homework: #C08A2E; --t-exam: #C2474F; --t-class: #5E9A89; --t-meeting: #8A6BB0; --t-study: #3F8C8C;
+:root[data-ink] {
+  --bg: #F5F4EF; --surface: #FFFFFF; --surface-2: #ECEAE3; --line: #E2DFD6; --rule: rgb(20 27 51 / .06);
+  --ink: #141B33; --ink-2: #5A6076; --ink-3: #8B8FA0;
+  --accent: #141B33; --accent-2: #0B1124; --on-accent: #F5F4EF;
+  --saffron: #E9A23B; --saffron-ink: #A8661A; --gold: #A8661A;
+  --danger: #C9423B; --ok: #2F8A68; --warn: #B7791F;
+  --shadow: 0 10px 30px rgb(20 27 51 / .10); --lift: 0 18px 40px rgb(20 27 51 / .16);
+  --head: 'Readex Pro', 'IBM Plex Sans Arabic', system-ui, sans-serif;
+  --t-task: #3B5BA9; --t-homework: #B7791F; --t-exam: #C9423B; --t-class: #2F8A68; --t-meeting: #7A57B0; --t-study: #23807F;
   color-scheme: light;
 }
-:root[data-calm="night"] {
-  --bg: #16110F; --surface: #1F1916; --surface-2: #2A221F; --line: rgb(243 235 230 / .10);
-  --ink: #F3EBE6; --ink-2: rgb(243 235 230 / .62); --ink-3: rgb(243 235 230 / .42);
-  --accent: #F3EBE6; --accent-2: #FFFFFF; --on-accent: #2A1F1D;
-  --gold: #D9A77E; --danger: #FF6B72; --ok: #7FC0AD; --warn: #E2B25E;
-  --ring: 0 0 0 1px rgb(243 235 230 / .10);
-  --shadow: 0 8px 28px rgb(0 0 0 / .45); --lift: 0 0 0 1px rgb(243 235 230 / .06), 0 16px 40px rgb(0 0 0 / .5);
+:root[data-ink="night"] {
+  --bg: #0D1222; --surface: #141A2E; --surface-2: #1C2338; --line: #262E45; --rule: rgb(236 238 245 / .05);
+  --ink: #ECEEF5; --ink-2: #9AA1B8; --ink-3: #6B7290;
+  --accent: #ECEEF5; --accent-2: #FFFFFF; --on-accent: #0D1222;
+  --saffron: #F0B357; --saffron-ink: #F0B357; --gold: #F0B357;
+  --danger: #FF7A72; --ok: #5CC59B; --warn: #F0B357;
+  --shadow: 0 10px 30px rgb(0 0 0 / .45); --lift: 0 18px 44px rgb(0 0 0 / .55);
   color-scheme: dark;
 }
-:root[data-calm] body { background: var(--bg) !important; color: var(--ink); letter-spacing: -.005em; }
-:root[data-calm] .app-bg, :root[data-calm] #app-bg-layer, :root[data-calm] .bg-art { display: none !important; }
+:root[data-ink] body { background: var(--bg) !important; color: var(--ink); }
+:root[data-ink] #app-bg-f { display: none !important; }
+:root[data-ink] ::selection { background: color-mix(in srgb, var(--saffron) 35%, transparent); }
+:root[data-ink] :focus-visible { outline: 2px solid var(--saffron); outline-offset: 2px; }
+:root[data-ink] input[type=checkbox], :root[data-ink] input[type=radio], :root[data-ink] input[type=range] { accent-color: var(--saffron); }
 
-/* titles: a calm serif (English) / Amiri (Arabic) */
-:root[data-calm] .screen-title { font-family: var(--head); font-weight: 400; font-size: 2rem; letter-spacing: -.01em; margin: 10px 0 18px; }
-:root[data-calm][lang="ar"] .screen-title, :root[data-calm] [dir="rtl"] .screen-title { font-weight: 700; font-size: 1.75rem; }
-:root[data-calm] .sec-t, :root[data-calm] .card-h, :root[data-calm] .mx-h, :root[data-calm] .az-g, :root[data-calm] .is-h { font-family: var(--ui); font-size: 1.06rem; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--ink); margin: 26px 2px 8px; }
-
-/* top bar: no line, no boxes — just quiet round icons */
-:root[data-calm] .topbar { background: color-mix(in srgb, var(--bg) 90%, transparent); border-bottom: 0; box-shadow: none; }
-:root[data-calm] .topbar .icon-btn, :root[data-calm] .topbar .top-ic { background: transparent !important; border: 0 !important; box-shadow: none !important; color: var(--ink); border-radius: 50%; width: 40px; height: 40px; }
-:root[data-calm] .topbar .icon-btn:active { background: var(--surface-2) !important; }
-
-/* buttons: dark ink primary, white with a hairline ring, red tint only for deleting */
-:root[data-calm] button, :root[data-calm] .btn { border-radius: 10px; }
-:root[data-calm] button.primary, :root[data-calm] .primary { background: var(--ink) !important; color: var(--bg) !important; border: 0 !important; box-shadow: none !important; font-weight: 500; }
-:root[data-calm] button.ghost, :root[data-calm] .ghost { background: var(--surface) !important; color: var(--ink) !important; border: 0 !important; box-shadow: var(--ring), 0 1px 2px rgb(77 53 51 / .05) !important; font-weight: 500; }
-:root[data-calm] button.danger, :root[data-calm] .danger { background: color-mix(in srgb, var(--danger) 10%, transparent) !important; color: var(--danger) !important; border: 0 !important; box-shadow: none !important; }
-:root[data-calm] button.small, :root[data-calm] .small { min-height: 34px; padding: 0 12px; font-size: .86rem; }
-:root[data-calm] .chip, :root[data-calm] .chip-b { background: var(--surface); border: 0; box-shadow: var(--ring); color: var(--ink); border-radius: 99px; }
-
-/* boxes become quiet: white on warm paper, a hairline ring instead of a border */
-:root[data-calm] .card, :root[data-calm] .hm-card, :root[data-calm] .pt-card, :root[data-calm] .ov-card, :root[data-calm] .az-card,
-:root[data-calm] .az-tile, :root[data-calm] .is-tile, :root[data-calm] .is-link, :root[data-calm] .is-ev, :root[data-calm] .px-big,
-:root[data-calm] .lib-item, :root[data-calm] .rs-row, :root[data-calm] .tl-fold, :root[data-calm] .az-home {
-  background: var(--surface) !important; border: 0 !important; box-shadow: var(--ring) !important; border-radius: 14px;
+/* titles carry the line: a short saffron stroke under every page title (the سطر) */
+:root[data-ink] .screen-title { font-family: var(--head); font-weight: 600; font-size: 1.7rem; letter-spacing: -.015em; margin: 8px 0 22px; position: relative; }
+:root[data-ink] .screen-title::after { content: ''; display: block; width: 30px; height: 3px; border-radius: 3px; background: var(--saffron); margin-top: 10px; }
+/* section heads: a small ink line before the words */
+:root[data-ink] .sec-t, :root[data-ink] .card-h, :root[data-ink] .mx-h, :root[data-ink] .az-g, :root[data-ink] .is-h {
+  font-family: var(--head); font-size: .98rem; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--ink);
+  display: flex; align-items: center; gap: 8px; margin: 26px 2px 10px;
 }
-:root[data-calm] .ov-card { border-style: none !important; }
+:root[data-ink] .mx-h::before, :root[data-ink] .az-g::before, :root[data-ink] .is-h::before { content: ''; width: 12px; height: 2px; border-radius: 2px; background: var(--saffron); flex: none; }
 
-/* lists of settings and tools (Me, the + sheet): rows on the page, hairlines between, no box around */
-:root[data-calm] .mx-group { background: transparent !important; border: 0 !important; border-radius: 0; box-shadow: none !important; }
-:root[data-calm] .mx-row { padding: 14px 2px; min-height: 60px; }
-:root[data-calm] .mx-row + .mx-row { border-top: 1px solid var(--line); }
-:root[data-calm] .mx-ic { background: transparent !important; color: var(--ink); width: 22px; }
-:root[data-calm] .mx-row small, :root[data-calm] .mx-row .muted { color: var(--ink-2); font-size: .84rem; }
+/* top bar: quiet, no line */
+:root[data-ink] .topbar { background: color-mix(in srgb, var(--bg) 92%, transparent); border-bottom: 0; box-shadow: none; }
+:root[data-ink] .topbar .icon-btn, :root[data-ink] .topbar .top-ic { background: transparent !important; border: 0 !important; box-shadow: none !important; color: var(--ink); border-radius: 14px; width: 42px; height: 42px; }
+:root[data-ink] .topbar .icon-btn:active { background: var(--surface-2) !important; }
+:root[data-ink] #dr-open.has-dot::after { background: var(--saffron); }
 
-/* typing boxes */
-:root[data-calm] input:where(:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color])), :root[data-calm] textarea, :root[data-calm] select {
-  background: var(--surface) !important; border: 0 !important; box-shadow: var(--ring) !important; border-radius: 12px; color: var(--ink);
+/* buttons: ink for the main action, an outline for the rest, saffron only for "now / send" */
+:root[data-ink] button, :root[data-ink] .btn { border-radius: 12px; }
+:root[data-ink] button.primary, :root[data-ink] .primary { background: var(--ink) !important; color: var(--bg) !important; border: 0 !important; box-shadow: none !important; font-weight: 600; }
+:root[data-ink] button.ghost, :root[data-ink] .ghost { background: transparent !important; color: var(--ink) !important; border: 1px solid var(--line) !important; box-shadow: none !important; font-weight: 500; }
+:root[data-ink] button.danger, :root[data-ink] .danger { background: transparent !important; color: var(--danger) !important; border: 1px solid color-mix(in srgb, var(--danger) 35%, var(--line)) !important; }
+:root[data-ink] .chip, :root[data-ink] .chip-b { background: transparent; border: 1px solid var(--line); color: var(--ink); border-radius: 99px; }
+:root[data-ink] .chip.on, :root[data-ink] .chip[aria-pressed="true"], :root[data-ink] .seg button.on { background: var(--ink) !important; color: var(--bg) !important; border-color: var(--ink) !important; }
+
+/* boxes: flat paper cards with a thin rule, like index cards — no glow, no gradients */
+:root[data-ink] .card, :root[data-ink] .hm-card, :root[data-ink] .pt-card, :root[data-ink] .ov-card, :root[data-ink] .az-card,
+:root[data-ink] .az-tile, :root[data-ink] .is-tile, :root[data-ink] .is-link, :root[data-ink] .is-ev, :root[data-ink] .px-big,
+:root[data-ink] .lib-item, :root[data-ink] .rs-row, :root[data-ink] .tl-fold, :root[data-ink] .az-home, :root[data-ink] .kp-card {
+  background: var(--surface) !important; border: 1px solid var(--line) !important; box-shadow: none !important; border-radius: 16px;
 }
-:root[data-calm] input:focus, :root[data-calm] textarea:focus, :root[data-calm] select:focus { outline: 0; box-shadow: 0 0 0 2px var(--ink) !important; }
+:root[data-ink] .ov-card { border-style: solid !important; }
 
-/* the chat box: white, lifted */
-:root[data-calm] .as-dock .as-input { background: var(--surface) !important; border: 0 !important; box-shadow: var(--lift) !important; }
-:root[data-calm] #as-log .msg.me { background: var(--surface-2) !important; }
-:root[data-calm] .as-go, :root[data-calm] #as-send { background: var(--ink) !important; color: var(--bg) !important; }
+/* lists (Me, the + sheet): rows on the page with rules between them */
+:root[data-ink] .mx-group { background: transparent !important; border: 0 !important; border-radius: 0; box-shadow: none !important; }
+:root[data-ink] .mx-row { padding: 14px 2px; min-height: 60px; }
+:root[data-ink] .mx-row + .mx-row { border-top: 1px solid var(--line); }
+:root[data-ink] .mx-ic { background: var(--surface-2) !important; color: var(--ink); border-radius: 10px; }
 
-/* prayer times: the coming prayer in ink, not gold */
-:root[data-calm] .pt-next b, :root[data-calm] .pt-p.next small { color: var(--ink); }
-:root[data-calm] .pt-p.next { background: var(--surface-2); outline: 0; }
+/* typing boxes (not the note paper itself) */
+:root[data-ink] input:where(:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not(.kp-title):not(.kp-it)), :root[data-ink] textarea:where(:not(.kp-text)), :root[data-ink] select {
+  background: var(--surface) !important; border: 1px solid var(--line) !important; box-shadow: none !important; border-radius: 12px; color: var(--ink);
+}
+:root[data-ink] input:focus, :root[data-ink] textarea:focus, :root[data-ink] select:focus { border-color: var(--ink) !important; outline: 0; }
+:root[data-ink] .as-input textarea, :root[data-ink] .as-input input, :root[data-ink] .kp-quick textarea, :root[data-ink] .kp-quick input { background: transparent !important; border: 0 !important; }
+
+/* the chat: a sheet of paper; send in saffron (the one warm thing on the screen) */
+:root[data-ink] .as-dock .as-input { background: var(--surface) !important; border: 1px solid var(--line) !important; box-shadow: var(--shadow) !important; border-radius: 20px; }
+:root[data-ink] .as-go, :root[data-ink] #as-send { background: var(--saffron) !important; color: #141B33 !important; border: 0 !important; }
+:root[data-ink] #as-log .msg.me { background: var(--surface-2) !important; border-radius: 20px 20px 6px 20px; }
+:root[data-ink][dir="rtl"] #as-log .msg.me { border-radius: 20px 20px 20px 6px; }
+:root[data-ink] .md blockquote { border-inline-start-color: var(--saffron); background: color-mix(in srgb, var(--saffron) 8%, transparent); }
+
+/* the day as a line: prayer times on a ruled line, the time now as a saffron dot */
+:root[data-ink] .pt-next b { color: var(--ink); }
+:root[data-ink] .pt-p.next { background: transparent; outline: 0; }
+:root[data-ink] .pt-p.next b { color: var(--saffron-ink); }
+:root[data-ink] .pt-p.next small { color: var(--saffron-ink); font-weight: 600; }
+.pt-line { position: relative; height: 18px; margin: 2px 4px 10px; display: none; }
+:root[data-ink] .pt-line { display: block; }
+.pt-line::before { content: ''; position: absolute; inset-inline: 0; top: 8px; height: 2px; border-radius: 2px; background: var(--line); }
+.pt-line .pt-done { position: absolute; inset-inline-start: 0; top: 8px; height: 2px; border-radius: 2px; background: var(--saffron); }
+.pt-line .pt-tick { position: absolute; top: 5px; width: 8px; height: 8px; margin-inline-start: -4px; border-radius: 50%; background: var(--surface); border: 2px solid var(--ink-3); }
+.pt-line .pt-tick.past { border-color: var(--saffron); background: var(--saffron); }
+.pt-line .pt-now { position: absolute; top: 1px; width: 16px; height: 16px; margin-inline-start: -8px; border-radius: 50%; background: var(--saffron); box-shadow: 0 0 0 4px color-mix(in srgb, var(--saffron) 25%, transparent); }
+
+/* notes: written on ruled paper */
+:root[data-ink] .kp-text { background-image: linear-gradient(transparent calc(1.65em - 1px), var(--rule) calc(1.65em - 1px)); background-size: 100% 1.65em; background-attachment: local; background-position: 0 4px; }
+:root[data-ink] .kp-fixchip { background: transparent; border: 1px solid var(--line); }
+:root[data-ink] .kp-aichip { background: var(--ink) !important; color: var(--bg) !important; }
 
 /* sheets and dialogs */
-:root[data-calm] dialog, :root[data-calm] .sheet, :root[data-calm] .px > div, :root[data-calm] .drawer-panel { background: var(--surface) !important; border: 0 !important; box-shadow: var(--lift) !important; }
+:root[data-ink] dialog, :root[data-ink] .sheet, :root[data-ink] .px > div, :root[data-ink] .drawer-panel { background: var(--surface) !important; border: 1px solid var(--line) !important; box-shadow: var(--lift) !important; }
+:root[data-ink] #toast { background: var(--ink) !important; color: var(--bg) !important; border: 0 !important; }
+:root[data-ink] #toast .tst-dot { background: var(--saffron) !important; }
 
-/* ---------- the menu: a floating pill (icons; the open page shows its name) ---------- */
-:root[data-calm] body.nav2 .tabbar {
-  display: flex !important; gap: 2px; align-items: center; justify-content: center;
-  position: fixed; left: 50%; right: auto; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%);
-  width: max-content; max-width: calc(100vw - 24px); height: 58px; padding: 0 6px; border: 0 !important; border-radius: 29px;
+/* ---------- the menu: "the ruler" — a floating bar; the open page is underlined in saffron; + is the saffron key ---------- */
+:root[data-ink] body.nav2 .tabbar {
+  display: grid !important; grid-template-columns: repeat(5, 1fr); align-items: center;
+  position: fixed; inset-inline: 14px; bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+  width: auto; height: 66px; padding: 0 8px; border: 0 !important; border-radius: 22px;
   background: var(--ink) !important; box-shadow: var(--lift) !important; backdrop-filter: none;
-  transition: transform .35s cubic-bezier(.32,.72,0,1);
+  transition: transform .35s cubic-bezier(.32,.72,0,1), opacity .35s;
 }
-:root[data-calm] body.nav2 .tabbar.small { transform: translateX(-50%) scale(.9); }
-:root[data-calm] body.nav2 .tabbar button { flex: none; flex-direction: row; gap: 6px; min-height: 0; height: 46px; padding: 0 13px; border-radius: 23px; color: color-mix(in srgb, var(--bg) 62%, transparent) !important; font-size: .82rem; font-weight: 500; transition: background .25s, color .25s, padding .25s; }
-:root[data-calm] body.nav2 .tabbar button span { display: none; }
-:root[data-calm] body.nav2 .tabbar button.on { background: color-mix(in srgb, var(--bg) 16%, transparent); color: var(--bg) !important; padding: 0 16px 0 14px; }
-:root[data-calm] body.nav2 .tabbar button.on span { display: inline; }
-:root[data-calm] body.nav2 .tabbar button svg, :root[data-calm] body.nav2 .tabbar button.on svg { width: 22px; height: 22px; background: none; padding: 0; }
-:root[data-calm] body.nav2 .tabbar .tab-plus { width: 46px; height: 46px; padding: 0; margin: 0 4px; border-radius: 50%; background: var(--bg) !important; color: var(--ink) !important; box-shadow: none; display: grid; place-items: center; }
-:root[data-calm] body.nav2 .tabbar .tab-plus svg { stroke-width: 2.2; }
-:root[data-calm] main, :root[data-calm] .screen { padding-bottom: 110px; }
+:root[data-ink] body.nav2 .tabbar.small { transform: translateY(8px) scale(.96); }
+@media (min-width: 640px) { :root[data-ink] body.nav2 .tabbar { inset-inline: auto; left: 50%; width: 420px; margin-left: -210px; } }
+:root[data-ink] body.nav2 .tabbar button { position: relative; flex-direction: column; gap: 3px; min-height: 0; height: 58px; padding: 0; border-radius: 14px; color: color-mix(in srgb, var(--bg) 55%, transparent) !important; font-size: .66rem; font-weight: 500; font-family: var(--head); }
+:root[data-ink] body.nav2 .tabbar button span { display: block; }
+:root[data-ink] body.nav2 .tabbar button.on { color: var(--bg) !important; }
+:root[data-ink] body.nav2 .tabbar button.on::after { content: ''; position: absolute; bottom: 5px; left: 50%; width: 18px; height: 3px; margin-left: -9px; border-radius: 3px; background: var(--saffron); }
+:root[data-ink] body.nav2 .tabbar button.on span::after { display: none; }
+:root[data-ink] body.nav2 .tabbar button svg, :root[data-ink] body.nav2 .tabbar button.on svg { width: 23px; height: 23px; background: none; padding: 0; }
+:root[data-ink] body.nav2 .tabbar .tab-plus { justify-self: center; width: 50px; height: 50px; padding: 0; border-radius: 16px; background: var(--saffron) !important; color: #141B33 !important; box-shadow: none; display: grid; place-items: center; }
+:root[data-ink] body.nav2 .tabbar .tab-plus::after { display: none; }
+:root[data-ink] body.nav2 .tabbar .tab-plus svg { stroke-width: 2.4; }
+:root[data-ink] main, :root[data-ink] .screen { padding-bottom: 116px; }
+:root[data-ink] body[data-screen="studio"] .tabbar { display: none !important; }
+:root[data-ink] #screen-studio { padding-bottom: 0 !important; }
 
-/* calm reading width on big screens, like a page */
-@media (min-width: 900px) { :root[data-calm] main { max-width: 760px; margin-inline: auto; } }
-:root[data-calm] #app-bg-f { display: none !important; }
-:root[data-calm] .as-input textarea, :root[data-calm] .as-input input, :root[data-calm] .kp-quick textarea, :root[data-calm] .kp-quick input { background: transparent !important; box-shadow: none !important; }
-:root[data-calm] .as-input textarea:focus { box-shadow: none !important; }
-/* the Studio is a full-screen editor with its own close button: the floating menu steps aside there */
-:root[data-calm] body[data-screen="studio"] .tabbar { display: none !important; }
-:root[data-calm] #screen-studio { padding-bottom: 0 !important; }
+/* the mark everywhere: ink tile, paper line, saffron dot */
+:root[data-ink] .mk-tile { background: #141B33; }
+:root[data-ink] .mk-tile .mk .mk-p, :root[data-ink] .mk-tile .mk .mk-l { stroke: #F4F2EC; }
+:root[data-ink] .mk-tile .mk .mk-d { fill: #E9A23B; }
+@media (min-width: 900px) { :root[data-ink] main { max-width: 760px; margin-inline: auto; } }
+
+/* notes: every line takes its own direction (an English line in an Arabic note sits on the left, and the other way) */
+.kp-text, .kp-body, .kp-it { unicode-bidi: plaintext; text-align: start; }
+/* spelling & grammar */
+.kp-fixchip { border: 0; background: var(--surface-2); color: var(--ink); border-radius: 99px; padding: 0 12px; height: 36px; font-weight: 700; font-size: .85rem; margin-inline-end: 6px; }
+.kp-fixv { white-space: pre-wrap; unicode-bidi: plaintext; line-height: 1.9; padding: 12px 14px; border-radius: 12px; background: var(--surface-2); margin: 8px 0; max-height: 50vh; overflow: auto; }
+.kp-fixt { font-weight: 700; }
+.kp-fixv del { color: var(--danger); background: color-mix(in srgb, var(--danger) 12%, transparent); text-decoration: line-through; border-radius: 4px; }
+.kp-fixv ins { color: var(--ok); background: color-mix(in srgb, var(--ok) 14%, transparent); text-decoration: none; font-weight: 600; border-radius: 4px; }
+.kp-fixok { font-size: 1.05rem; margin: 14px 0; }
+.mk .mk-l { stroke: var(--mk-ink, currentColor); }
+:root[data-ink] { --mk-ink: var(--ink); --mk-dot: var(--saffron); }

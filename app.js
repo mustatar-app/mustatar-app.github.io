@@ -364,7 +364,7 @@ function renderPaletteSettings() {
 }
 
 /* ---------- navigation ---------- */
-const SCREENS = ['new', 'result', 'library', 'calendar', 'studio', 'settings', 'assistant', 'recordings', 'pending', 'inbox', 'me', 'habits', 'goals', 'adhkar', 'islam'];
+const SCREENS = ['new', 'result', 'library', 'calendar', 'studio', 'settings', 'assistant', 'recordings', 'pending', 'inbox', 'me', 'habits', 'goals', 'adhkar', 'islam', 'hub'];
 /* the phone's back button (and the browser's): goes back through the screens like other apps; tabs go back to Today;
    an open sheet or window closes first; on Today, a second press leaves the app */
 const TABS = ['assistant', 'library', 'calendar', 'me'];
@@ -427,7 +427,7 @@ window.JundHardBack = () => {
 function show(name) {
   remember(name); screenNow = name;
   for (const s of SCREENS) { const el = $('#screen-' + s); if (el) el.hidden = s !== name; }
-  const tab = name === 'result' || name === 'new' ? 'library' : name === 'habits' || name === 'goals' ? 'calendar' : ['settings', 'studio', 'recordings', 'pending', 'inbox', 'adhkar', 'islam'].includes(name) ? 'me' : name;
+  const tab = name === 'result' || name === 'new' ? 'library' : ['settings', 'studio', 'recordings', 'pending', 'inbox', 'adhkar', 'islam', 'hub', 'goals', 'habits'].includes(name) ? 'me' : name;
   document.body.classList.toggle('on-home', name === 'assistant'); document.body.dataset.screen = name;
   noteUse(name);
   window.dispatchEvent(new Event('mustatar-screen'));
@@ -3614,6 +3614,7 @@ async function receiveShared() {
   if (view === 'habits') setTimeout(() => show('habits'), 0);
   if (view === 'adhkar') setTimeout(() => window.JundAdhkar?.open(), 300);
   if (view === 'islam') setTimeout(() => window.JundIslam?.open(), 300);
+  if (['plan', 'worship', 'tools'].includes(view)) setTimeout(() => window.JundHub?.open(view), 300);
   if (u.search) history.replaceState(null, '', location.pathname);
 }
 

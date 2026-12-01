@@ -144,7 +144,7 @@ function build() {
   right.appendChild(b);
 }
 build();
-window.JundInbox = { open: paint, upcoming, plan, badge };
+window.JundInbox = { open: paint, upcoming, plan, badge, count: () => upcoming(3).length + missed().length };
 setTimeout(nudge, 6000);
 setInterval(nudge, 30 * 60e3);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(nudge, 1500); });

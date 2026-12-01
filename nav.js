@@ -124,34 +124,7 @@ function me() {
       ${inn ? '' : `<button type="button" class="primary small" id="me-signin">${L('Sign in', 'تسجيل الدخول')}</button>`}</div>
     ${window.JundUpdate?.ready() ? `<button type="button" class="me-upd" id="me-upd"><span class="me-upd-dot"></span><span>${L('A new version is ready', 'نسخة جديدة جاهزة')}</span><b>${L('Restart', 'إعادة التشغيل')}</b></button>` : ''}
     <div id="me-plan"></div>
-    <div class="mx-h">${L('My worship', 'عبادتي')}</div>
-    <div class="mx-group">
-      ${row('adhkar', L('Adhkar', 'الأذكار'), L('Morning, evening, travel and all of Hisn al-Muslim', 'الصباح والمساء والسفر وحصن المسلم كله'))}
-      ${row('islam', L('Discover Islam', 'تعرّف على الإسلام'), L('Short answers from trusted sources, in your language', 'إجابات قصيرة من مصادر موثوقة، بلغتك'))}
-      ${row('checkin', L('Self-review', 'محاسبة النفس'), L('Every evening, card by card, by voice', 'كل مساء، بطاقة بطاقة، بصوتك'))}
-      ${row('pin', L('Prayer times and alerts', 'أوقات الصلاة والتنبيه'), '', esc(place))}
-    </div>
-    <div class="mx-h">${L('My progress', 'إنجازي')}</div>
-    <div class="mx-group">
-      ${row('goal', L('Goals & priorities', 'الأهداف والأولويات'), '', (window.JundGoals?.all?.().filter(g => g.status !== 'done').length || '') || '')}
-      ${row('habit', L('Habits', 'العادات'), '', habits || '')}
-      ${row('review', L('Weekly review', 'مراجعة الأسبوع'), '')}
-      ${row('focus', L('Focus', 'التركيز'), '')}
-      ${row('lock', L('Focus lock', 'قفل التركيز'), L('Stay in Mustatar, phone silent', 'ابقَ في مستطر والهاتف صامت'))}
-      ${row('count', L('Countdowns and timers', 'العدّ التنازلي والمؤقتات'), '', (window.JundCount?.timers?.().length || '') || '')}
-      ${row('brief', L('Brief before lessons and meetings', 'موجز قبل الدروس والاجتماعات'), (m => m ? (m >= 60 ? L(`${m / 60} h before`, `قبل ${m / 60} س`) : L(`${m} min before`, `قبل ${m} د`)) : L('Off', 'متوقف'))(Number(store.get('briefLead', 60))))}
-      ${tools.study ? row('study', L('Study tools', 'أدوات المذاكرة'), L('Flashcards, quizzes, exam plan', 'بطاقات واختبارات وخطة امتحان')) : ''}
-    </div>
-    <div class="mx-h">${L('My tools', 'أدواتي')}</div>
-    <div class="mx-group">
-      ${row('chat', L('Assistant chats', 'محادثات المساعد'), '', chats || '')}
-      ${row('mic', L('Recordings & meetings', 'التسجيلات والاجتماعات'), '', '<span id="me-recs"></span>')}
-      ${row('left', L('Left to do', 'ما تبقّى'), '', '<span id="me-left"></span>')}
-      ${row('bell', L('Reminders', 'التذكيرات'), '')}
-      ${row('alarm', L('Alarm', 'المنبّه'), '', (window.JundAlarm?.all?.().filter(a => a.on !== false).length || '') || '')}
-      ${row('studio', L('Studio', 'الاستوديو'), L('Text on photos and videos', 'نص على الصور والفيديو'))}
-      ${row('bring', L('Bring your work', 'انقل أعمالك'), L('From Google Keep, Drive, Evernote, Notion…', 'من Google Keep وDrive وEvernote وNotion…'))}
-    </div>
+    <div class="me-hubs">${['plan', 'worship', 'tools'].map(h => { const H = window.JundHub?.HUBS?.[h]; if (!H) return ''; const now = H.now(); return `<button type="button" class="me-hub" data-hub="${h}"><span class="me-hub-ic">${window.JundHub.svg(window.JundHub.IC[H.ic], 24)}</span><span class="me-hub-tx"><b>${H.t()}</b><small dir="auto">${esc(now || H.sub())}</small></span><span class="me-hub-chev">${window.JundHub.svg(window.JundHub.IC.chev, 18)}</span></button>`; }).join('')}</div>
     <div class="mx-h">${L('Settings', 'الإعدادات')}</div>
     <div class="mx-group">
       ${row('user', L('Profile and languages', 'الملف الشخصي واللغات'), '')}
@@ -166,6 +139,7 @@ function me() {
     </div>
     <button type="button" class="link me-all" id="me-all">${L('All settings', 'كل الإعدادات')}</button>`;
   const on = (k, fn) => { const b = $(`[data-k="${k}"]`, sc); if (b) b.onclick = fn; };
+  $$('[data-hub]', sc).forEach(b => b.onclick = () => window.JundHub?.open(b.dataset.hub));
   on('habit', () => J.show('habits'));
   on('goal', () => window.JundGoals?.open());
   on('adhkar', () => window.JundAdhkar?.open());

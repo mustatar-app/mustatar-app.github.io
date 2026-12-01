@@ -115,6 +115,7 @@ async def main():
         await pg.click('.q-player [data-p=stop]'); await pg.wait_for_timeout(200)
         check(await pg.locator('.q-player').count() == 0, "and stops")
         # repeat: verses 1–2, each twice, the passage twice, then stop
+        await pg.evaluate("JundQuran.player.stop(); JundQuran.read(112)"); await pg.wait_for_timeout(900)
         await pg.evaluate("(() => { const p = JundQuran.player, o = p.play; window.__seq = []; p.play = function () { __seq.push(this.basmala ? 'b' : this.s + ':' + this.a); return o.call(this); }; })()")
         await pg.click('#q-listen'); await pg.wait_for_timeout(200)
         await pg.click('[data-t="-1"]'); await pg.click('[data-t="-1"]'); await pg.click('[data-rep="2"]'); await pg.click('[data-rr="2"]')

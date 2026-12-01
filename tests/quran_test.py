@@ -99,7 +99,7 @@ async def main():
         check(float(s1[:-2]) > float(s0[:-2]), f"A+ makes the Mushaf bigger ({s0} → {s1})")
         # a drop-down opens in Mustatar's own look, not the phone's grey list
         await pg.click('#q-set-tr'); await pg.wait_for_timeout(300)
-        check(await pg.locator('dialog.pk[open] .pk-o').count() == 19, "lists open in our own sheet")
+        check(await pg.locator('dialog.pk[open] .pk-o').count() == 20, "lists open in our own sheet")
         await pg.click('dialog.pk .pk-o:has-text("Français")'); await pg.wait_for_timeout(1200)
         check(await pg.evaluate("JSON.parse(localStorage.getItem('jn_quranSet')).tr") == 'fr', "…and choosing in it works")
         await pg.evaluate("document.querySelector('dialog.q-sheet')?.close()"); await pg.wait_for_timeout(200)
@@ -133,6 +133,20 @@ async def main():
         check('الكهف' in await pg.inner_text('#q-cont'), "Continue reading opens where you stopped")
         await pg.click('[data-tab=saved]'); await pg.wait_for_timeout(200)
         sv = await pg.inner_text('#q-list'); check('العلامات' in sv and 'البقرة · ٢٥٥' in sv and 'أعظم آية' in sv, "Saved gathers bookmarks with their notes")
+
+        # the page is toned like a printed Mushaf; sharing in our own look
+        await pg.evaluate("JundQuran.read(2, 178)"); await pg.wait_for_timeout(1200)
+        bg = await pg.evaluate("[document.body.dataset.qtone, getComputedStyle(document.body).backgroundColor]")
+        check(bg[0] == 'paper' and bg[1] == 'rgb(247, 241, 229)', f"the reading page is warm paper ({bg})")
+        await pg.click('#q-body [data-a="178"]'); await pg.wait_for_timeout(300)
+        await pg.click('dialog.q-sheet [data-do=share]'); await pg.wait_for_timeout(2500)
+        size = await pg.evaluate("(() => { const c = document.querySelector('#q-prev canvas'); return c ? [c.width, c.height] : null })()")
+        check(size and size[0] == 1080 and size[1] > 700, f"sharing draws a picture in Mustatar's look ({size})")
+        await pg.click('[data-style=pattern]'); await pg.wait_for_timeout(1500)
+        check(await pg.locator('#q-prev canvas').count() == 1, "…in another look too")
+        await pg.evaluate("document.querySelector('dialog.q-sheet').close()")
+        r = await pg.evaluate("fetch('data/q/tr-ur-la.json').then(r => r.json()).then(t => [t[0][0], t[1].length, t[1][254].slice(0, 30)])")
+        check(r[1] == 286 and r[0].startswith('Shuru karta hun') and r[2].startswith('Allah Taalaa hi mabood'), f"Roman Urdu is there, verse by verse ({r})")
 
         # a verse to Studio
         await pg.evaluate("JundQuran.read(94, 5)"); await pg.wait_for_timeout(900)

@@ -11,7 +11,7 @@ async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(args=["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"])
         c = await b.new_context(service_workers="block", permissions=["microphone"], viewport={"width": 412, "height": 900})
-        await c.add_init_script("if (!sessionStorage.x) { sessionStorage.x = 1; localStorage.clear(); localStorage.setItem('jn_uiLang', JSON.stringify('ar')); localStorage.setItem('jn_welcomed','true'); localStorage.setItem('jn_opened','true'); localStorage.setItem('jn_homeV','3'); localStorage.setItem('jn_homeShow', JSON.stringify({adhkar:true})); }")
+        await c.add_init_script("if (!sessionStorage.x) { sessionStorage.x = 1; localStorage.clear(); localStorage.setItem('jn_uiLang', JSON.stringify('ar')); localStorage.setItem('jn_welcomed','true'); localStorage.setItem('jn_opened','true'); localStorage.setItem('jn_homeV','3'); localStorage.setItem('jn_homeShow', JSON.stringify({adhkar:true})); localStorage.setItem('jn_adhkarView', JSON.stringify('list')); }")
         pg = await c.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
         await pg.goto(BASE); await pg.wait_for_timeout(1500)
         # 1. a cut-off answer is retried once, quietly

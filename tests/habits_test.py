@@ -85,8 +85,8 @@ async def run(b, lang):
     await pg.screenshot(path=f"{OUT}/hb_coach_{lang}.png", full_page=True)
     # the menu
     await pg.evaluate("window.JundDrawer?.open?.()"); await pg.wait_for_timeout(300)
-    has = await pg.evaluate("!!document.querySelector('[data-nav-to=habits]')")
-    check(has, f"[{lang}] the menu has 'Habit tracker & coach'")
+    has = await pg.evaluate("!!document.querySelector('.dr-main [data-hub=plan]') && JundHub.HUBS.plan.parts.some(p => p.k === 'habits')")
+    check(has, f"[{lang}] the menu has My plan, with the habit tracker & coach inside")
     check(not errs, f"[{lang}] no page errors {errs[:2]}")
     await c.close()
 

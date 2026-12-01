@@ -148,12 +148,17 @@ public class MainActivity extends Activity {
             }
             @Override public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback callback) {
                 if (!local(Uri.parse(origin))) { callback.invoke(origin, false, false); return; }
-                if (checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
+                // precise location when allowed (the Qibla needs it); asked once, then whatever the person chose is kept
+                boolean fine = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+                boolean coarse = checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+                boolean askedFine = getSharedPreferences("mustatar", MODE_PRIVATE).getBoolean("askedFine", false);
+                if (fine || (coarse && askedFine)) {
                     callback.invoke(origin, true, false);
                 } else {
                     locationOrigin = origin;
                     locationCallback = callback;
-                    requestPermissions(new String[]{Manifest.permission.ACCESS_COARSE_LOCATION}, LOCATION);
+                    getSharedPreferences("mustatar", MODE_PRIVATE).edit().putBoolean("askedFine", true).apply();
+                    requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION}, LOCATION);
                 }
             }
         });
@@ -699,7 +704,8 @@ public class MainActivity extends Activity {
             waitingJob = null; waitingReply = null;
         }
         if (code == LOCATION && locationCallback != null) {
-            locationCallback.invoke(locationOrigin, grants.length > 0 && grants[0] == PackageManager.PERMISSION_GRANTED, false);
+            boolean any = false; for (int g : grants) if (g == PackageManager.PERMISSION_GRANTED) any = true;
+            locationCallback.invoke(locationOrigin, any, false);
             locationCallback = null;
         }
     }

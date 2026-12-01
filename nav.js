@@ -124,7 +124,8 @@ function me() {
       ${inn ? '' : `<button type="button" class="primary small" id="me-signin">${L('Sign in', 'تسجيل الدخول')}</button>`}</div>
     ${window.JundUpdate?.ready() ? `<button type="button" class="me-upd" id="me-upd"><span class="me-upd-dot"></span><span>${L('A new version is ready', 'نسخة جديدة جاهزة')}</span><b>${L('Restart', 'إعادة التشغيل')}</b></button>` : ''}
     <div id="me-plan"></div>
-    <div class="me-hubs">${['plan', 'worship', 'tools'].map(h => { const H = window.JundHub?.HUBS?.[h]; if (!H) return ''; const now = H.now(); return `<button type="button" class="me-hub" data-hub="${h}"><span class="me-hub-ic">${window.JundHub.svg(window.JundHub.IC[H.ic], 24)}</span><span class="me-hub-tx"><b>${H.t()}</b><small dir="auto">${esc(now || H.sub())}</small></span><span class="me-hub-chev">${window.JundHub.svg(window.JundHub.IC.chev, 18)}</span></button>`; }).join('')}</div>
+    <div class="me-hubs">${['plan', 'worship', 'tools'].map(h => { const H = window.JundHub?.HUBS?.[h]; if (!H) return ''; const now = H.now(); return `<button type="button" class="me-hub" data-hub="${h}"><span class="me-hub-ic">${window.JundHub.svg(window.JundHub.IC[H.ic], 24)}</span><span class="me-hub-tx"><b>${H.t()}</b><small dir="auto">${esc(now || H.sub())}</small></span><span class="me-hub-chev">${window.JundHub.svg(window.JundHub.IC.chev, 18)}</span></button>`; }).join('')}
+      ${window.JundHub ? `<button type="button" class="me-hub me-islam" id="me-islam"><span class="me-hub-ic">${window.JundHub.svg(window.JundHub.IC.islam, 24)}</span><span class="me-hub-tx"><b>${L('Discover Islam', 'تعرّف على الإسلام')}</b><small>${L('Short answers from trusted sources, in your language', 'إجابات قصيرة من مصادر موثوقة، بلغتك')}</small></span><span class="me-hub-chev">${window.JundHub.svg(window.JundHub.IC.chev, 18)}</span></button>` : ''}</div>
     <div class="mx-h">${L('Settings', 'الإعدادات')}</div>
     <div class="mx-group">
       ${row('user', L('Profile and languages', 'الملف الشخصي واللغات'), '')}
@@ -140,6 +141,7 @@ function me() {
     <button type="button" class="link me-all" id="me-all">${L('All settings', 'كل الإعدادات')}</button>`;
   const on = (k, fn) => { const b = $(`[data-k="${k}"]`, sc); if (b) b.onclick = fn; };
   $$('[data-hub]', sc).forEach(b => b.onclick = () => window.JundHub?.open(b.dataset.hub));
+  const isl = $('#me-islam', sc); if (isl) isl.onclick = () => window.JundIslam?.open();
   on('habit', () => J.show('habits'));
   on('goal', () => window.JundGoals?.open());
   on('adhkar', () => window.JundAdhkar?.open());

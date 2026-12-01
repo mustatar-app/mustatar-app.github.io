@@ -24,6 +24,7 @@ const FONTS = {
   poster: { name: 'Poster', css: "'Rakkas', 'Bebas Neue', sans-serif", w: 400 },
   type: { name: 'Typewriter', css: "'Special Elite', 'IBM Plex Sans Arabic', monospace", w: 400 },
   elegant: { name: 'Elegant', css: "'Playfair Display', 'Amiri', serif", w: 700 },
+  quran: { name: 'Mushaf', css: "'Mustatar Quran', 'Amiri Quran', 'Amiri', serif", w: 400 },
 };
 const LOOKS = {
   classic: { name: 'Classic', font: 'modern' },
@@ -64,7 +65,7 @@ function loadFonts() {
     + '&family=Changa:wght@700&family=Oswald:wght@700&family=El+Messiri:wght@700&family=Marhey:wght@600&family=Pacifico&family=Rakkas&family=Bebas+Neue&display=swap';
   document.head.appendChild(l);
   return new Promise(r => { l.onload = r; l.onerror = r; setTimeout(r, 4000); })
-    .then(() => Promise.all(['700 40px "Reem Kufi"', '700 40px "Aref Ruqaa"', '40px Lalezar', '700 40px Caveat', '40px "Special Elite"', '700 40px "Playfair Display"', '700 40px Amiri', '700 40px "IBM Plex Sans Arabic"',
+    .then(() => Promise.all(['700 40px "Reem Kufi"', '700 40px "Aref Ruqaa"', '40px Lalezar', '700 40px Caveat', '40px "Special Elite"', '700 40px "Playfair Display"', '700 40px Amiri', '40px "Mustatar Quran"', '700 40px "IBM Plex Sans Arabic"',
       '700 40px Cairo', '700 40px Tajawal', '700 40px "Scheherazade New"', '700 40px Changa', '700 40px "El Messiri"', '600 40px Marhey', '40px Rakkas', '40px "Bebas Neue"', '40px Pacifico', '700 40px Poppins', '700 40px Montserrat', '700 40px Oswald']
       .map(f => document.fonts.load(f, 'Aa بسم').catch(() => {}))))
     .then(() => draw());
@@ -73,7 +74,7 @@ function loadFonts() {
 /* ---------- the screen: a full-screen editor like Instagram's ---------- */
 const AR = window.ZadLang === 'ar';
 const L = (en, ar) => AR ? ar : en;
-const FONT_AR = { modern: 'عصري', cairo: 'القاهرة', tajawal: 'تجوال', naskh: 'نسخ', scheh: 'شهرزاد', kufi: 'كوفي', changa: 'كوفي عريض', messiri: 'عرض', ruqaa: 'رقعة', marhey: 'مرح', heavy: 'عريض', poster: 'ملصق', type: 'آلة كاتبة', elegant: 'أنيق' };
+const FONT_AR = { modern: 'عصري', cairo: 'القاهرة', tajawal: 'تجوال', naskh: 'نسخ', scheh: 'شهرزاد', kufi: 'كوفي', changa: 'كوفي عريض', messiri: 'عرض', ruqaa: 'رقعة', marhey: 'مرح', heavy: 'عريض', poster: 'ملصق', type: 'آلة كاتبة', elegant: 'أنيق', quran: 'مصحف' };
 // the text styles that the "A" button goes through, like Instagram
 const STYLE_CYCLE = ['classic', 'box', 'soft', 'type', 'outline', 'neon'];
 const STYLE_AR = { classic: 'عادي', box: 'صندوق', soft: 'صندوق شفاف', type: 'ورقة', outline: 'محدد', neon: 'نيون', hand: 'رقعة', elegant: 'أنيق' };
@@ -1188,6 +1189,24 @@ window.JundStudio = {
   ideas,
   load(f) { if (!built) build(); loadFonts(); loadMedia(f); },
   addText(t) { if (!built) build(); loadFonts(); addLayer({ text: t, font: 'naskh', look: 'classic', size: 0.06 }); },
+  // a verse from the Quran page: the verse, its meaning under it, and where it is from — ready to share
+  verse({ text, sub = '', ref = '' }) {
+    if (!built) build();
+    if (layers.length) snap();
+    if (bg.kind === 'color') bg = { kind: 'color', key: 'navy' };
+    layers = [];
+    const n = Array.from(text).length, base = { id: newId(), text: `﴿${text}﴾`, look: 'classic', font: 'quran', color: '#ffffff', size: n < 45 ? 0.1 : n < 100 ? 0.08 : n < 200 ? 0.066 : 0.056, align: 'center', x: 0.5, y: 0.42, wrap: 0.84, rot: 0 };
+    layers.push(base);
+    if (sub) layers.push({ id: newId(), of: base.id, text: sub, look: 'classic', font: /[A-Za-zÀ-ž]/.test(sub) ? 'elegant' : 'modern', color: '#ffffff', size: 0.042, align: 'center', x: 0.5, y: 0.6, wrap: 0.84, rot: 0 });
+    const tag = ref ? { id: newId(), text: ref, look: 'classic', font: 'naskh', color: '#F0B357', size: 0.034, align: 'center', x: 0.5, y: 0.9, wrap: 0.84, rot: 0 } : null;
+    const bottom = () => base.y + hOf(base) / 2 + layers.filter(x => x.of === base.id).reduce((a, t) => a + hOf(t) + 0.025, 0);
+    placeTr(base); fitText(base);
+    for (let i = 0; tag && i < 20 && bottom() + 0.035 + hOf(tag) > 0.95; i++) { base.size *= 0.92; base.y = Math.max(0.1, base.y - 0.01); placeTr(base); }
+    if (tag) { tag.y = Math.min(0.95 - hOf(tag) / 2, bottom() + 0.035 + hOf(tag) / 2); layers.push(tag); }
+    sel = null; sync(); draw();
+    loadFonts(); document.fonts?.load?.('40px "Mustatar Quran"', 'بسم').then(() => draw()).catch(() => {});
+    status(L('✓ The verse is ready. Change the background or the look, then share.', '✓ الآية جاهزة. غيّر الخلفية أو الشكل إن شئت، ثم شارك.'));
+  },
   video: () => bg.video || null,   // the video on screen (the play button and tests use it)
   subs: () => subs,
 };

@@ -13,7 +13,7 @@ async def main():
         pg = await c.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
         await pg.goto(BASE); await pg.wait_for_timeout(1500)
         await pg.evaluate("JN.show('me')"); await pg.wait_for_timeout(300)
-        hubs = await pg.evaluate("[...document.querySelectorAll('#screen-me .me-hub b')].map(b => b.innerText)")
+        hubs = await pg.evaluate("[...document.querySelectorAll('#screen-me .me-hub[data-hub] b')].map(b => b.innerText)")
         check(hubs == ['خطتي', 'عبادتي', 'أدواتي'], f"Me shows three places ({hubs})")
         check(await pg.evaluate("!document.querySelector('#screen-me [data-k=goal]') && !document.querySelector('#screen-me [data-k=habit]')"), "the long lists are gone from Me")
         await pg.click('#screen-me [data-hub=plan]'); await pg.wait_for_timeout(300)
@@ -28,7 +28,7 @@ async def main():
         # side menu
         await pg.evaluate("JundDrawer.open()"); await pg.wait_for_timeout(400)
         items = await pg.evaluate("[...document.querySelectorAll('.dr-main .dr-item .dr-t')].map(t => t.firstChild.textContent.trim())")
-        check(items == ['ملاحظاتي', 'خطتي', 'عبادتي', 'أدواتي'], f"the side menu is short: notes and the three places ({items})")
+        check(items == ['ملاحظاتي', 'خطتي', 'عبادتي', 'أدواتي', 'تعرّف على الإسلام'], f"the side menu is short: notes, the three places and Discover Islam ({items})")
         sq = await pg.evaluate("(() => { const i = document.querySelector('#dr-q'), s = getComputedStyle(i); return [s.borderTopWidth, s.backgroundColor]; })()")
         check(sq[0] == '0px' and sq[1] in ('rgba(0, 0, 0, 0)', 'transparent'), f"the chat search is one clean box ({sq})")
         check(await pg.evaluate("getComputedStyle(document.querySelector('.tabbar')).visibility") == 'hidden', "the bottom bar steps aside while the menu is open")

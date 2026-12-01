@@ -2728,3 +2728,103 @@ dialog.tsb, dialog.qb { width: 100vw; max-width: 520px; height: 100dvh; max-heig
 /* the count bar stays in reach, above the menu, while reading one at a time */
 .azf { min-height: calc(100dvh - 380px); }
 .azf-bar { position: sticky; bottom: calc(84px + env(safe-area-inset-bottom, 0px)); z-index: 4; padding: 8px 4px; background: color-mix(in srgb, var(--bg) 92%, transparent); border-radius: 20px; }
+
+/* ---------- the Quran (mushaf.js) ---------- */
+/* the Mushaf font lives with the app, so the Uthmani marks show correctly even without internet (Amiri Quran, SIL OFL) */
+@font-face { font-family: 'Mustatar Quran'; font-style: normal; font-weight: 400; font-display: block; src: url('vendor/fonts/amiri-quran.woff2') format('woff2'); }
+#screen-quran { --q-s: var(--saffron, #E9A23B); --q-size: 1; }
+.q-search { display: flex; align-items: center; gap: 10px; padding: 0 14px; margin: 6px 0 14px; min-height: 50px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); color: var(--ink-2, var(--muted)); }
+#screen-quran .q-search input { flex: 1; min-width: 0; border: 0 !important; outline: 0 !important; background: transparent !important; box-shadow: none !important; border-radius: 0 !important; padding: 12px 0 !important; font-size: 1rem; color: var(--ink); outline: none; }
+.q-cont { width: 100%; display: grid; grid-template-columns: 1fr auto; grid-template-areas: "k go" "b go" "s go"; gap: 2px 12px; align-items: center; text-align: start; padding: 16px 18px; margin-bottom: 14px; border-radius: 18px; background: var(--surface); border: 1px solid var(--line); border-inline-start: 3px solid var(--q-s); color: var(--ink); }
+.q-cont-k { grid-area: k; font-size: .78rem; letter-spacing: .04em; color: var(--q-s); font-weight: 600; }
+.q-cont b { grid-area: b; font-family: var(--head, inherit); font-size: 1.1rem; } .q-cont small { grid-area: s; color: var(--ink-2, var(--muted)); }
+.q-cont-go { grid-area: go; color: var(--q-s); }
+.q-tabs { display: flex; gap: 22px; border-bottom: 1px solid var(--line); margin-bottom: 4px; position: sticky; top: calc(52px + env(safe-area-inset-top, 0px)); z-index: 5; background: var(--bg); }
+.q-tabs button { background: none; border: 0; border-radius: 0; padding: 12px 0 11px; min-height: 0; color: var(--ink-2, var(--muted)); font-weight: 600; font-size: .98rem; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.q-tabs button.on { color: var(--ink); border-bottom-color: var(--q-s); }
+.q-tabs small { color: var(--q-s); font-weight: 700; }
+.q-list, #q-found { display: block; }
+.q-row { display: flex; align-items: center; gap: 14px; width: 100%; padding: 13px 2px; min-height: 64px; background: none; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; color: var(--ink); text-align: start; }
+.q-num { flex: none; width: 36px; height: 36px; display: grid; place-items: center; font-size: .85rem; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--q-s); border: 1.5px solid color-mix(in srgb, var(--q-s) 55%, transparent); border-radius: 50%; }
+.q-tx { flex: 1; min-width: 0; display: grid; gap: 3px; } .q-tx b { font-size: 1.02rem; font-weight: 600; } .q-tx small { color: var(--ink-2, var(--muted)); font-size: .85rem; line-height: 1.5; }
+.q-ar { flex: none; font-family: 'Mustatar Quran', 'Amiri Quran', 'Amiri', serif; font-size: 1.35rem; color: var(--ink); line-height: 1.6; }
+.q-ar-s { font-size: 1.05rem; color: var(--ink-2, var(--muted)); max-width: 42%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.q-sv-ar { font-family: 'Mustatar Quran', 'Amiri Quran', 'Amiri', serif; font-size: 1.12rem; line-height: 1.95; color: var(--ink); text-align: right; }
+.q-dot { flex: none; width: 14px; height: 14px; border-radius: 50%; display: grid; place-items: center; color: var(--q-s); align-self: start; margin-top: 6px; }
+.q-grp { margin: 18px 0 2px; font-size: .8rem; font-weight: 700; letter-spacing: .05em; color: var(--q-s); text-transform: uppercase; }
+.q-grp small { color: var(--ink-2, var(--muted)); font-weight: 600; }
+.q-empty { padding: 26px 4px; line-height: 1.7; }
+.q-src { margin: 22px 2px 8px; line-height: 1.6; }
+
+/* reading: the page is the Mushaf; the app's bars step aside */
+:root body.q-reading .topbar, :root body.q-reading.nav2 .tabbar, :root body.q-reading .tabbar, body.q-reading .hub-strip { display: none !important; }
+body.q-reading main { padding-top: 0 !important; }
+.q-bar { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: 6px; margin-inline: -4px; padding: calc(8px + env(safe-area-inset-top, 0px)) 0 8px; background: color-mix(in srgb, var(--bg) 97%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-bottom: 1px solid var(--line); }
+.q-bar-t { flex: 1; min-width: 0; display: grid; text-align: center; line-height: 1.25; }
+.q-bar-t b { font-family: 'Mustatar Quran', 'Amiri Quran', 'Amiri', serif; font-size: 1.15rem; font-weight: 400; line-height: 1.7; } .q-bar-t small { color: var(--ink-2, var(--muted)); font-size: .76rem; }
+.q-ib { width: 42px; height: 42px; min-height: 0; padding: 0; display: grid; place-items: center; border-radius: 12px; background: transparent; border: 0; color: var(--ink); flex: none; }
+.q-ib:active { background: var(--surface); }
+.q-head { text-align: center; padding: 14px 0 6px; }
+.q-orn { width: 64px; height: 2px; margin: 0 auto 14px; background: var(--q-s); border-radius: 2px; position: relative; }
+.q-orn::before, .q-orn::after { content: ''; position: absolute; top: -3px; width: 8px; height: 8px; background: var(--q-s); transform: rotate(45deg); }
+.q-orn::before { left: -14px; } .q-orn::after { right: -14px; }
+.q-head h2 { font-family: 'Mustatar Quran', 'Amiri Quran', 'Amiri', serif; font-weight: 400; font-size: 2rem; margin: 0 0 2px; line-height: 1.7; }
+.q-head small { color: var(--ink-2, var(--muted)); }
+.q-listen { margin: 14px auto 0; display: inline-flex; align-items: center; gap: 8px; min-height: 38px; padding: 6px 16px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); color: var(--ink); font-size: .9rem; }
+.q-listen svg { color: var(--q-s); }
+.q-bas { font-family: 'Mustatar Quran', 'Amiri Quran', 'Amiri', serif; font-size: calc(1.6rem * var(--q-size)); margin: 22px 0 4px; line-height: 2; }
+.q-body { padding: 4px 2px 8px; }
+.qp-text { font-family: 'Mustatar Quran', 'Amiri Quran', 'Amiri', serif; font-size: calc(1.62rem * var(--q-size)); line-height: 2.35; text-align: justify; text-align-last: center; margin: 10px 0 0; word-spacing: .04em; color: var(--ink); }
+.qp-foot { display: flex; align-items: center; gap: 12px; margin: 8px 0 14px; color: var(--ink-3, var(--muted)); font-size: .78rem; }
+.qp-foot::before, .qp-foot::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+#screen-quran .qa, #screen-quran .qa-q, #screen-quran .qa-sj { font-family: inherit; }   /* the app gives every Arabic element its interface font; verses keep the Mushaf's */
+.qa { border-radius: 8px; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background-color .25s; }
+.qa-num { display: inline-grid; place-items: center; min-width: 1.6em; height: 1.6em; padding: 0 .2em; margin: 0 .1em; font-family: 'IBM Plex Sans Arabic', sans-serif; font-size: .52em; font-weight: 600; line-height: 1; color: var(--q-s); border: 1.5px solid color-mix(in srgb, var(--q-s) 70%, transparent); border-radius: 50%; vertical-align: .35em; }
+.qa-q, .qa-sj { color: var(--q-s); }
+.qa.qa-b .qa-num { background: var(--q-s); color: var(--bg); border-color: var(--q-s); }
+.qa.qa-n .qa-num { box-shadow: 0 0 0 3px color-mix(in srgb, var(--q-s) 25%, transparent); }
+.qa.h-gold { background: color-mix(in srgb, #E9A23B 26%, transparent); } .qa.h-green { background: color-mix(in srgb, #4FB286 26%, transparent); }
+.qa.h-blue { background: color-mix(in srgb, #5B8DEF 26%, transparent); } .qa.h-rose { background: color-mix(in srgb, #E26D8A 26%, transparent); }
+.qa.qa-play { background: color-mix(in srgb, var(--q-s) 18%, transparent); outline: 1.5px solid color-mix(in srgb, var(--q-s) 60%, transparent); }
+.qa.qa-flash { animation: qflash 1.6s ease; }
+@keyframes qflash { 0%, 40% { background: color-mix(in srgb, var(--q-s) 32%, transparent); } 100% { background: transparent; } }
+.qv { padding: 16px 6px 14px; border-bottom: 1px solid var(--line); border-radius: 12px; }
+.qv-ar { font-family: 'Mustatar Quran', 'Amiri Quran', 'Amiri', serif; font-size: calc(1.55rem * var(--q-size)); line-height: 2.2; margin: 0; text-align: right; color: var(--ink); }
+.qv-tl { margin: 6px 0 0; font-style: italic; color: var(--ink-2, var(--muted)); font-size: calc(.92rem * var(--q-size)); line-height: 1.6; }
+.qv-tr { margin: 8px 0 0; font-size: calc(1rem * var(--q-size)); line-height: 1.75; color: var(--ink); }
+.q-nextprev { display: flex; justify-content: space-between; gap: 10px; margin: 22px 0 6px; }
+.q-nextprev button { max-width: 48%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* a verse's sheet and the reading settings */
+dialog.q-sheet { width: 100%; max-width: 560px; max-height: 88dvh; margin: auto auto 0; padding: 14px 18px calc(18px + env(safe-area-inset-bottom, 0px)); border: 0; border-radius: 22px 22px 0 0; background: var(--bg) !important; color: var(--ink); overflow-y: auto; box-shadow: 0 -10px 40px rgb(0 0 0 / .3); }
+dialog.q-sheet::backdrop { background: rgb(5 8 18 / .55); }
+.q-sh-top { display: flex; align-items: center; justify-content: space-between; } .q-sh-top b { font-family: var(--head, inherit); font-size: 1.05rem; }
+.q-sh-ar { font-family: 'Mustatar Quran', 'Amiri Quran', 'Amiri', serif; font-size: 1.35rem; line-height: 2.1; margin: 6px 0 12px; max-height: 32dvh; overflow-y: auto; }
+.q-acts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.q-acts button { display: grid; justify-items: center; gap: 6px; padding: 12px 4px 10px; min-height: 0; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); color: var(--ink); font-size: .76rem; line-height: 1.25; }
+.q-acts button svg { color: var(--q-s); } .q-acts button.on { border-color: var(--q-s); background: color-mix(in srgb, var(--q-s) 12%, var(--surface)); }
+.q-hl { display: flex; align-items: center; gap: 12px; margin: 14px 2px 4px; }
+.q-hl button[data-h] { width: 30px; height: 30px; min-height: 0; padding: 0; border-radius: 50%; background: var(--c); border: 2px solid transparent; }
+.q-hl button.on { border-color: var(--ink); box-shadow: 0 0 0 2px var(--bg) inset; }
+.q-hl .q-hl-x { width: auto !important; background: none !important; color: var(--ink-2, var(--muted)); font-size: .85rem; border-radius: 8px !important; }
+.q-more:empty { display: none; } .q-more { margin-top: 12px; }
+.q-more textarea { width: 100%; border-radius: 14px; }
+.q-mean { padding: 14px 16px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); line-height: 1.9; }
+.q-mean b { color: var(--q-s); font-size: .85rem; } .q-mean p { margin: 6px 0; }
+.q-pick { display: flex; align-items: center; gap: 10px; font-size: .85rem; color: var(--ink-2, var(--muted)); } .q-pick select { flex: 1; min-width: 0; }
+.q-set-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.q-set-row select { max-width: 58%; } .q-size { display: inline-flex; align-items: center; gap: 10px; }
+
+/* the player, above everything while a recitation plays */
+.q-player { position: fixed; z-index: 60; left: 50%; transform: translateX(-50%); bottom: calc(14px + env(safe-area-inset-bottom, 0px)); width: min(94vw, 520px); display: flex; align-items: center; gap: 2px; padding: 6px 8px; border-radius: 20px; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--lift, 0 14px 40px rgb(0 0 0 / .35)); color: var(--ink); }
+body:not(.q-reading) .q-player { bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
+.q-pl-t { flex: 1; min-width: 0; display: grid; text-align: start; gap: 1px; padding: 4px 6px; min-height: 0; background: none; border: 0; color: var(--ink); }
+.q-pl-t b { font-family: 'Mustatar Quran', 'Amiri Quran', 'Amiri', serif; font-weight: 400; font-size: 1.02rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .q-pl-t small { color: var(--ink-2, var(--muted)); font-size: .74rem; }
+.q-pl-main { background: var(--q-s, #E9A23B) !important; color: #141B33 !important; border-radius: 50%; }
+body.q-playing #screen-quran { padding-bottom: 80px; }
+
+/* Studio is full-screen: the strip of My tools steps aside there */
+body[data-screen="studio"] .hub-strip { display: none !important; }
+
+/* Me page and the side menu: Discover Islam on its own */
+.me-islam .me-hub-ic { color: var(--saffron, #E9A23B); }

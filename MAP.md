@@ -44,6 +44,8 @@ reports page is stored only as a hash in `server/worker.js`.
 | `local-ai.js`, `ai-worker.js` | An AI that runs on the phone |
 | `scan-ocr.js` | Reading text from photos and scans on the phone |
 | `quran.js`, `data/quran.json` | Checks quoted verses against the Mushaf text |
+| `mushaf.js`, `data/q/` | The Quran in My worship: surahs, ajza', search (Uthmani and ordinary spelling, 2:255, juz, page, meaning), bookmarks, colours and notes on verses (`quranMarks`, synced as `quran`), last read, 19 translations (`data/q/tr-*.json`), al-Muyassar (`tafsir-ar.json`), transliteration (`tl.json`), juz/page/quarter index (`meta.json`), verse-by-verse recitation streamed from everyayah.com, a verse to Studio (`JundStudio.verse`). The Mushaf font is `vendor/fonts/amiri-quran.woff2`; open tanween is converted to standard Unicode on load |
+| `hubs.js`, `adhkar.js`, `qibla.js`, `islam.js` | The three places (My plan, My worship, My tools); adhkar and the tasbeeh; the Qibla (GPS first, true north via `vendor/geomag.js`, the World Magnetic Model); Discover Islam, which sits on its own on Me and in the side menu |
 | `calendar.js`, `ical.js`, `inbox.js`, `reminders.js`, `pending.js` | Calendar, other calendars, reminders, daily reminder, "left to do". `toast()` is the small banner under the top bar (coloured dot, tap or swipe up to hide) |
 | `assistant.js`, `voice.js`, `dictate.js`, `attach.js`, `thumbs.js` | The assistant: typing, voice, dictation, attached files. "From my notes: …" (Notes → Ask my notes) searches more notes and names the lesson |
 | `study.js` | Flashcards, quizzes, exam planner, memorisation |

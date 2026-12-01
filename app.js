@@ -3607,7 +3607,9 @@ async function receiveShared() {
     else { $('#as-text').value = text; $('#as-text').dispatchEvent(new Event('input')); $('#as-text').focus(); }
   }
   const view = u.searchParams.get('view');
-  if (view === 'calendar' || view === 'studio' || view === 'assistant') setTimeout(() => show(view), 0);
+  // wait until every script of the page has run (Studio, the calendar…), then open the screen asked for
+  const afterLoad = fn => document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', () => setTimeout(fn, 0), { once: true }) : setTimeout(fn, 0);
+  if (view === 'calendar' || view === 'studio' || view === 'assistant') afterLoad(() => show(view));
   if (view === 'record') setTimeout(() => window.JundFeatures?.record(), 300);
   if (view === 'task') setTimeout(() => window.JundCal?.open(), 300);
   if (view === 'focus') setTimeout(() => window.JundFeatures?.openFocus(), 300);

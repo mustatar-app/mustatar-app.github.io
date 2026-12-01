@@ -265,7 +265,7 @@ function where() {
   const el = $$('#q-body [data-a]').find(x => x.getBoundingClientRect().bottom > top);
   const a = el ? +el.dataset.a : 1, k = gi(cur.s, a);
   const w = $('#q-where'); if (w) w.textContent = `${L('Juz', 'الجزء')} ${N(M.juz[k])} · ${L('page', 'صفحة')} ${N(M.page[k])}`;
-  clearTimeout(whereT); whereT = setTimeout(() => { if (view === 'read' && cur) { store.set('quranLast', { s: cur.s, a, t: Date.now() }); sync(); } }, 900);
+  clearTimeout(whereT); whereT = setTimeout(() => { if (view === 'read' && cur) { store.set('quranLast', { s: cur.s, a, t: Date.now(), ar: M.s[cur.s - 1][0], en: M.s[cur.s - 1][1] }); sync(); } }, 900);
 }
 addEventListener('scroll', () => { if (view === 'read' && isOpen()) requestAnimationFrame(where); }, { passive: true });
 function back() {
@@ -419,9 +419,7 @@ J.cloud?.getData?.('quran').then(r => {
 }).catch(() => {});
 window.JundQuran = {
   open, read, back, search, norm, player,
-  lastText: () => { const l = last(); if (!l || !M) return ''; return `${sName(l.s)} ${N(l.a)}`; },
+  lastText: () => { const l = last(); if (!l) return ''; const n = M ? sName(l.s) : (A() ? l.ar : l.en); return n ? `${n} ${N(l.a)}` : ''; },
   ready,
 };
-// the names and progress for the "My worship" page without waiting for anything
-ready().catch(() => {});
 })();

@@ -16,6 +16,10 @@ const LANGS = [['Arabic', 'العربية'], ['English', 'English'], ['Urdu', '�
 const HARD_AR = { forget: 'نسيان المهام', meetings: 'كثرة الاجتماعات', start: 'البدء في العمل', focus: 'التركيز', habits: 'الاستمرار على العادات', revise: 'المراجعة والحفظ', organise: 'ترتيب الملاحظات' };
 const TOOLS_AR = { habits: 'متابعة العادات', prayer: 'أوقات الصلاة', study: 'أدوات المذاكرة (بطاقات، اختبارات، امتحانات)', meetings: 'التسجيلات والاجتماعات', studio: 'الاستوديو (نص على الصور والفيديو)' };
 let box;
+// what brings him to Mustatar, and the language he reads the Quran's meaning in (Arabic and English by default)
+const INTERESTS = [['notes', 'Notes & meetings', 'الملاحظات والاجتماعات'], ['quran', 'Quran & adhkar', 'القرآن والأذكار'], ['plan', 'Plans & habits', 'الخطط والعادات'],
+  ['islam', 'Learning about Islam', 'التعرف على الإسلام'], ['studio', 'Making posts', 'صناعة المحتوى']];
+const READ = [['en', 'English'], ['ar', 'العربية فقط'], ['ur', 'اردو'], ['ur-la', 'Roman Urdu'], ['hi', 'हिन्दी']];
 
 let openingOnly = false;
 function start(force) {
@@ -107,17 +111,29 @@ function step(n) {
   if (n === 3) {
     const me = J.me() || {};
     const langs = new Set(me.langs || [AR ? 'Arabic' : 'English']), hard = new Set(me.hard || []);
+    const readNow = store.get('readLang', null) || 'en';
     frame(3, `<h1 class="wl-h">${L('Your day', 'يومك')}</h1>
       <p class="wl-q">${L('Which languages do you speak or record in?', 'بأي لغات تتكلم أو تسجّل؟')}</p>
       <div class="wl-langs">${LANGS.map(([en, nat]) => `<button type="button" class="chip${langs.has(en) ? ' on' : ''}" data-lang="${en}">${nat}</button>`).join('')}</div>
+      <p class="wl-q">${L('What interests you in Mustatar? (choose any)', 'ما الذي يهمك في مستطر؟ (اختر ما شئت)')}</p>
+      <div class="wl-int">${INTERESTS.map(([k, en, ar]) => `<button type="button" class="chip${(me.interests || []).includes(k) ? ' on' : ''}" data-int="${k}">${L(en, ar)}</button>`).join('')}</div>
+      <p class="wl-q">${L('Your language for the Quran’s meaning and the daily word', 'لغتك لمعاني القرآن وكلمة اليوم')}</p>
+      <div class="wl-rl">${READ.map(([c, n]) => `<button type="button" class="chip rl${readNow === c ? ' on' : ''}" data-rl="${c}">${n}</button>`).join('')}<button type="button" class="chip rl-more" id="wl-rl-more">${L('Other languages…', 'لغات أخرى…')}</button></div>
       <p class="wl-q">${L('When do you usually work or study?', 'متى تعمل أو تذاكر عادةً؟')}</p>
       <div class="row-gap"><input id="wl-from" type="time" value="${esc(me.hours?.from || '08:00')}"><span class="muted">${L('to', 'إلى')}</span><input id="wl-to" type="time" value="${esc(me.hours?.to || '16:00')}"></div>
       <p class="wl-q">${L('What is hardest for you? (choose any)', 'ما أصعب شيء عليك؟ (اختر ما شئت)')}</p>
       <div class="wl-hard">${J.HARD.map(([k, en]) => `<button type="button" class="chip${hard.has(k) ? ' on' : ''}" data-hard="${k}">${L(en, HARD_AR[k])}</button>`).join('')}</div>
       <button type="button" class="primary wl-next">${L('Next', 'التالي')}</button>`);
     box.querySelectorAll('.chip').forEach(b => b.onclick = () => b.classList.toggle('on'));
+    // one language for reading: Arabic and English unless he picks another
+    box.querySelectorAll('[data-rl]').forEach(b => b.onclick = () => { box.querySelectorAll('[data-rl]').forEach(x => x.classList.toggle('on', x === b)); });
+    box.querySelector('#wl-rl-more').onclick = () => window.JundDaily?.langSheet(() => { const c = window.JundDaily.lang(); box.querySelectorAll('[data-rl]').forEach(x => x.classList.toggle('on', x.dataset.rl === c)); const m = box.querySelector('#wl-rl-more'); if (!READ.some(r => r[0] === c)) { m.classList.add('on'); m.textContent = (window.JundDaily.LANGS().find(x => x[0] === c) || [, c])[1]; } });
     box.querySelector('.wl-next').onclick = () => {
+      const rl = box.querySelector('[data-rl].on')?.dataset.rl || (box.querySelector('#wl-rl-more.on') ? window.JundDaily?.lang() : 'en');
+      if (rl) window.JundDaily?.setLang(rl);
+      window.JundReport?.event('readlang:' + rl);
       store.set('me', { ...J.me(), langs: [...box.querySelectorAll('[data-lang].on')].map(b => b.dataset.lang),
+        interests: [...box.querySelectorAll('[data-int].on')].map(b => b.dataset.int),
         hours: { from: box.querySelector('#wl-from').value, to: box.querySelector('#wl-to').value },
         hard: [...box.querySelectorAll('[data-hard].on')].map(b => b.dataset.hard) });
       step(4);

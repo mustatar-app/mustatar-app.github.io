@@ -58,8 +58,7 @@ const set = () => {
   return s;
 };
 // the colour of the page: warm paper like a printed Mushaf (the default), plain, or night
-const tone = () => set().tone || (document.documentElement.dataset.ink === 'night' ? 'night' : 'paper');
-const TONES = () => [['paper', L('Paper', 'ورقي')], ['plain', L('Plain', 'أبيض')], ['night', L('Night', 'ليلي')]];
+const tone = () => document.documentElement.dataset.ink === 'night' ? 'night' : 'day';   // the share picture follows the app's look
 const STAR = '<svg class="q-star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.6 4.2L19 4.9l-1.3 4.5L22 12l-4.3 2.6L19 19.1l-4.4-1.3L12 22l-2.6-4.2L5 19.1l1.3-4.5L2 12l4.3-2.6L5 4.9l4.4 1.3z"/><circle cx="12" cy="12" r="3.2"/></svg>';
 const MODES = () => [['mushaf', L('Mushaf', 'المصحف')], ['tr', L('Translation', 'الترجمة')], ['tafsir', L('Tafsir', 'التفسير')]];
 const modeBar = st => `<div class="q-modes" role="tablist">${MODES().map(([k, t]) => `<button type="button" role="tab" data-mode="${k}" class="${st.mode === k ? 'on' : ''}">${t}</button>`).join('')}
@@ -230,7 +229,7 @@ async function read(s, a) {
 }
 async function paintRead() {
   const sc = screen(), st = set(), { s } = cur, [ar, lat, mean, type, n] = M.s[s - 1], vs = T[s - 1][1], mk = marks();
-  document.body.classList.add('q-reading'); document.body.dataset.qtone = tone();
+  document.body.classList.add('q-reading');
   sc.style.setProperty('--q-size', (st.size || 1).toFixed(2));
   const tr = st.mode === 'tr' ? await trans(st.tr).catch(() => null) : null, tf = st.mode === 'tafsir' ? await tafsir().catch(() => null) : null;
   const tl = st.tl && st.mode !== 'mushaf' ? await translit().catch(() => null) : null, block = !!(tr || tf || tl);
@@ -290,7 +289,7 @@ function wireModes(box) {
 function langSheet() {
   const st = set(), d = sheetEl();
   d.innerHTML = `<div class="q-sh-top"><b>${L('Translation of the meanings', 'ترجمة المعاني')}</b><button type="button" class="q-ib" data-x aria-label="${L('Close', 'إغلاق')}">${svg(IC.x)}</button></div>
-    <div class="q-opts">${TR.map(([c, n, by]) => `<button type="button" class="q-opt${c === st.tr ? ' on' : ''}" data-c="${c}"><span><b dir="auto">${esc(n)}</b><small dir="auto">${esc(by)}</small></span>${c === st.tr ? '<i>✓</i>' : ''}</button>`).join('')}</div>`;
+    <div class="q-opts">${TR.map(([c, n, by]) => `<button type="button" class="q-opt${c === st.tr ? ' on' : ''}" data-c="${c}"><span><b dir="auto">${esc(n)}</b></span>${c === st.tr ? '<i>✓</i>' : ''}</button>`).join('')}</div>`;
   $$('[data-c]', d).forEach(b => b.onclick = () => { d.close(); saveSet({ tr: b.dataset.c, mode: 'tr' }); if (view === 'read' && cur) { const a = topVerse(); cur = { s: cur.s, a, keep: a > 1 }; paintRead(); } else paint(); });
 }
 function sheetEl() {
@@ -385,7 +384,7 @@ async function verseSheet(s, a) {
     }
     if (what === 'tr') {
       const code = st.tr || (A() ? 'en' : 'en');
-      more.innerHTML = `<div class="q-mean"><label class="q-pick">${L('Language', 'اللغة')} <select id="q-tr-l">${TR.map(([c, n, by]) => `<option value="${c}" ${c === code ? 'selected' : ''}>${esc(n)} — ${esc(by)}</option>`).join('')}</select></label><p id="q-tr-t" dir="auto"></p></div>`;
+      more.innerHTML = `<div class="q-mean"><label class="q-pick">${L('Language', 'اللغة')} <select id="q-tr-l">${TR.map(([c, n, by]) => `<option value="${c}" ${c === code ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label><p id="q-tr-t" dir="auto"></p></div>`;
       const showT = async c => { const p = $('#q-tr-t', d); p.textContent = '…'; try { p.textContent = (await trans(c))[s - 1][a - 1]; } catch { p.textContent = L('Could not open this translation. Check the internet once.', 'تعذّر فتح هذه الترجمة. افتح الإنترنت مرة واحدة.'); } };
       $('#q-tr-l', d).onchange = e => showT(e.target.value); showT(code);
     }
@@ -404,11 +403,11 @@ async function verseSheet(s, a) {
 
 /* ---------- sharing: a picture in Mustatar's own look, or the words ---------- */
 const CARDS = {
-  paper: { bg: '#F7F1E5', frame: '#EFE3CC', line: '#B99657', ink: '#231C12', box: '#EFE5D3', boxInk: '#3A2F22', muted: '#9A8665' },
+  paper: { bg: '#F5F4EF', frame: '#FFFFFF', line: '#E9A23B', ink: '#141B33', box: '#ECEAE2', boxInk: '#2A3150', muted: '#7A8099' },
   night: { bg: '#0D1222', frame: '#161D33', line: '#F0B357', ink: '#ECEEF5', box: '#161D33', boxInk: '#D9DCE8', muted: '#8A90A8' },
   pattern: { bg: '#141B33', frame: '#1B2340', line: '#F0B357', ink: '#F5F4EF', box: 'rgba(13,18,34,.72)', boxInk: '#E4E6EF', muted: '#A2A8BF', pattern: true },
 };
-const CARD_NAMES = () => [['paper', L('Paper', 'ورقي')], ['night', L('Night', 'ليلي')], ['pattern', L('Pattern', 'نقش')]];
+const CARD_NAMES = () => [['paper', L('Day', 'نهاري')], ['night', L('Night', 'ليلي')], ['pattern', L('Pattern', 'نقش')]];
 const plain = t => (window.noHarakat ? window.noHarakat(t) : t.replace(/[ؐ-ًؚ-ٰٟۖ-ۭ࣓-ࣿـ]/g, '').replace(/ٱ/g, 'ا')).replace(/\s+/g, ' ').trim();
 const MARK_P = new Path2D('M340 282 A50 50 0 1 1 340 182 A50 50 0 1 1 340 282 H158'), MARK_L = new Path2D('M372 368 H204');
 function starPath(ctx, cx, cy, r) {               // an eight-pointed star, two squares turned on each other
@@ -439,7 +438,7 @@ async function card({ s, from, to, style = 'paper', trCode = '', via = true }) {
   if (trCode) {
     const tr = await trans(trCode).catch(() => null);
     if (tr) {
-      const e = TR.find(t => t[0] === trCode) || TR[0]; tname = e[2]; tdir = /^(ur|fa)$/.test(trCode) ? 'rtl' : 'ltr';
+      const e = TR.find(t => t[0] === trCode) || TR[0]; tname = e[1]; tdir = /^(ur|fa)$/.test(trCode) ? 'rtl' : 'ltr';
       const txt = vs.map((_, i) => `(${tdir === 'rtl' ? arN(from + i) : from + i}) ${tr[s - 1][from - 1 + i]}`).join(' ');
       ctx.font = tfont; ctx.direction = tdir; const sp = ctx.measureText(' ').width;
       tlines = wrapWords(ctx, txt.split(/\s+/).map(t => ({ t, w: ctx.measureText(t).width })), inner - 80, sp);
@@ -570,8 +569,7 @@ function settings() {
   d.innerHTML = `<div class="q-sh-top"><b>${L('Reading', 'القراءة')}</b><button type="button" class="q-ib" data-x aria-label="${L('Close', 'إغلاق')}">${svg(IC.x)}</button></div>
     <div class="q-set-row"><span>${L('Text size', 'حجم الخط')}</span><span class="q-size"><button type="button" class="az-tb" data-sz="-1">A−</button><b id="q-sz">${N(Math.round(st.size * 100))}%</b><button type="button" class="az-tb" data-sz="1">A+</button></span></div>
     <div class="q-set-row q-ls-col"><span>${L('How to read', 'طريقة القراءة')}</span><span class="q-chips">${MODES().map(([k, t]) => `<button type="button" data-sm="${k}" class="${st.mode === k ? 'on' : ''}">${t}</button>`).join('')}</span></div>
-    <label class="q-set-row"><span>${L('Translation language', 'لغة الترجمة')}</span><select id="q-set-tr">${TR.map(([c, n, by]) => `<option value="${c}" ${c === st.tr ? 'selected' : ''}>${esc(n)} — ${esc(by)}</option>`).join('')}</select></label>
-    <div class="q-set-row q-ls-col"><span>${L('Page colour', 'لون الصفحة')}</span><span class="q-chips">${TONES().map(([k, t]) => `<button type="button" data-tone="${k}" class="${tone() === k ? 'on' : ''}">${t}</button>`).join('')}</span></div>
+    <label class="q-set-row"><span>${L('Translation language', 'لغة الترجمة')}</span><select id="q-set-tr">${TR.map(([c, n, by]) => `<option value="${c}" ${c === st.tr ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
     <label class="q-set-row"><span>${L('Transliteration (Latin letters)', 'النطق بالحروف اللاتينية')}</span><input type="checkbox" id="q-set-tl" ${st.tl ? 'checked' : ''}></label>
     <label class="q-set-row"><span>${L('Reciter', 'القارئ')}</span><select id="q-set-rec">${RECITERS.map(([k, ar, en]) => `<option value="${k}" ${k === st.rec ? 'selected' : ''}>${A() ? ar : en}</option>`).join('')}</select></label>
     <label class="q-set-row"><span>${L('Repeat each verse', 'كرّر كل آية')}</span><select id="q-set-rep">${[1, 2, 3, 5, 10, 0].map(n => `<option value="${n}" ${n === (st.rep ?? 1) ? 'selected' : ''}>${n === 1 ? L('Once', 'مرة واحدة') : n === 0 ? L('Until I stop it', 'حتى أوقفه') : N(n) + ' ' + L('times', 'مرات')}</option>`).join('')}</select></label>
@@ -585,7 +583,6 @@ function settings() {
   $('#q-set-tr', d).onchange = e => { saveSet({ tr: e.target.value, mode: 'tr' }); d.close(); done(); };
   $$('[data-sm]', d).forEach(b => b.onclick = () => { d.close(); setMode(b.dataset.sm); });
   $('#q-set-tl', d).onchange = e => { saveSet({ tl: e.target.checked }); done(); };
-  $$('[data-tone]', d).forEach(b => b.onclick = () => { saveSet({ tone: b.dataset.tone }); document.body.dataset.qtone = b.dataset.tone; $$('[data-tone]', d).forEach(x => x.classList.toggle('on', x === b)); });
   $('#q-set-rec', d).onchange = e => { saveSet({ rec: e.target.value }); if (player.on) player.play(); };
   $('#q-set-rep', d).onchange = e => saveSet({ rep: +e.target.value });
 }
@@ -661,7 +658,7 @@ const player = {
 
 /* ---------- open, back, sync ---------- */
 function open(s, a, mode) { screen(); if (mode) saveSet({ mode }); if (s) return read(s, a); view = 'list'; cur = null; J.show('quran'); paint(); scrollTo(0, 0); }
-addEventListener('mustatar-screen', () => { const r = isOpen() && view === 'read'; document.body.classList.toggle('q-reading', r); if (r) document.body.dataset.qtone = tone(); else delete document.body.dataset.qtone; });
+addEventListener('mustatar-screen', () => { document.body.classList.toggle('q-reading', isOpen() && view === 'read'); });
 J.cloud?.getData?.('quran').then(r => {
   if (!r) return;
   if (r.marks && !Object.keys(marks()).length) store.set('quranMarks', r.marks);

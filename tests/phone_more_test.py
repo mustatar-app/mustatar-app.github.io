@@ -33,7 +33,7 @@ def main():
     adb("shell", "appops", "set", PKG, "SCHEDULE_EXACT_ALARM", "allow")
     adb("shell", "am", "force-stop", PKG)
     page = start()
-    page.js("localStorage.setItem('jn_welcomed','true'); localStorage.setItem('jn_opened','true'); true")
+    page.js("localStorage.setItem('jn_welcomed','true'); localStorage.setItem('jn_opened','true'); localStorage.setItem('jn_dailyWord','false'); true")
 
     # 1. a reminder rings with the app closed (swiped away / killed in the background)
     # the test items go in through the app's own list (the app re-sends its whole list when it is opened or hidden)

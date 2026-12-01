@@ -2828,3 +2828,44 @@ body[data-screen="studio"] .hub-strip { display: none !important; }
 
 /* Me page and the side menu: Discover Islam on its own */
 .me-islam .me-hub-ic { color: var(--saffron, #E9A23B); }
+
+/* ---------- our own pop-ups (picker.js): lists, questions and messages in Mustatar's look ---------- */
+dialog.pk { width: 100%; max-width: 560px; max-height: 82dvh; margin: auto auto 0; padding: 14px 16px calc(16px + env(safe-area-inset-bottom, 0px)); border: 0; border-radius: 22px 22px 0 0; background: var(--bg) !important; color: var(--ink); display: flex; flex-direction: column; gap: 10px; box-shadow: 0 -10px 40px rgb(0 0 0 / .3); font-family: var(--ui); }
+dialog.pk:not([open]) { display: none; }
+dialog.pk::backdrop { background: rgb(5 8 18 / .55); }
+dialog.pk-ask { margin: auto; border-radius: 22px; max-width: min(92vw, 440px); padding: 20px; }
+.pk-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.pk-top b { font-family: var(--head, inherit); font-size: 1.05rem; line-height: 1.5; padding-top: 6px; }
+.pk-x { width: 40px; height: 40px; min-height: 0; padding: 0; flex: none; display: grid; place-items: center; border-radius: 12px; background: transparent; border: 0; color: var(--ink); }
+.pk-q, .pk-in { width: 100%; min-height: 46px; border-radius: 14px; }
+.pk-opts { overflow-y: auto; margin: 0 -4px; padding: 0 4px; }
+.pk-o { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 54px; padding: 12px 6px; background: none; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; color: var(--ink); font-size: 1rem; text-align: start; font-family: inherit; }
+.pk-o:last-child { border-bottom: 0; }
+.pk-o span { flex: 1; min-width: 0; line-height: 1.45; }
+.pk-o i { flex: none; width: 22px; color: var(--saffron, #E9A23B); display: grid; place-items: center; }
+.pk-o.on { font-weight: 600; } .pk-o.on span { color: var(--ink); }
+.pk-o:disabled { opacity: .4; } .pk-o[hidden] { display: none; }
+.pk-g { margin: 14px 6px 2px; font-size: .78rem; font-weight: 700; letter-spacing: .05em; color: var(--saffron, #E9A23B); }
+.pk-g[hidden] { display: none; }
+select { cursor: pointer; }
+
+/* ---------- the Quran: three ways to read, listening sheet ---------- */
+.q-bar { flex-wrap: wrap; }
+.q-modes { flex: 1 0 100%; display: flex; align-items: center; gap: 6px; padding: 6px 2px 0; }
+.q-modes [data-mode] { min-height: 34px; padding: 4px 14px; border-radius: 999px; background: transparent; border: 1px solid var(--line); color: var(--ink-2, var(--muted)); font-size: .86rem; font-weight: 600; }
+.q-modes [data-mode].on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.q-lang { margin-inline-start: auto; min-height: 34px; padding: 4px 12px; border-radius: 999px; background: color-mix(in srgb, var(--saffron, #E9A23B) 14%, transparent); border: 0; color: var(--ink); font-size: .84rem; font-weight: 600; }
+#screen-quran > .q-modes { margin: -4px 0 12px; padding: 0; }
+.qv-tf { margin: 10px 0 0; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--saffron, #E9A23B) 8%, transparent); border-inline-start: 2px solid var(--saffron, #E9A23B); font-family: var(--ui); font-size: calc(.98rem * var(--q-size)); line-height: 1.95; color: var(--ink); text-align: right; }
+.q-opts { overflow-y: auto; max-height: 62dvh; }
+.q-opt { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 58px; padding: 10px 4px; background: none; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; color: var(--ink); text-align: start; }
+.q-opt span { display: grid; gap: 2px; } .q-opt small { color: var(--ink-2, var(--muted)); } .q-opt i { color: var(--saffron, #E9A23B); font-style: normal; font-weight: 700; }
+.q-opt.on b { color: var(--ink); }
+.q-ls-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.q-ls-col { flex-direction: column; align-items: stretch; gap: 10px; }
+.q-step { display: inline-flex; align-items: center; gap: 12px; } .q-step b { min-width: 2.2em; text-align: center; font-size: 1.1rem; }
+.q-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.q-chips button { min-height: 38px; min-width: 44px; padding: 6px 14px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); color: var(--ink); font-weight: 600; font-size: .9rem; }
+.q-chips button.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.q-recs button { font-weight: 500; }
+.q-ls-go { width: 100%; margin-top: 14px; min-height: 52px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-size: 1rem; }

@@ -74,7 +74,7 @@ function open() {
     if (q == null) return;
     let h = null, sure = true;
     if (e.webkitCompassHeading != null) { h = e.webkitCompassHeading; if (e.webkitCompassAccuracy != null && (e.webkitCompassAccuracy < 0 || e.webkitCompassAccuracy > 25)) sure = false; }
-    else if ((e.absolute || e.type === 'deviceorientationabsolute') && e.alpha != null) h = 360 - e.alpha;
+    else if ((e.type === 'deviceorientationabsolute' || e.absolute === true) && e.alpha != null) h = 360 - e.alpha;
     if (h == null) return;
     if (e.webkitCompassHeading == null) h += screenAngle();          // iOS already allows for a sideways phone
     h = (h + decl + 720) % 360;                                        // magnetic north → true north
@@ -103,7 +103,9 @@ function open() {
     try { if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') await DeviceOrientationEvent.requestPermission(); } catch {}
     if (!attached) {
       attached = true;
-      const evs = 'ondeviceorientationabsolute' in window ? ['deviceorientationabsolute', 'deviceorientation'] : ['deviceorientation'];
+      // one source only: true-north readings where the phone has them. Mixing in the ordinary "orientation" readings,
+      // which on some phones are relative and drift, made the needle right at first and then slowly wander off.
+      const evs = 'ondeviceorientationabsolute' in window ? ['deviceorientationabsolute'] : ['deviceorientation'];
       evs.forEach(ev => addEventListener(ev, onTurn)); stop = () => evs.forEach(ev => removeEventListener(ev, onTurn));
     }
     setTimeout(() => { if (live) return; say('#qb-state', auto ? L('Tap “Turn on the compass” to let the needle follow you.', 'اضغط «شغّل البوصلة» ليتبعك السهم.') : L('No compass reading from this phone. Face the degrees shown, from north.', 'لا قراءة من بوصلة هذا الجهاز. اتجه بالدرجة الظاهرة من الشمال.')); }, 3000);

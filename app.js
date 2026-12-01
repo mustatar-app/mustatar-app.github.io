@@ -616,7 +616,7 @@ function initSettings() {
     space.signOut(); acctRender(); acctSay('Signed out.');
   };
   $('#acct-delete').onclick = async () => {
-    const t = prompt('To delete your account and everything in your space for good, type DELETE');
+    const t = await window.JundAsk(window.ZadLang === 'ar' ? 'لحذف حسابك وكل ما في مساحتك نهائيًا، اكتب DELETE' : 'To delete your account and everything in your space for good, type DELETE', { placeholder: 'DELETE', yes: window.ZadLang === 'ar' ? 'احذف' : 'Delete', danger: true });
     if (t !== 'DELETE') { acctSay('Nothing was deleted.'); return; }
     try { await acctPost('/space/delete-all', { confirm: 'DELETE' }); space.signOut(); acctRender(); acctSay('✓ Your account and your space were deleted.'); }
     catch (e) { acctSay('✗ ' + e.message); }

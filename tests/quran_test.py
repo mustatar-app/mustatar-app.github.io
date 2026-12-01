@@ -136,8 +136,9 @@ async def main():
 
         # the page is toned like a printed Mushaf; sharing in our own look
         await pg.evaluate("JundQuran.read(2, 178)"); await pg.wait_for_timeout(1200)
-        bg = await pg.evaluate("[document.body.dataset.qtone, getComputedStyle(document.body).backgroundColor]")
-        check(bg[0] == 'paper' and bg[1] == 'rgb(247, 241, 229)', f"the reading page is warm paper ({bg})")
+        bg = await pg.evaluate("[document.body.dataset.qtone || '', getComputedStyle(document.body).backgroundColor, getComputedStyle(document.querySelector('.tabbar') ? document.body : document.body).color]")
+        check(bg[0] == '' and bg[1] in ('rgb(245, 244, 239)', 'rgb(13, 18, 34)'), f"the reading page keeps Mustatar's own colours ({bg})")
+        check(await pg.evaluate("[...document.querySelectorAll('#q-set-tr option, #q-tr-l option')].every(o => !o.textContent.includes('—'))"), "lists show languages, not translators' names")
         await pg.click('#q-body [data-a="178"]'); await pg.wait_for_timeout(300)
         await pg.click('dialog.q-sheet [data-do=share]'); await pg.wait_for_timeout(2500)
         size = await pg.evaluate("(() => { const c = document.querySelector('#q-prev canvas'); return c ? [c.width, c.height] : null })()")

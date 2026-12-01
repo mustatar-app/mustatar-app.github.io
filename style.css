@@ -2870,15 +2870,30 @@ select { cursor: pointer; }
 .q-recs button { font-weight: 500; }
 .q-ls-go { width: 100%; margin-top: 14px; min-height: 52px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-size: 1rem; }
 
-/* ---------- the Quran page's colour (warm paper like a printed Mushaf, plain, night) and the surah plaque ---------- */
-body.q-reading[data-qtone="paper"] { --bg: #F7F1E5; --surface: #EFE6D4; --surface-2: #E9DEC8; --line: #E0D3BA; --ink: #231C12; --ink-2: #7C6B50; --ink-3: #A08E70; --saffron: #B98A3E; --accent: #231C12; --on-accent: #F7F1E5; color-scheme: light; }
-body.q-reading[data-qtone="plain"] { --bg: #FFFFFF; --surface: #F4F4F2; --line: #E6E6E2; --ink: #141414; --ink-2: #66666A; --saffron: #C08A2E; color-scheme: light; }
-body.q-reading[data-qtone="night"] { --bg: #14110C; --surface: #1E1A13; --surface-2: #262118; --line: #2F291F; --ink: #EDE3CF; --ink-2: #A89B83; --ink-3: #7D725F; --saffron: #E0B266; --accent: #EDE3CF; --on-accent: #14110C; color-scheme: dark; }
-body.q-reading[data-qtone] { background: var(--bg) !important; color: var(--ink); }
-body.q-reading[data-qtone="paper"] .qp-text, body.q-reading[data-qtone="paper"] .qv-ar { color: #1C160E; }
+/* ---------- the surah plaque ---------- */
 .q-plaque { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 4px auto 6px; padding: 8px 18px; max-width: 520px; border: 1.5px solid var(--q-s); border-radius: 16px; background: color-mix(in srgb, var(--q-s) 9%, var(--bg)); box-shadow: inset 0 0 0 5px var(--bg), inset 0 0 0 6px color-mix(in srgb, var(--q-s) 45%, transparent); }
-.q-plaque h2 { flex: 1; margin: 0; }
+.q-plaque h2 { flex: 1; margin: 0; line-height: 1.55; transform: translateY(-0.13em); }   /* the Mushaf font sits low in its line: lift it to the true middle */
 .q-star { width: 26px; height: 26px; flex: none; fill: var(--q-s); }
 .q-star circle { fill: var(--bg); }
 .q-prev { margin: 14px 0 4px; display: grid; place-items: center; min-height: 120px; border-radius: 14px; background: var(--surface); padding: 10px; }
 .q-prev-img { width: 100%; max-width: 360px; height: auto; border-radius: 10px; box-shadow: 0 6px 20px rgb(0 0 0 / .18); }
+
+/* ---------- the word of the day (daily.js) ---------- */
+dialog.dw { width: min(92vw, 460px); max-height: 86dvh; margin: auto; padding: 18px 20px 16px; border: 1px solid var(--line); border-radius: 24px; background: var(--bg) !important; color: var(--ink); box-shadow: var(--lift, 0 18px 44px rgb(0 0 0 / .35)); overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+dialog.dw:not([open]) { display: none; }
+dialog.dw::backdrop { background: rgb(5 8 18 / .55); }
+.dw-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.dw-k { font-size: .86rem; color: var(--ink-2, var(--muted)); } .dw-k b { color: var(--saffron, #E9A23B); font-weight: 600; }
+.dw-x { width: 36px; height: 36px; min-height: 0; padding: 0; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--surface); border: 0; color: var(--ink-2, var(--ink)); font-size: .95rem; }
+.dw-body { outline: none; display: grid; gap: 10px; }
+.dw-ar { margin: 4px 0 0; font-family: 'Amiri', 'IBM Plex Sans Arabic', serif; font-size: 1.32rem; line-height: 2; text-align: center; color: var(--ink); }
+.dw-ar.is-verse { font-family: 'Mustatar Quran', 'Amiri Quran', 'Amiri', serif; font-size: 1.42rem; line-height: 2.15; }
+.dw-src { margin: 0; text-align: center; color: var(--ink-2, var(--muted)); font-size: .88rem; } .dw-src small { opacity: .85; }
+.dw-mean { padding: 12px 14px; border-radius: 16px; background: var(--surface); border-inline-start: 3px solid var(--saffron, #E9A23B); line-height: 1.75; }
+.dw-mean p { margin: 0; } .dw-mean b { display: block; color: var(--saffron, #E9A23B); font-size: .82rem; margin-bottom: 4px; }
+.dw-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: 2px; }
+.dw-acts { display: inline-flex; gap: 8px; }
+.dw-lang { min-height: 36px; padding: 6px 14px; border-radius: 999px; background: color-mix(in srgb, var(--saffron, #E9A23B) 14%, transparent); border: 0; color: var(--ink); font-weight: 600; font-size: .88rem; }
+.dw-off { align-self: center; color: var(--ink-3, var(--muted)); }
+.wl-rl .chip.on, .wl-int .chip.on { border-color: var(--saffron, #E9A23B); }
+dialog.dw .dw-body:focus, dialog.dw .dw-body:focus-visible { outline: none !important; }

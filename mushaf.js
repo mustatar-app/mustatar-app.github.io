@@ -51,7 +51,15 @@ const gi = (s, a) => START[s - 1] + a - 1;              // 0-based index of a ve
 const ref = (s, a) => `${s}:${a}`;
 const sName = s => A() ? M.s[s - 1][0] : M.s[s - 1][1];
 
-const set = () => ({ size: 1, tr: A() ? '' : 'en', tl: false, rec: RECITERS[0][0], rep: 1, ...(store.get('quranSet', {}) || {}) });
+const set = () => {
+  const s = { size: 1, tl: false, rec: RECITERS[0][0], rep: 1, rrep: 1, ...(store.get('quranSet', {}) || {}) };
+  if (!s.mode) s.mode = s.tr === '' || (s.tr == null && A()) ? 'mushaf' : 'tr';     // the three ways to read
+  if (!s.tr) s.tr = 'en';
+  return s;
+};
+const MODES = () => [['mushaf', L('Mushaf', 'المصحف')], ['tr', L('Translation', 'الترجمة')], ['tafsir', L('Tafsir', 'التفسير')]];
+const modeBar = st => `<div class="q-modes" role="tablist">${MODES().map(([k, t]) => `<button type="button" role="tab" data-mode="${k}" class="${st.mode === k ? 'on' : ''}">${t}</button>`).join('')}
+  ${st.mode === 'tr' ? `<button type="button" class="q-lang" id="q-lang">${esc((TR.find(t => t[0] === st.tr) || TR[0])[1])} ▾</button>` : ''}</div>`;
 const saveSet = p => store.set('quranSet', { ...set(), ...p });
 const marks = () => store.get('quranMarks', {}) || {};
 const last = () => store.get('quranLast', null);
@@ -140,8 +148,10 @@ async function paint() {
   if (view === 'read' && cur) return paintRead();
   s.innerHTML = `<h1 class="screen-title">${L('The Quran', 'القرآن الكريم')}</h1>
     <label class="q-search">${svg(IC.search)}<input type="search" id="q-q" dir="auto" autocomplete="off" placeholder="${L('Surah, word, 2:255, juz 30…', 'سورة، كلمة، ٢:٢٥٥، الجزء ٣٠…')}" value="${esc(lastQ)}"></label>
+    ${modeBar(set())}
     <div id="q-found"></div>
     <div id="q-home"><p class="muted">${L('Opening the Mushaf…', 'جارٍ فتح المصحف…')}</p></div>`;
+  wireModes(s);
   const inp = $('#q-q', s); let t = 0;
   inp.oninput = () => { clearTimeout(t); t = setTimeout(() => found(inp.value), 220); };
   try { await ready(); } catch { $('#q-home', s).innerHTML = `<p class="muted">${L('The Quran could not be opened. Check the internet once, then it works offline.', 'تعذّر فتح المصحف. افتح الإنترنت مرة واحدة، ثم يعمل دونه.')}</p>`; return; }
@@ -218,7 +228,8 @@ async function paintRead() {
   const sc = screen(), st = set(), { s } = cur, [ar, lat, mean, type, n] = M.s[s - 1], vs = T[s - 1][1], mk = marks();
   document.body.classList.add('q-reading');
   sc.style.setProperty('--q-size', (st.size || 1).toFixed(2));
-  const tr = st.tr ? await trans(st.tr).catch(() => null) : null, tl = st.tl ? await translit().catch(() => null) : null;
+  const tr = st.mode === 'tr' ? await trans(st.tr).catch(() => null) : null, tf = st.mode === 'tafsir' ? await tafsir().catch(() => null) : null;
+  const tl = st.tl && st.mode !== 'mushaf' ? await translit().catch(() => null) : null, block = !!(tr || tf || tl);
   if (!cur || cur.s !== s) return;
   const verse = (a, inline) => {
     const m = mk[ref(s, a)] || {};
@@ -226,37 +237,92 @@ async function paintRead() {
     // ۞ (a quarter of a hizb begins) and ۩ (a place of prostration) are already in the text: they get the saffron colour
     const body = `${esc(vs[a - 1]).replace(/۞/g, '<span class="qa-q" title="ربع الحزب">۞</span>').replace(/۩/g, '<span class="qa-sj" title="سجدة">۩</span>')} <span class="qa-num">${arN(a)}</span>`;
     return inline ? `<span class="${cls}" data-a="${a}" role="button" tabindex="0">${body}</span> `
-      : `<div class="qv ${cls}" data-a="${a}" role="button" tabindex="0"><p class="qv-ar" lang="ar" dir="rtl">${body}</p>${tl ? `<p class="qv-tl" dir="ltr">${esc(tl[s - 1][a - 1])}</p>` : ''}${tr ? `<p class="qv-tr" dir="auto">${esc(tr[s - 1][a - 1])}</p>` : ''}</div>`;
+      : `<div class="qv ${cls}" data-a="${a}" role="button" tabindex="0"><p class="qv-ar" lang="ar" dir="rtl">${body}</p>${tl ? `<p class="qv-tl" dir="ltr">${esc(tl[s - 1][a - 1])}</p>` : ''}${tr ? `<p class="qv-tr" dir="auto">${esc(tr[s - 1][a - 1])}</p>` : ''}${tf ? `<p class="qv-tf" lang="ar" dir="rtl">${esc(tf[s - 1][a - 1])}</p>` : ''}</div>`;
   };
   // the verses, page by page as in the printed Mushaf
   let html = '', pg = null, buf = [];
-  const flush = () => { if (!buf.length) return; html += tr || tl ? buf.join('') : `<p class="qp-text" lang="ar" dir="rtl">${buf.join('')}</p>`; html += `<div class="qp-foot"><span>${arN(pg)}</span></div>`; buf = []; };
-  for (let a = 1; a <= n; a++) { const p = M.page[gi(s, a)]; if (pg !== null && p !== pg) flush(); pg = p; buf.push(verse(a, !(tr || tl))); }
+  const flush = () => { if (!buf.length) return; html += block ? buf.join('') : `<p class="qp-text" lang="ar" dir="rtl">${buf.join('')}</p>`; html += `<div class="qp-foot"><span>${arN(pg)}</span></div>`; buf = []; };
+  for (let a = 1; a <= n; a++) { const p = M.page[gi(s, a)]; if (pg !== null && p !== pg) flush(); pg = p; buf.push(verse(a, !block)); }
   flush();
   const R = RECITERS.find(r => r[0] === st.rec) || RECITERS[0];
   sc.innerHTML = `<div class="q-bar"><button type="button" class="q-ib" id="q-back" aria-label="${L('All surahs', 'كل السور')}">${svg(A() ? IC.next : IC.back)}</button>
       <span class="q-bar-t"><b>${esc(ar)}</b><small id="q-where"></small></span>
       <button type="button" class="q-ib" id="q-find" aria-label="${L('Search', 'بحث')}">${svg(IC.search)}</button>
-      <button type="button" class="q-ib" id="q-set" aria-label="${L('Reading settings', 'إعدادات القراءة')}">${svg(IC.gear)}</button></div>
+      <button type="button" class="q-ib" id="q-set" aria-label="${L('Reading settings', 'إعدادات القراءة')}">${svg(IC.gear)}</button>${modeBar(st)}</div>
     <header class="q-head"><div class="q-orn"></div><h2 lang="ar">سُورَةُ ${esc(ar)}</h2>
       <small>${A() ? '' : esc(lat) + ' · ' + esc(mean) + ' · '}${type === 'm' ? L('Makki', 'مكية') : L('Madani', 'مدنية')} · ${N(n)} ${L('verses', 'آية')}</small>
       <button type="button" class="q-listen" id="q-listen">${svg(IC.play, 16)} ${L('Listen', 'استمع')} · ${esc(A() ? R[1] : R[2])}</button>
       ${s !== 1 && s !== 9 ? '<p class="q-bas" lang="ar">بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ</p>' : ''}</header>
-    <div class="q-body${tr || tl ? ' with-tr' : ''}" id="q-body">${html}</div>
+    <div class="q-body${block ? ' with-tr' : ''}" id="q-body">${html}</div>
     <nav class="q-nextprev">${s > 1 ? `<button type="button" class="ghost" data-go-s="${s - 1}">${A() ? '›' : '‹'} ${esc(sName(s - 1))}</button>` : '<span></span>'}${s < 114 ? `<button type="button" class="primary" data-go-s="${s + 1}">${esc(sName(s + 1))} ${A() ? '‹' : '›'}</button>` : ''}</nav>
-    ${tr ? `<p class="muted fine q-src">${L('Translation of the meanings', 'ترجمة المعاني')}: ${esc((TR.find(t => t[0] === st.tr) || [])[2] || '')}</p>` : ''}`;
+    ${tr ? `<p class="muted fine q-src">${L('Translation of the meanings', 'ترجمة المعاني')}: ${esc((TR.find(t => t[0] === st.tr) || [])[2] || '')}</p>` : ''}${tf ? `<p class="muted fine q-src">${L('Tafsir al-Muyassar — King Fahd Complex for the Printing of the Holy Quran', 'التفسير الميسّر — مجمع الملك فهد لطباعة المصحف الشريف')}</p>` : ''}`;
   $('#q-back', sc).onclick = () => back();
   $('#q-find', sc).onclick = () => { view = 'list'; paint().then(() => $('#q-q')?.focus()); };
   $('#q-set', sc).onclick = settings;
-  $('#q-listen', sc).onclick = () => player.start(s, cur.a && cur.a > 1 ? cur.a : 1);
+  $('#q-listen', sc).onclick = () => listenSheet(s, cur.a && cur.a > 1 ? cur.a : 1);
+  wireModes(sc);
   $$('[data-go-s]', sc).forEach(b => b.onclick = () => { cur = { s: +b.dataset.goS, a: null }; paintRead(); scrollTo(0, 0); });
   $$('#q-body [data-a]', sc).forEach(el => { el.onclick = e => { if (getSelection()?.toString()) return; verseSheet(s, +el.dataset.a); }; el.onkeydown = e => { if (e.key === 'Enter') verseSheet(s, +el.dataset.a); }; });
   if (player.on && player.s === s) player.mark();
   const go = cur.a && cur.a > 1 ? $(`#q-body [data-a="${cur.a}"]`, sc) : null;
-  if (go) { requestAnimationFrame(() => { go.scrollIntoView({ block: 'center' }); go.classList.add('qa-flash'); setTimeout(() => go.classList.remove('qa-flash'), 1600); }); }
+  if (go) { requestAnimationFrame(() => { go.scrollIntoView({ block: cur.keep ? 'start' : 'center' }); if (cur.keep) scrollBy(0, -(($('.q-bar')?.offsetHeight || 0) + 8)); else { go.classList.add('qa-flash'); setTimeout(() => go.classList.remove('qa-flash'), 1600); } cur.keep = false; }); }
   else scrollTo(0, 0);
   where();
 }
+function topVerse() {
+  const top = ($('.q-bar')?.getBoundingClientRect().bottom || 60) + 8;
+  const el = $$('#q-body [data-a]').find(x => x.getBoundingClientRect().bottom > top);
+  return el ? +el.dataset.a : 1;
+}
+function setMode(m) {
+  if (view === 'read' && cur) { const a = topVerse(); saveSet({ mode: m }); cur = { s: cur.s, a, keep: a > 1 }; paintRead(); }
+  else { saveSet({ mode: m }); paint(); }
+  setTimeout(() => window.JundHub?.strip?.(), 0);
+}
+function wireModes(box) {
+  $$('[data-mode]', box).forEach(b => b.onclick = () => setMode(b.dataset.mode));
+  const lg = $('#q-lang', box); if (lg) lg.onclick = langSheet;
+}
+function langSheet() {
+  const st = set(), d = sheetEl();
+  d.innerHTML = `<div class="q-sh-top"><b>${L('Translation of the meanings', 'ترجمة المعاني')}</b><button type="button" class="q-ib" data-x aria-label="${L('Close', 'إغلاق')}">${svg(IC.x)}</button></div>
+    <div class="q-opts">${TR.map(([c, n, by]) => `<button type="button" class="q-opt${c === st.tr ? ' on' : ''}" data-c="${c}"><span><b dir="auto">${esc(n)}</b><small dir="auto">${esc(by)}</small></span>${c === st.tr ? '<i>✓</i>' : ''}</button>`).join('')}</div>`;
+  $$('[data-c]', d).forEach(b => b.onclick = () => { d.close(); saveSet({ tr: b.dataset.c, mode: 'tr' }); if (view === 'read' && cur) { const a = topVerse(); cur = { s: cur.s, a, keep: a > 1 }; paintRead(); } else paint(); });
+}
+function sheetEl() {
+  const d = document.createElement('dialog'); d.className = 'q-sheet'; d.dir = A() ? 'rtl' : 'ltr'; d.setAttribute('data-noi18n', '');
+  document.body.appendChild(d); d.showModal();
+  d.addEventListener('close', () => d.remove()); d.addEventListener('click', e => { if (e.target === d) d.close(); });
+  setTimeout(() => { const x = $('[data-x]', d); if (x) x.onclick = () => d.close(); }, 0);
+  return d;
+}
+
+/* ---------- listening: which verses, which reciter, how many times ---------- */
+function listenSheet(s, a) {
+  const st = set(), n = M.s[s - 1][4], d = sheetEl();
+  let from = a || 1, to = n, rep = st.rep || 1, rrep = st.rrep || 1, rec = st.rec;
+  const INF = 0, nn = v => v === INF ? '∞' : N(v);
+  const draw = () => {
+    d.innerHTML = `<div class="q-sh-top"><b>${L('Listen', 'استمع')} · ${esc(M.s[s - 1][0])}</b><button type="button" class="q-ib" data-x aria-label="${L('Close', 'إغلاق')}">${svg(IC.x)}</button></div>
+      <div class="q-ls-row"><span>${L('From verse', 'من الآية')}</span><span class="q-step"><button type="button" class="az-tb" data-f="-1">−</button><b>${N(from)}</b><button type="button" class="az-tb" data-f="1">+</button></span></div>
+      <div class="q-ls-row"><span>${L('To verse', 'إلى الآية')}</span><span class="q-step"><button type="button" class="az-tb" data-t="-1">−</button><b>${N(to)}</b><button type="button" class="az-tb" data-t="1">+</button></span></div>
+      <div class="q-ls-row q-ls-col"><span>${L('Repeat each verse', 'كرّر كل آية')}</span><span class="q-chips">${[1, 2, 3, 5, 10, INF].map(v => `<button type="button" data-rep="${v}" class="${v === rep ? 'on' : ''}">${nn(v)}</button>`).join('')}</span></div>
+      <div class="q-ls-row q-ls-col"><span>${L('Repeat the whole passage', 'كرّر المقطع كله')}</span><span class="q-chips">${[1, 2, 3, 5, 10, INF].map(v => `<button type="button" data-rr="${v}" class="${v === rrep ? 'on' : ''}">${nn(v)}</button>`).join('')}</span></div>
+      <div class="q-ls-row q-ls-col"><span>${L('Reciter', 'القارئ')}</span><span class="q-chips q-recs">${RECITERS.map(([k, ar, en]) => `<button type="button" data-rec="${k}" class="${k === rec ? 'on' : ''}">${A() ? ar : en}</button>`).join('')}</span></div>
+      <button type="button" class="primary q-ls-go" id="q-ls-go">${svg(IC.play, 16)} ${L(`Play verses ${from}–${to}`, `شغّل الآيات ${N(from)}–${N(to)}`)}</button>`;
+    $('[data-x]', d).onclick = () => d.close();
+    $$('[data-f]', d).forEach(b => b.onclick = () => { from = Math.max(1, Math.min(to, from + +b.dataset.f)); draw(); });
+    $$('[data-t]', d).forEach(b => b.onclick = () => { to = Math.max(from, Math.min(n, to + +b.dataset.t)); draw(); });
+    $$('[data-rep]', d).forEach(b => b.onclick = () => { rep = +b.dataset.rep; draw(); });
+    $$('[data-rr]', d).forEach(b => b.onclick = () => { rrep = +b.dataset.rr; draw(); });
+    $$('[data-rec]', d).forEach(b => b.onclick = () => { rec = b.dataset.rec; draw(); });
+    $('#q-ls-go', d).onclick = () => { saveSet({ rep, rrep, rec }); d.close(); player.start(s, from, { to, rep, rrep, on: to === n && rrep === 1 }); };
+    // holding + or − moves faster
+    $$('[data-f], [data-t]', d).forEach(b => { let t = 0; b.onpointerdown = () => { t = setTimeout(function go() { b.click(); t = setTimeout(go, 70); }, 450); }; b.onpointerup = b.onpointerleave = () => clearTimeout(t); });
+  };
+  draw();
+}
+
 // where the reader is: shown on top, and kept so "Continue reading" opens here next time
 let whereT = 0;
 function where() {
@@ -301,7 +367,7 @@ async function verseSheet(s, a) {
   $$('[data-h]', d).forEach(b => b.onclick = () => { setMark(k, { h: b.dataset.h || null }); d.close(); refresh(); });
   $$('[data-do]', d).forEach(b => b.onclick = async () => {
     const what = b.dataset.do;
-    if (what === 'play') { d.close(); player.start(s, a); }
+    if (what === 'play') { d.close(); listenSheet(s, a); }
     if (what === 'mark') { setMark(k, { b: m.b ? null : 1 }); d.close(); toast(m.b ? L('Bookmark removed', 'أُزيلت العلامة') : L('✓ Bookmarked — find it under “Saved”', '✓ وُضعت علامة — تجدها في «محفوظاتي»')); refresh(); }
     if (what === 'note') {
       more.innerHTML = `<textarea id="q-note" dir="auto" rows="4" placeholder="${L('Your note on this verse…', 'ملاحظتك على هذه الآية…')}">${esc(m.n || '')}</textarea><div class="cf-b"><button type="button" class="primary" id="q-note-ok">${L('Save note', 'احفظ الملاحظة')}</button></div>`;
@@ -338,18 +404,20 @@ function settings() {
   const d = document.createElement('dialog'); d.className = 'q-sheet'; d.dir = A() ? 'rtl' : 'ltr'; d.setAttribute('data-noi18n', '');
   d.innerHTML = `<div class="q-sh-top"><b>${L('Reading', 'القراءة')}</b><button type="button" class="q-ib" data-x aria-label="${L('Close', 'إغلاق')}">${svg(IC.x)}</button></div>
     <div class="q-set-row"><span>${L('Text size', 'حجم الخط')}</span><span class="q-size"><button type="button" class="az-tb" data-sz="-1">A−</button><b id="q-sz">${N(Math.round(st.size * 100))}%</b><button type="button" class="az-tb" data-sz="1">A+</button></span></div>
-    <label class="q-set-row"><span>${L('Translation of the meanings', 'ترجمة المعاني')}</span><select id="q-set-tr"><option value="">${L('None — Arabic only', 'بدون — العربية فقط')}</option>${TR.map(([c, n, by]) => `<option value="${c}" ${c === st.tr ? 'selected' : ''}>${esc(n)} — ${esc(by)}</option>`).join('')}</select></label>
+    <div class="q-set-row q-ls-col"><span>${L('How to read', 'طريقة القراءة')}</span><span class="q-chips">${MODES().map(([k, t]) => `<button type="button" data-sm="${k}" class="${st.mode === k ? 'on' : ''}">${t}</button>`).join('')}</span></div>
+    <label class="q-set-row"><span>${L('Translation language', 'لغة الترجمة')}</span><select id="q-set-tr">${TR.map(([c, n, by]) => `<option value="${c}" ${c === st.tr ? 'selected' : ''}>${esc(n)} — ${esc(by)}</option>`).join('')}</select></label>
     <label class="q-set-row"><span>${L('Transliteration (Latin letters)', 'النطق بالحروف اللاتينية')}</span><input type="checkbox" id="q-set-tl" ${st.tl ? 'checked' : ''}></label>
     <label class="q-set-row"><span>${L('Reciter', 'القارئ')}</span><select id="q-set-rec">${RECITERS.map(([k, ar, en]) => `<option value="${k}" ${k === st.rec ? 'selected' : ''}>${A() ? ar : en}</option>`).join('')}</select></label>
-    <label class="q-set-row"><span>${L('Repeat each verse', 'كرّر كل آية')}</span><select id="q-set-rep">${[1, 2, 3, 5, 7, 10].map(n => `<option value="${n}" ${n === (st.rep || 1) ? 'selected' : ''}>${n === 1 ? L('Once', 'مرة واحدة') : N(n) + ' ' + L('times', 'مرات')}</option>`).join('')}</select></label>
-    <p class="muted fine">${L('With a translation on, each verse is shown on its own with its meaning under it. Arabic only reads like the printed Mushaf, page by page.', 'مع الترجمة تظهر كل آية وحدها ومعناها تحتها. والعربية وحدها تُقرأ مثل المصحف المطبوع، صفحة صفحة.')}</p>`;
+    <label class="q-set-row"><span>${L('Repeat each verse', 'كرّر كل آية')}</span><select id="q-set-rep">${[1, 2, 3, 5, 10, 0].map(n => `<option value="${n}" ${n === (st.rep ?? 1) ? 'selected' : ''}>${n === 1 ? L('Once', 'مرة واحدة') : n === 0 ? L('Until I stop it', 'حتى أوقفه') : N(n) + ' ' + L('times', 'مرات')}</option>`).join('')}</select></label>
+    <p class="muted fine">${L('Mushaf: the Arabic alone, page by page like the printed Mushaf. Translation: each verse with its meaning under it. Tafsir: each verse with al-Muyassar under it.', 'المصحف: العربية وحدها صفحة صفحة كالمصحف المطبوع. الترجمة: كل آية ومعناها تحتها. التفسير: كل آية والتفسير الميسّر تحتها.')}</p>`;
   document.body.appendChild(d); d.showModal();
   const done = () => { if (view === 'read') paintRead(); };
   $('[data-x]', d).onclick = () => d.close();
   d.addEventListener('close', () => d.remove());
   d.addEventListener('click', e => { if (e.target === d) d.close(); });
   $$('[data-sz]', d).forEach(b => b.onclick = () => { const v = Math.max(0.7, Math.min(2.2, Math.round((set().size + 0.1 * +b.dataset.sz) * 10) / 10)); saveSet({ size: v }); $('#q-sz', d).textContent = N(Math.round(v * 100)) + '%'; screen().style.setProperty('--q-size', v.toFixed(2)); });
-  $('#q-set-tr', d).onchange = e => { saveSet({ tr: e.target.value }); done(); };
+  $('#q-set-tr', d).onchange = e => { saveSet({ tr: e.target.value, mode: 'tr' }); d.close(); done(); };
+  $$('[data-sm]', d).forEach(b => b.onclick = () => { d.close(); setMode(b.dataset.sm); });
   $('#q-set-tl', d).onchange = e => { saveSet({ tl: e.target.checked }); done(); };
   $('#q-set-rec', d).onchange = e => { saveSet({ rec: e.target.value }); if (player.on) player.play(); };
   $('#q-set-rep', d).onchange = e => saveSet({ rep: +e.target.value });
@@ -359,8 +427,16 @@ function settings() {
 const pad = n => String(n).padStart(3, '0');
 const player = {
   on: false, s: 1, a: 1, left: 1, basmala: false, el: null, bar: null,
+  // r: the passage being played — from, to, each verse repeated rep times (0 = until stopped), the passage rrep times; on: go on to the next surah at the end
+  r: null, rleft: 1,
+  reps(v) { return v === 0 ? Infinity : (v || 1); },
   url(s, a) { return `https://everyayah.com/data/${set().rec}/${pad(s)}${pad(a)}.mp3`; },
-  start(s, a) { this.s = s; this.a = a; this.on = true; this.basmala = a === 1 && s !== 1 && s !== 9; this.left = set().rep || 1; this.play(); },
+  start(s, a, o = {}) {
+    const st = set(), n = M.s[s - 1][4];
+    this.r = { from: a, to: o.to || n, rep: o.rep ?? st.rep ?? 1, rrep: o.rrep ?? 1, on: o.on ?? true };
+    this.s = s; this.a = a; this.on = true; this.basmala = a === 1 && s !== 1 && s !== 9;
+    this.left = this.reps(this.r.rep); this.rleft = this.reps(this.r.rrep); this.play();
+  },
   play() {
     if (!this.el) { this.el = new Audio(); this.el.preload = 'auto'; this.el.onended = () => this.ended(); this.el.onerror = () => { if (!this.on) return; toast(L('Could not play. The recitation needs the internet.', 'تعذّر التشغيل. التلاوة تحتاج إلى الإنترنت.'), 5000); this.stop(); }; }
     this.el.src = this.basmala ? this.url(1, 1) : this.url(this.s, this.a);
@@ -381,13 +457,19 @@ const player = {
     if (!this.on) return;
     if (this.basmala) { this.basmala = false; return this.play(); }
     if (--this.left > 0) return this.play();
-    const n = this.next(); if (!n) return this.stop();
+    const r = this.r;
+    if (this.a >= r.to) {                                            // the end of the passage
+      if (--this.rleft > 0) { this.a = r.from; this.left = this.reps(r.rep); this.basmala = r.from === 1 && this.s !== 1 && this.s !== 9; return this.play(); }
+      if (!r.on || this.s === 114) return this.stop();
+      const ns = this.s + 1; this.r = { ...r, from: 1, to: M.s[ns - 1][4] }; this.rleft = 1;
+    }
+    const n = this.a < M.s[this.s - 1][4] ? { s: this.s, a: this.a + 1 } : { s: this.s + 1, a: 1 };
     const newSurah = n.s !== this.s;
-    this.s = n.s; this.a = n.a; this.left = set().rep || 1; this.basmala = newSurah && n.s !== 9;
+    this.s = n.s; this.a = n.a; this.left = this.reps(r.rep); this.basmala = newSurah && n.s !== 9;
     if (newSurah && view === 'read' && isOpen()) { cur = { s: n.s, a: null }; paintRead(); }
     this.play();
   },
-  skip(d) { if (!this.on) return; let { s, a } = this; a += d; if (a < 1) { if (s === 1) a = 1; else { s--; a = M.s[s - 1][4]; } } else if (a > M.s[s - 1][4]) { if (s === 114) return; s++; a = 1; } this.basmala = false; this.left = set().rep || 1; const ns = s !== this.s; this.s = s; this.a = a; if (ns && view === 'read' && isOpen()) { cur = { s, a }; paintRead(); } this.play(); },
+  skip(d) { if (!this.on) return; let { s, a } = this; a += d; if (a < 1) { if (s === 1) a = 1; else { s--; a = M.s[s - 1][4]; } } else if (a > M.s[s - 1][4]) { if (s === 114) return; s++; a = 1; } this.basmala = false; this.left = this.reps(this.r?.rep); if (s !== this.s) this.r = { ...this.r, from: 1, to: M.s[s - 1][4] }; const ns = s !== this.s; this.s = s; this.a = a; if (ns && view === 'read' && isOpen()) { cur = { s, a }; paintRead(); } this.play(); },
   toggle() { if (!this.el) return; if (this.el.paused) this.el.play().catch(() => {}); else this.el.pause(); this.paintBar(); },
   stop() { this.on = false; if (this.el) { this.el.pause(); this.el.removeAttribute('src'); } this.bar?.remove(); this.bar = null; $$('.qa-play').forEach(x => x.classList.remove('qa-play')); document.body.classList.remove('q-playing'); },
   mark(scroll) {
@@ -401,16 +483,17 @@ const player = {
     const R = RECITERS.find(r => r[0] === set().rec) || RECITERS[0], paused = this.el?.paused && this.el?.currentTime > 0;
     this.bar.dir = A() ? 'rtl' : 'ltr';
     this.bar.innerHTML = `<button type="button" class="q-ib" data-p="stop" aria-label="${L('Stop', 'إيقاف')}">${svg(IC.stop, 16)}</button>
-      <button type="button" class="q-pl-t" data-p="go"><b>${esc(M.s[this.s - 1][0])} · ${arN(this.a)}${(set().rep || 1) > 1 ? ` <small>↻${N(set().rep)}</small>` : ''}</b><small>${esc(A() ? R[1] : R[2])}</small></button>
+      <button type="button" class="q-pl-t" data-p="go"><b>${esc(M.s[this.s - 1][0])} · ${arN(this.a)}</b><small>${esc(A() ? R[1] : R[2])}${this.r && (this.r.rep !== 1 || this.r.rrep !== 1) ? ` · ↻ ${this.r.rep === 0 ? '∞' : N(this.r.rep)}${this.r.rrep !== 1 ? ` · ${L('passage', 'المقطع')} ${this.r.rrep === 0 ? '∞' : N(this.r.rrep)}` : ''}` : ''}</small></button>
+      <button type="button" class="q-ib" data-p="rep" aria-label="${L('Repeat and range', 'التكرار والمقطع')}">${svg(IC.repeat, 18)}</button>
       <button type="button" class="q-ib" data-p="prev" aria-label="${L('Previous verse', 'الآية السابقة')}">${svg(A() ? IC.next : IC.back, 18)}</button>
       <button type="button" class="q-ib q-pl-main" data-p="toggle" aria-label="${paused ? L('Play', 'تشغيل') : L('Pause', 'إيقاف مؤقت')}">${svg(paused ? IC.play : IC.pause, 18)}</button>
       <button type="button" class="q-ib" data-p="next" aria-label="${L('Next verse', 'الآية التالية')}">${svg(A() ? IC.back : IC.next, 18)}</button>`;
-    $$('[data-p]', this.bar).forEach(b => b.onclick = () => { const p = b.dataset.p; if (p === 'stop') this.stop(); if (p === 'toggle') this.toggle(); if (p === 'prev') this.skip(-1); if (p === 'next') this.skip(1); if (p === 'go') read(this.s, this.a); });
+    $$('[data-p]', this.bar).forEach(b => b.onclick = () => { const p = b.dataset.p; if (p === 'stop') this.stop(); if (p === 'toggle') this.toggle(); if (p === 'prev') this.skip(-1); if (p === 'next') this.skip(1); if (p === 'go') read(this.s, this.a); if (p === 'rep') listenSheet(this.s, this.a); });
   },
 };
 
 /* ---------- open, back, sync ---------- */
-function open(s, a) { screen(); if (s) return read(s, a); view = 'list'; cur = null; J.show('quran'); paint(); scrollTo(0, 0); }
+function open(s, a, mode) { screen(); if (mode) saveSet({ mode }); if (s) return read(s, a); view = 'list'; cur = null; J.show('quran'); paint(); scrollTo(0, 0); }
 addEventListener('mustatar-screen', () => { if (!isOpen()) document.body.classList.remove('q-reading'); else document.body.classList.toggle('q-reading', view === 'read'); });
 J.cloud?.getData?.('quran').then(r => {
   if (!r) return;
@@ -418,7 +501,7 @@ J.cloud?.getData?.('quran').then(r => {
   if (r.last && (!last() || (r.last.t || 0) > (last().t || 0))) store.set('quranLast', r.last);
 }).catch(() => {});
 window.JundQuran = {
-  open, read, back, search, norm, player,
+  open, read, back, search, norm, player, mode: () => set().mode,
   lastText: () => { const l = last(); if (!l) return ''; const n = M ? sName(l.s) : (A() ? l.ar : l.en); return n ? `${n} ${N(l.a)}` : ''; },
   ready,
 };

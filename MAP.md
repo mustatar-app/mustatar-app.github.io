@@ -55,6 +55,7 @@ reports page is stored only as a hash in `server/worker.js`.
 | `plan.js` | Plans and fair limits: Basic is free and runs only on the free daily AI allowance; the per-day and per-month counts, the plan card on Me and the plans page |
 | `drawer.js`, `busy.js`, `mark.js`, `welcome.js`, `i18n.js` | Side menu like Claude's, opened by ☰ at the top of the tab screens: New chat, Studio card, past chats each with a one-line summary, projects, recent notes. The app starts a fresh chat when opened after 30 minutes and summarises the old one (assistant.js `summarize`), "working" spinner, the logo mark, the opening screen (Google, passkey, or continue without an account) and first-open questions (name, roles, languages, hours, what is hard, tools), Arabic interface |
 | `report.js` | Problem reports and anonymous usage counts to the owner |
+| `picker.js` | Our own pop-ups: every drop-down list opens as a sheet in Mustatar's look (search when long); `JundAsk` (type to confirm), `JundSay` (a message); `alert` uses it too |
 | `sw.js` | Offline opening and receiving shared files; change `CACHE` when shipping |
 | `vendor/` | Outside libraries kept in the project (PDF reader, MP3 maker, on-phone AI, video reader, HEIC photos) |
 | `server/worker.js` | The server: AI routes, transcription, YouTube, reminders (Web Push), reports |

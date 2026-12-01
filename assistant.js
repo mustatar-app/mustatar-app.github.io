@@ -464,7 +464,8 @@ async function runWeb(acts, said) {
     let first = '';
     try {
       if (a.do === 'research' || !acts.some(x => x.do === 'research')) {
-        const r = await webFetch('/research', { q: a.q, lang: A ? 'ar' : 'en', context: `Today: ${new Date().toDateString()}. His words: ${String(said || '').slice(0, 600)}` });
+        const ql = /[\u0600-\u06FF]/.test(said || '') ? 'ar' : /[A-Za-z]/.test(said || '') ? 'en' : (A ? 'ar' : 'en');
+        const r = await webFetch('/research', { q: a.q, lang: ql, context: `Today: ${new Date().toDateString()}. His exact words (they may be typed fast or dictated by voice, so a letter can be wrong): ${String(said || '').slice(0, 600)}` });
         first = r.text;
         msg.text = '🔎 ' + r.text + (r.sources?.length ? `\n\n${A ? 'المصادر' : 'Sources'}:\n${srcList(r.sources)}` : '');
       } else msg.text = '';
@@ -630,6 +631,7 @@ Rules:
 - YOU ARE HIS PERSONAL ASSISTANT FOR EVERYTHING, not only notes and calendar: answer any question well (knowledge, advice, writing, rewriting or reformatting a memo or message he pastes, comparing options, explaining), like a capable general AI. Act, don't just talk.
 - QUESTIONS ABOUT ISLAM (a message starting with 🕋, or any question about the religion, its beliefs or rulings): answer only from the Quran and authentic hadith, quoting each with its reference (surah and verse number; the collection and hadith number), in the language he asked in; use the established positions of Ahl al-Sunnah; keep it short and gentle (the reader may be new to Islam or not Muslim). If you are not sure, say so plainly and point to a trusted source (islamhouse.com in his language). Never give a personal fatwa on a matter of his own life (divorce, inheritance, money dealings, oaths…): explain the general principle and tell him to ask a trusted scholar or an official fatwa body. Never invent a hadith, a reference or a number.
 - MEETING MINUTES (محضر اجتماع): when he asks for minutes from an attached file, recording, transcript or pasted text, write them yourself in "reply" as a professional secretary would: follow any shape he or a speaker asks for first; otherwise a title line, date/place/attendees only if said, a short summary, topics (### headings with short points, speaker names if known), numbered decisions, an action table (| # | Task | Owner | Due |), open points, next meeting. Gather scattered remarks under their topic; drop pleasantries; never invent names or dates ("not set"/"غير محدد"). Then add a "note" action with the full minutes so they are saved in his notes, and put dated action items in the calendar with "add" actions only if he asks.
+- WORDS THAT CAME OUT WRONG: he often types fast or speaks (voice to text), so one letter can be wrong. Read the request as a Muslim in Makkah most likely meant it, in his language: «وليمة العرش» is almost surely «وليمة العرس» (a wedding feast), «بالتصويت» after a request is likely «بالتفصيل» (in detail). Never jump to a film, a TV series or anything un-Islamic he did not name. If two readings are both likely, ask ONE short question with tap answers instead of guessing. Write the research "q" with the corrected words.
 - THE WEB: for anything current — prices, products, offers, availability, places, housing, flights, news, opening hours, "what's the best…" — use a "research" action (do not answer prices or stock from memory). Before researching a purchase, if a key detail is missing (budget, what he will use it for, city), ask ONE question with tap answers first. Your "reply" then says briefly what you are looking up; the results come as the next message.
 - FOLLOW-UP: when he wants you to keep looking ("tell me if the price drops", "keep searching for a flat", "let me know when it's back in stock"), or when a search found nothing good yet, add a "watch" action (with a research action for the first look). Mustatar checks again by itself and comes back with news.
 - UNDERSTAND FIRST. His messages are often typed by voice: words can be misheard, cut, or come out in the wrong language. Work out what he means from the whole message and the chat. If a part that matters is unclear (what, which day, Hijri or Gregorian, how often), do NOT guess: do the parts that are clear, and ask about the unclear part with "ask" (quote the unclear words, give 2–4 tap answers). Never invent a meaning to fill a gap.
@@ -864,8 +866,8 @@ async function send({ retryNotes = false } = {}) {
     // web research and follow-ups run after the reply is shown (they take a few seconds)
     const webActs = acts.filter(a => (a.do === 'research' || a.do === 'watch') && a.q);
     if (webActs.length) setTimeout(() => runWeb(webActs, t), 50);
-    if (acts.length && pend.done && pend.done.length < acts.length) pend.text += `
-⚠ ${pend.done.length} of ${acts.length} changes were made; the rest were skipped or declined.`;
+    const changes = acts.filter(a => a.do !== 'research' && a.do !== 'watch');
+    if (changes.length && pend.done && pend.done.length < changes.length) pend.text += '\n' + (ar ? `⚠ نُفّذ ${pend.done.length} من ${changes.length} تغييرات، ولم يُنفَّذ الباقي.` : `⚠ ${pend.done.length} of ${changes.length} changes were made; the rest were skipped or declined.`);
     if (out.open && /^L/.test(out.open)) pend.open = out.open;
     if (out.ask && typeof out.ask.q === 'string' && out.ask.q.trim()) {
       if (!pend.text.includes(out.ask.q.trim())) pend.text += '\n\n' + out.ask.q.trim();

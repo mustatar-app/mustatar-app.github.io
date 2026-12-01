@@ -20,6 +20,7 @@ const IC = {
   week: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>', lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
   beads: '<circle cx="12" cy="5" r="1.6"/><circle cx="17" cy="7.5" r="1.6"/><circle cx="18.5" cy="13" r="1.6"/><circle cx="15.5" cy="17.5" r="1.6"/><circle cx="8.5" cy="17.5" r="1.6"/><circle cx="5.5" cy="13" r="1.6"/><circle cx="7" cy="7.5" r="1.6"/><path d="M12 19.5V22"/>',
   tasbeeh: '<circle cx="12" cy="4.5" r="1.5"/><circle cx="16.8" cy="6.6" r="1.5"/><circle cx="18.6" cy="11.4" r="1.5"/><circle cx="16.4" cy="16" r="1.5"/><circle cx="7.6" cy="16" r="1.5"/><circle cx="5.4" cy="11.4" r="1.5"/><circle cx="7.2" cy="6.6" r="1.5"/><path d="M12 17.5v4M10.5 21.5h3"/>',
+  meanings: '<path d="M4 5.5C7 4.5 10 4.5 12 6v13c-2-1.5-5-1.5-8-.5z"/><path d="M14.5 9h5M14.5 12.5h5M14.5 16h3.5"/>',
   quran: '<path d="M4 5.5C7 4.5 10 4.5 12 6c2-1.5 5-1.5 8-.5v13c-3-1-6-1-8 .5-2-1.5-5-1.5-8-.5z"/><path d="M12 6v13"/>', qibla: '<circle cx="12" cy="12" r="8.5"/><path d="M12 6l2.5 7h-5z" fill="currentColor"/><path d="M12 13v5"/>',
   pin: '<path d="M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>', islam: '<path d="M14.5 4a8 8 0 1 0 5 13 6.6 6.6 0 1 1-5-13z"/><path d="M17.5 7l.7 1.6 1.6.7-1.6.7-.7 1.6-.7-1.6-1.6-.7 1.6-.7z"/>',
   studio: '<rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M8 16l3-8 3 8M9 13.5h4"/>', mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
@@ -48,7 +49,8 @@ const HUBS = {
   worship: { ic: 'worship', t: () => L('My worship', 'عبادتي'), sub: () => L('The Quran, adhkar, tasbeeh, the Qibla and prayer times.', 'القرآن والأذكار والمسبحة والقبلة وأوقات الصلاة.'),
     now: () => { const s = adhkarNow() || {}, m = s.morning, e = s.evening; return [m ? L(`Morning ${m.n}/${m.of}`, `الصباح ${N(m.n)}/${N(m.of)}`) : '', e ? L(`Evening ${e.n}/${e.of}`, `المساء ${N(e.n)}/${N(e.of)}`) : ''].filter(Boolean).join(' · '); },
     parts: [
-      { k: 'quran', ic: 'quran', t: () => L('The Quran', 'القرآن الكريم'), s: () => { const l = window.JundQuran?.lastText?.(); return l ? L('Continue: ', 'أكمل: ') + l : L('Read, search, mark, translate and listen', 'اقرأ وابحث وعلّم وترجم واستمع'); }, go: () => window.JundQuran?.open(), screen: 'quran' },
+      { k: 'quran', ic: 'quran', t: () => L('The Mushaf', 'المصحف'), s: () => { const l = window.JundQuran?.lastText?.(); return l ? L('Continue: ', 'أكمل: ') + l : L('The Arabic alone, page by page', 'العربية وحدها، صفحة صفحة'); }, go: () => window.JundQuran?.open(null, null, 'mushaf'), screen: 'quran', on: () => window.JundQuran?.mode?.() === 'mushaf' },
+      { k: 'meanings', ic: 'meanings', t: () => L('Quran with meanings', 'القرآن مع المعاني'), s: () => L('Translation in 19 languages, or al-Muyassar', 'ترجمة بـ١٩ لغة، أو التفسير الميسّر'), go: () => window.JundQuran?.open(null, null, window.JundQuran?.mode?.() === 'tafsir' ? 'tafsir' : 'tr'), screen: 'quran', on: () => window.JundQuran?.mode?.() !== 'mushaf' },
       { k: 'adhkar', ic: 'beads', t: () => L('Adhkar', 'الأذكار'), s: () => L('Morning, evening, travel, sleep and all of Hisn al-Muslim', 'الصباح والمساء والسفر والنوم وحصن المسلم كله'), go: () => window.JundAdhkar?.open(), screen: 'adhkar' },
       { k: 'tasbeeh', ic: 'tasbeeh', t: () => L('Tasbeeh', 'المسبحة'), s: () => { const n = (store.get('tasbeeh', {}) || {})[today()] || 0; return n ? L(`${n} today`, `${N(n)} اليوم`) : L('Tap anywhere to count', 'اضغط في أي مكان لتعدّ'); }, go: () => window.JundAdhkar?.tasbeeh() },
       { k: 'qibla', ic: 'qibla', t: () => L('Qibla', 'القبلة'), s: () => L('A compass to the Kaaba', 'بوصلة إلى الكعبة'), go: () => window.JundQibla?.open() },
@@ -92,7 +94,7 @@ function strip() {
   const name = document.body.dataset.screen, h = hubOfScreen(name); if (!h) return;
   const sc = $('#screen-' + name); if (!sc || sc.hidden) return;
   const hub = HUBS[h], el = document.createElement('nav'); el.className = 'hub-strip'; el.setAttribute('data-noi18n', ''); el.dir = A() ? 'rtl' : 'ltr';
-  el.innerHTML = `<button type="button" class="hub-home" data-hub="${h}">${svg(IC[hub.ic], 16)} ${hub.t()}</button>${hub.parts.map(p => `<button type="button" class="${p.screen === name ? 'on' : ''}" data-k="${p.k}">${p.t()}</button>`).join('')}`;
+  el.innerHTML = `<button type="button" class="hub-home" data-hub="${h}">${svg(IC[hub.ic], 16)} ${hub.t()}</button>${hub.parts.map(p => `<button type="button" class="${p.screen === name && (!p.on || p.on()) ? 'on' : ''}" data-k="${p.k}">${p.t()}</button>`).join('')}`;
   sc.before(el);   // outside the page, so it stays when the page repaints itself
   $('.hub-home', el).onclick = () => open(h);
   $$('[data-k]', el).forEach(b => b.onclick = () => hub.parts.find(p => p.k === b.dataset.k)?.go());

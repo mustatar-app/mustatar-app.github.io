@@ -87,7 +87,7 @@ function settingsCard() {
 /* ---------- owner view ---------- */
 async function owner() {
   let code = store.get('ownerCode', '');
-  if (!code) { code = (prompt(L('Enter the owner code', 'أدخل رمز المالك')) || '').trim().toUpperCase(); if (!code) return; }
+  if (!code) { code = ((await window.JundAsk(L('Enter the owner code', 'أدخل رمز المالك'), { type: 'password' })) || '').trim().toUpperCase(); if (!code) return; }
   const ov = document.createElement('div'); ov.className = 'vx ow'; ov.setAttribute('data-noi18n', '');
   ov.innerHTML = `<div class="vx-card ow-card"><div class="vx-head"><b class="vx-title">${L('Owner view', 'لوحة المالك')}</b><button type="button" class="icon-btn vx-x">✕</button></div><div class="ow-body muted">${L('Loading…', 'جارٍ التحميل…')}</div></div>`;
   document.body.appendChild(ov); document.body.classList.add('vx-open');
@@ -129,7 +129,7 @@ async function owner() {
   const save = $('.ow-brake-save', ov);
   if (save) save.onclick = async () => {
     const brake = { cfLimit: Number($('.ow-cf-limit', ov).value) || 9500, paid: $('.ow-cf-paid', ov).checked };
-    if (brake.paid && !confirm(L('Allow Cloudflare to charge past its free daily allowance for PAID plans only? Free users always stop at the free allowance. (About $0.011 per 1,000 units; it works only once the Cloudflare paid plan is on.)', 'السماح لـ Cloudflare بالمحاسبة بعد الحصة المجانية اليومية للخطط المدفوعة فقط؟ المستخدمون المجانيون يتوقفون دائمًا عند الحصة المجانية. (نحو ٠٫٠١١ دولار لكل ١٠٠٠ وحدة، ويعمل فقط بعد تفعيل خطة Cloudflare المدفوعة.)'))) return;
+    if (brake.paid && !await window.JundConfirm(L('Allow Cloudflare to charge past its free daily allowance for PAID plans only? Free users always stop at the free allowance. (About $0.011 per 1,000 units; it works only once the Cloudflare paid plan is on.)', 'السماح لـ Cloudflare بالمحاسبة بعد الحصة المجانية اليومية للخطط المدفوعة فقط؟ المستخدمون المجانيون يتوقفون دائمًا عند الحصة المجانية. (نحو ٠٫٠١١ دولار لكل ١٠٠٠ وحدة، ويعمل فقط بعد تفعيل خطة Cloudflare المدفوعة.)'))) return;
     try { await J.serverFetch('/owner/brake', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code, brake }) }); save.textContent = L('✓ Saved', '✓ حُفظ'); }
     catch (e) { save.textContent = J.errText(e); }
   };
@@ -142,7 +142,7 @@ async function owner() {
     catch { J.download(new Blob([txt], { type: 'text/plain' }), 'mustatar-reports.txt'); }
   };
   $('.ow-clear', ov).onclick = async () => {
-    if (!confirm(L('Clear all problem reports?', 'مسح كل تقارير المشاكل؟'))) return;
+    if (!(await window.JundConfirm(L('Clear all problem reports?', 'مسح كل تقارير المشاكل؟'), { danger: true }))) return;
     await J.serverFetch('/owner/delete', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code, keys: errs.map(x => x.key) }) });
     closeIt(); owner();
   };

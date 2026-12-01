@@ -161,7 +161,7 @@ const ghCloud = (() => {
    private database. Changes wait on the phone until they reach the server, so nothing is lost offline,
    and changes made on other devices come down here. The newest change of each item wins. */
 const space = (() => {
-  const DATA_NAMES = ['calendar', 'habits', 'goals', 'hifz', 'studio', 'captions', 'assistant', 'me'];
+  const DATA_NAMES = ['calendar', 'habits', 'goals', 'hifz', 'studio', 'captions', 'assistant', 'me', 'quran'];
   const MAX_ITEM = 1_900_000;
   const tok = () => store.get('mstToken', '');
   const pending = () => store.get('mstPending', {});         // id → { kind, updated, deleted }
@@ -265,6 +265,7 @@ const space = (() => {
       studio: { saved: now, list: store.get('studioSaved', []) }, captions: { saved: now, list: store.get('captions', []) },
       assistant: { saved: now, log: store.get('assistantLog', []).slice(-60) },
       me: { saved: now, me: store.get('me', {}), tools: store.get('tools', {}) },
+      quran: { saved: now, marks: store.get('quranMarks', {}), last: store.get('quranLast', null) },
     };
     for (const n of DATA_NAMES) if (store.get('mstData:' + n) == null) { store.set('mstData:' + n, snap[n]); m['data:' + n] = { kind: 'data', updated: now }; }
     setPending(m);
@@ -364,7 +365,7 @@ function renderPaletteSettings() {
 }
 
 /* ---------- navigation ---------- */
-const SCREENS = ['new', 'result', 'library', 'calendar', 'studio', 'settings', 'assistant', 'recordings', 'pending', 'inbox', 'me', 'habits', 'goals', 'adhkar', 'islam', 'hub'];
+const SCREENS = ['new', 'result', 'library', 'calendar', 'studio', 'settings', 'assistant', 'recordings', 'pending', 'inbox', 'me', 'habits', 'goals', 'adhkar', 'islam', 'hub', 'quran'];
 /* the phone's back button (and the browser's): goes back through the screens like other apps; tabs go back to Today;
    an open sheet or window closes first; on Today, a second press leaves the app */
 const TABS = ['assistant', 'library', 'calendar', 'me'];
@@ -381,6 +382,7 @@ function closeTopLayer() {
   if (window.JundKeep?.back()) return true;
   const sh = document.querySelector('.px.in'); if (sh) { window.JundNav?.closeSheet(); return true; }
   if (window.JundStudio?.closeLayer?.()) return true;
+  if (window.JundQuran?.back?.()) return true;
   const dr = document.querySelector('.dr.in, .dr.open'); if (dr && window.JundDrawer?.close) { window.JundDrawer.close(); return true; }
   return false;
 }
@@ -427,7 +429,7 @@ window.JundHardBack = () => {
 function show(name) {
   remember(name); screenNow = name;
   for (const s of SCREENS) { const el = $('#screen-' + s); if (el) el.hidden = s !== name; }
-  const tab = name === 'result' || name === 'new' ? 'library' : ['settings', 'studio', 'recordings', 'pending', 'inbox', 'adhkar', 'islam', 'hub', 'goals', 'habits'].includes(name) ? 'me' : name;
+  const tab = name === 'result' || name === 'new' ? 'library' : ['settings', 'studio', 'recordings', 'pending', 'inbox', 'adhkar', 'islam', 'hub', 'goals', 'habits', 'quran'].includes(name) ? 'me' : name;
   document.body.classList.toggle('on-home', name === 'assistant'); document.body.dataset.screen = name;
   noteUse(name);
   window.dispatchEvent(new Event('mustatar-screen'));
@@ -3605,7 +3607,9 @@ async function receiveShared() {
     else { $('#as-text').value = text; $('#as-text').dispatchEvent(new Event('input')); $('#as-text').focus(); }
   }
   const view = u.searchParams.get('view');
-  if (view === 'calendar' || view === 'studio' || view === 'assistant') setTimeout(() => show(view), 0);
+  // wait until every script of the page has run (Studio, the calendar…), then open the screen asked for
+  const afterLoad = fn => document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', () => setTimeout(fn, 0), { once: true }) : setTimeout(fn, 0);
+  if (view === 'calendar' || view === 'studio' || view === 'assistant') afterLoad(() => show(view));
   if (view === 'record') setTimeout(() => window.JundFeatures?.record(), 300);
   if (view === 'task') setTimeout(() => window.JundCal?.open(), 300);
   if (view === 'focus') setTimeout(() => window.JundFeatures?.openFocus(), 300);

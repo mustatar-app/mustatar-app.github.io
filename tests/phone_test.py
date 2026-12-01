@@ -129,7 +129,7 @@ def back_to_app():
 
 def main():
     # the app asks for notifications at its first start; answer yes now, so no question covers the screen
-    for perm in ["POST_NOTIFICATIONS", "ACCESS_COARSE_LOCATION", "RECORD_AUDIO"]:
+    for perm in ["POST_NOTIFICATIONS", "ACCESS_COARSE_LOCATION", "ACCESS_FINE_LOCATION", "RECORD_AUDIO"]:
         adb("shell", "pm", "grant", PKG, "android.permission." + perm)
     adb("shell", "am", "start", "-n", f"{PKG}/sa.jund.notes.MainActivity", "--es", "testHome", "http://localhost:8765", check_ok=True)
     time.sleep(8)

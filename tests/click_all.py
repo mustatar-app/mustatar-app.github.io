@@ -68,7 +68,7 @@ async def run(p, lang):
     async def mark(screen, i):
         return await pg.evaluate(f"""(()=>{{const sc=document.querySelector('#screen-{screen}'); const all=[...sc.querySelectorAll('button, [role=button], summary, select, input[type=checkbox]')];
             const e=all[{i}]; if(!e) return null; document.querySelectorAll('[data-ck]').forEach(x=>x.removeAttribute('data-ck')); e.dataset.ck='x'; const r=e.getBoundingClientRect(); const s=getComputedStyle(e);
-            const vis = r.width>0 && r.height>0 && s.visibility!=='hidden' && !e.disabled && !e.closest('[hidden]');
+            const vis = r.width>0 && r.height>0 && s.visibility!=='hidden' && !e.disabled && !e.closest('[hidden]') && (e.tagName==='SUMMARY' || !e.closest('details:not([open])'));
             return {{n: all.length, vis, text:(e.innerText||e.getAttribute('aria-label')||e.title||e.id||e.tagName).trim().slice(0,50), tag:e.tagName, id:e.id}}}})()""")
 
     for screen in SCREENS:

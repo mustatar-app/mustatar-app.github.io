@@ -105,7 +105,7 @@ function buildSheet() {
   $('.px-panel', sheet).addEventListener('touchend', e => { if (y0 !== null && e.changedTouches[0].clientY - y0 > 70) closeSheet(); y0 = null; }, { passive: true });
 }
 function openSheet(opts = {}) { if (!sheet) buildSheet(); sheet.classList.toggle('px-chat', !!opts.chat); sheet.hidden = false; requestAnimationFrame(() => sheet.classList.add('in')); document.body.classList.add('vx-open'); }
-function closeSheet() { if (!sheet) return; sheet.classList.remove('in'); document.body.classList.remove('vx-open'); setTimeout(() => { sheet.hidden = true; }, 200); }
+function closeSheet() { if (!sheet) return; sheet.classList.remove('in'); document.body.classList.remove('vx-open'); setTimeout(() => { if (!sheet.classList.contains('in')) sheet.hidden = true; }, 200); }   // opened again meanwhile: stays open
 
 /* ---------- the Me screen ---------- */
 function me() {

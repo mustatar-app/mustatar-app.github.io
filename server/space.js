@@ -110,6 +110,8 @@ export class Accounts extends DurableObject {
     this.sql.exec('CREATE TABLE IF NOT EXISTS flows (id TEXT PRIMARY KEY, challenge TEXT NOT NULL, user TEXT, name TEXT, expires INTEGER NOT NULL)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT NOT NULL)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS google (sub TEXT PRIMARY KEY, user TEXT NOT NULL, email TEXT NOT NULL, created INTEGER NOT NULL)');
+    // fair daily allowances for the AI, per person (u:…), per phone without an account (d:…), per internet address (ip:…)
+    this.sql.exec('CREATE TABLE IF NOT EXISTS caps (day TEXT NOT NULL, who TEXT NOT NULL, kind TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (day, who, kind))');
     // the AI meter: how much each free source was used each day (no contents, no names)
     this.sql.exec('CREATE TABLE IF NOT EXISTS meter (day TEXT NOT NULL, k TEXT NOT NULL, n REAL NOT NULL, PRIMARY KEY (day, k))');
   }
@@ -119,6 +121,19 @@ export class Accounts extends DurableObject {
       if (!/^[a-z_.:-]{1,40}$/.test(k) || !Number.isFinite(n) || n <= 0 || n > 1e9) continue;
       this.sql.exec('INSERT INTO meter (day, k, n) VALUES (?, ?, ?) ON CONFLICT (day, k) DO UPDATE SET n = n + excluded.n', day, k, n);
     }
+  }
+  // one use of the AI: counts it and says whether it is still within the day's allowance.
+  // Every "who" must be within its own limit; a person whose account was deleted is refused (gone).
+  take(day, list) {
+    if (!/^\d{4}-\d\d-\d\d$/.test(String(day))) return { ok: false };
+    for (const x of list) if (x.who.startsWith('u:') && !this.sql.exec('SELECT id FROM users WHERE id = ?', x.who.slice(2)).toArray().length) return { ok: false, gone: true };
+    for (const x of list) {
+      const n = this.sql.exec('SELECT n FROM caps WHERE day = ? AND who = ? AND kind = ?', day, x.who, x.kind).toArray()[0]?.n || 0;
+      if (n >= x.max) return { ok: false, kind: x.kind, who: x.who.split(':')[0] };
+    }
+    for (const x of list) this.sql.exec('INSERT INTO caps (day, who, kind, n) VALUES (?, ?, ?, 1) ON CONFLICT (day, who, kind) DO UPDATE SET n = n + 1', day, x.who, x.kind);
+    if (Math.random() < 0.01) this.sql.exec('DELETE FROM caps WHERE day < ?', new Date(Date.now() - 3 * 864e5).toISOString().slice(0, 10));
+    return { ok: true };
   }
   brake() { try { return JSON.parse(this.sql.exec("SELECT v FROM meta WHERE k = 'brake'").toArray()[0]?.v || 'null'); } catch { return null; } }
   setBrake(v) { this.sql.exec("INSERT INTO meta (k, v) VALUES ('brake', ?) ON CONFLICT (k) DO UPDATE SET v = excluded.v", JSON.stringify(v)); }
@@ -223,6 +238,38 @@ export async function checkGoogleToken(token, clientId, now = Date.now()) {
 }
 
 const accounts = env => env.ACCOUNTS.get(env.ACCOUNTS.idFromName('accounts'));
+/* ---------------- who may use the AI, and how much each day ----------------
+   Signed in: a person's own allowance (and Claude, within its own small allowance). Not signed in: a smaller allowance
+   per phone and per internet address, and never Claude (the free models only). Numbers are uses per day. */
+const ALLOW = {
+  user: { hear: 600, write: 800, talk: 800, read: 300, research: 40, yt: 60, link: 100, claude: 60 },
+  anon: { hear: 240, write: 300, talk: 300, read: 100, research: 6, yt: 20, link: 40, claude: 0 },
+};
+const ALL_CLAUDE_A_DAY = 400;   // the whole app, so many new accounts cannot run up the Claude bill
+export async function aiGate(req, env, kind) {
+  const day = new Date().toISOString().slice(0, 10);
+  const user = await sessionUser(req, env);
+  const ip = req.headers.get('cf-connecting-ip') || 'local';
+  const dev = req.headers.get('x-mst-device') || '';
+  const list = [];
+  if (user) list.push({ who: 'u:' + user, kind, max: ALLOW.user[kind] ?? 200 });
+  else {
+    if (/^[A-Za-z0-9_-]{16,64}$/.test(dev)) list.push({ who: 'd:' + dev, kind, max: ALLOW.anon[kind] ?? 80 });
+    list.push({ who: 'ip:' + ip, kind, max: (ALLOW.anon[kind] ?? 80) * 3 });
+  }
+  const r = await accounts(env).take(day, list);
+  if (r.gone) return { ok: false, status: 401, code: 'signin', error: 'Please sign in again.' };
+  if (!r.ok) return { ok: false, status: 429, code: 'limit', error: user ? 'You have used today’s allowance for this. It comes back tomorrow.' : 'Today’s free allowance without an account is used up. Sign in (free) for more, or try tomorrow.' };
+  return { ok: true, user };
+}
+// Claude costs money: only for signed-in people, within their own small daily allowance and the whole app's.
+// The server decides this, never the app: without it the free models answer.
+export async function claudeAllowed(env, user) {
+  if (!user) return false;
+  const day = new Date().toISOString().slice(0, 10);
+  const c = await accounts(env).take(day, [{ who: 'u:' + user, kind: 'claude', max: ALLOW.user.claude }, { who: 'g:all', kind: 'claude', max: ALL_CLAUDE_A_DAY }]);
+  return !!c.ok;
+}
 const space = (env, user) => env.SPACE.get(env.SPACE.idFromName('user:' + user));
 
 /* ---------------- routes ---------------- */

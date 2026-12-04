@@ -19,7 +19,16 @@ const MAX_FILES_COUNT = 8;
 /* ---------- small storage helpers ---------- */
 const store = {
   get(k, d = null) { try { const v = localStorage.getItem('jn_' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
-  set(k, v) { try { localStorage.setItem('jn_' + k, JSON.stringify(v)); } catch {} },
+  set(k, v) {
+    try { localStorage.setItem('jn_' + k, JSON.stringify(v)); }
+    catch (e) {
+      // the phone's space for the app is full: say so once (nothing is lost silently)
+      if (!store._warned && /quota/i.test(e?.name + ' ' + e?.message)) {
+        store._warned = true;
+        setTimeout(() => window.JundCal?.toast?.(window.ZadLang === 'ar' ? '⚠ مساحة التطبيق على جوالك ممتلئة، فلم يُحفظ آخر تغيير. احذف ملاحظات أو تسجيلات قديمة.' : '⚠ The app’s space on your phone is full, so the last change was not saved. Remove old notes or recordings.', 9000), 0);
+      }
+    }
+  },
 };
 
 const idb = (() => {
@@ -568,10 +577,18 @@ async function getServer(signal) {
   return serverUrl;
 }
 // one call to the app's server; the answer streams back as it is written
+// who is asking: this phone's own random id (no name in it), and the person's sign-in when there is one.
+// The server counts the AI per person (or per phone without an account), so nobody can use up everyone's free AI.
+function deviceId() {
+  let d = store.get('deviceId', '');
+  if (!/^[A-Za-z0-9_-]{16,64}$/.test(d)) { const b = crypto.getRandomValues(new Uint8Array(18)); d = btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); store.set('deviceId', d); }
+  return d;
+}
+function aiHeaders() { const t = store.get('mstToken', ''); return { 'x-mst-device': deviceId(), ...(t ? { authorization: 'Bearer ' + t } : {}) }; }
 async function serverFetch(path, init = {}) {
   const base = await getServer(init.signal);
   // tell the server this app reads the AI's own stream format, so answers pass straight through
-  init = { ...init, headers: { ...(init.headers || {}), 'x-mst-stream': 'openai' } };
+  init = { ...init, headers: { ...aiHeaders(), ...(init.headers || {}), 'x-mst-stream': 'openai' } };
   let res;
   try { res = await fetch(base + path, init); }
   catch (e) {
@@ -580,12 +597,19 @@ async function serverFetch(path, init = {}) {
     // one quiet second try (a weak signal often drops only one request); a stream body cannot be sent twice
     const again = !(init.body instanceof ReadableStream);
     if (again) { await new Promise(r => setTimeout(r, 900)); try { res = await fetch(base + path, init); } catch {} }
+    // the real reason goes to the owner's reports, so "could not reach the server" can be fixed, not guessed
+    if (!res) try { window.JundReport?.problem?.('network: ' + path.split('?')[0], { err: String(e?.name || '') + ' ' + String(e?.message || '').slice(0, 120), online: navigator.onLine, base }); } catch {}
     if (!res) throw Object.assign(new Error(path === '/write' || path.startsWith('/ask') ? 'Could not reach Mustatar’s AI server. Try again in a moment.' : 'Could not reach Mustatar’s server. Try again in a moment.'), { code: 'ai_busy' });
   }
   if (!res.ok) {
     let j = {}; try { j = await res.json(); } catch {}
     if (j.code === 'quota') throw Object.assign(new Error(window.ZadLang === 'ar' ? 'انتهت حصة مستطر المجانية من الذكاء الاصطناعي لهذا اليوم. ما بدأته محفوظ؛ أكمله غدًا.' : 'Mustatar’s free AI is used up for today. What you started is saved; finish it tomorrow.'), { code: 'quota', retryAfter: Number(j.retryAfter) || 0 });
     if (j.code === 'smaller') throw Object.assign(new Error(window.ZadLang === 'ar' ? 'هذا الجزء طويل على الذكاء الاحتياطي اليوم؛ سأقسمه أصغر.' : 'This part is too long for today’s backup AI; splitting it smaller.'), { code: 'smaller', maxChars: Number(j.maxChars) || 9000 });
+    // today's allowance is used up: stop (what was done is kept), never "wait in line" for it
+    if (j.code === 'limit') throw Object.assign(new Error(window.ZadLang === 'ar'
+      ? (store.get('mstToken', '') ? 'استخدمت حصتك اليوم من هذا. تعود غدًا، وما أنجزته محفوظ.' : 'انتهت الحصة المجانية اليوم بدون حساب. سجّل الدخول (مجانًا) لتحصل على المزيد، أو حاول غدًا.')
+      : (j.error || 'Today’s allowance for this is used up. It comes back tomorrow.')), { code: 'quota', limit: true });
+    if (j.code === 'signin') { space.forget(); throw Object.assign(new Error(window.ZadLang === 'ar' ? 'انتهى دخولك. سجّل الدخول مرة أخرى.' : 'Please sign in again.'), { code: 'signin' }); }
     if (j.code === 'rate' || res.status === 429) throw aiRetryError('rate', Number(j.retryAfter) || Number(res.headers.get('retry-after')));
     if (j.code === 'toolong') throw Object.assign(new Error('Too big for one go. Choose fewer pages or a shorter file.'), { code: 'toolong' });
     if (j.code === 'upload') throw Object.assign(new Error('The AI server could not read this attachment. Try again or choose a smaller file.'), { code: 'upload' });
@@ -1584,7 +1608,7 @@ const linkMsg = (code, site) => {
 async function fromLink(raw) {
   const base = await getServer();
   let res;
-  try { res = await fetch(base + '/link', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ url: raw }) }); }
+  try { res = await fetch(base + '/link', { method: 'POST', headers: { ...aiHeaders(), 'content-type': 'application/json' }, body: JSON.stringify({ url: raw }) }); }
   catch { throw new Error(navigator.onLine === false ? 'No internet connection right now.' : 'Could not reach Mustatar’s server. Try again in a moment.'); }
   const type = res.headers.get('x-link-type');
   if (res.ok && type !== null) {

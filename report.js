@@ -18,7 +18,7 @@ const version = () => (document.querySelector('#app-version')?.textContent || ''
 function base(kind) {
   const me = J.me() || {};
   return { kind, anon, app: version(), lang: AR ? 'ar' : 'en', page: document.querySelector('.screen:not([hidden])')?.id?.replace('screen-', '') || '',
-    name: store.get('shareName', true) ? (me.name || '') : '', roles: (me.roles || [me.use || '']).join('+'), ua: (navigator.userAgent.match(/(Android [\d.]+|iPhone OS [\d_]+|Windows NT [\d.]+|Mac OS X [\d_]+)/) || [''])[0] + (/Brave/.test(navigator.userAgent) || navigator.brave ? ' Brave' : /SamsungBrowser/.test(navigator.userAgent) ? ' Samsung' : /Chrome/.test(navigator.userAgent) ? ' Chrome' : /Safari/.test(navigator.userAgent) ? ' Safari' : '') };
+    name: store.get('shareName', false) ? (me.name || '') : '', roles: (me.roles || [me.use || '']).join('+'), ua: (navigator.userAgent.match(/(Android [\d.]+|iPhone OS [\d_]+|Windows NT [\d.]+|Mac OS X [\d_]+)/) || [''])[0] + (/Brave/.test(navigator.userAgent) || navigator.brave ? ' Brave' : /SamsungBrowser/.test(navigator.userAgent) ? ' Samsung' : /Chrome/.test(navigator.userAgent) ? ' Chrome' : /Safari/.test(navigator.userAgent) ? ' Safari' : '') };
 }
 async function send(body) {
   try { await J.serverFetch('/report', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), keepalive: true }); return true; } catch { return false; }
@@ -73,7 +73,7 @@ function settingsCard() {
   c.querySelectorAll('.fb-k').forEach(b => b.onclick = () => { kind = b.dataset.k; c.querySelectorAll('.fb-k').forEach(x => x.classList.toggle('on', x === b)); });
   const sh = $('#fb-share', c), nm = $('#fb-name', c);
   sh.checked = allowed(); sh.onchange = () => store.set('shareReports', sh.checked);
-  nm.checked = store.get('shareName', true); nm.onchange = () => store.set('shareName', nm.checked);
+  nm.checked = store.get('shareName', false); nm.onchange = () => store.set('shareName', nm.checked);
   $('#fb-send', c).onclick = async () => {
     const t = $('#fb-text', c).value.trim(); if (!t) return;
     $('#fb-status', c).textContent = L('Sending…', 'جارٍ الإرسال…');

@@ -78,11 +78,44 @@ function setMark(k, p) {
   else { delete all[k]; g[k] = m.t; putItem('qmark:' + k, { k, del: true, t: m.t }); }
   store.set('quranMarks', all); store.set('quranGone', g);
 }
-function setLast(v) { store.set('quranLast', v); putItem('qlast', v); }
+function setLast(v) {
+  store.set('quranLast', v); putItem('qlast', v);
+  // the reading history: when and where you read (newest first; the same sitting in the same surah is one line)
+  const h = store.get('quranHist', []) || [], top = h[0];
+  if (top && top.s === v.s && v.t - top.t < 20 * 60e3) h[0] = { s: v.s, a: v.a, t: v.t, from: top.from || top.a };
+  else h.unshift({ s: v.s, a: v.a, t: v.t, from: v.a });
+  store.set('quranHist', h.slice(0, 100));
+}
+/* bookmarks = where you stopped: a few colour ribbons you move as you read (like the ribbons of a printed Mushaf).
+   Each has a name you can change, its place, and when it was moved. They sync one by one (newest wins). */
+const RIB = { red: ['#C0392B', 'Red', 'الأحمر'], yellow: ['#E9A23B', 'Yellow', 'الأصفر'], green: ['#3E8E41', 'Green', 'الأخضر'], blue: ['#2F6FBF', 'Blue', 'الأزرق'],
+  purple: ['#7B4FA0', 'Purple', 'البنفسجي'], teal: ['#1F8A8A', 'Teal', 'الفيروزي'], grey: ['#6B7280', 'Grey', 'الرمادي'] };
+function ribbons() {
+  let r = store.get('quranRibbons', null);
+  if (!Array.isArray(r)) { r = ['red', 'yellow', 'green', 'blue'].map(c => ({ id: c, c, name: '', s: null, a: null, t: 0 })); store.set('quranRibbons', r); }
+  return r.filter(x => !x.del);
+}
+const ribName = x => x.name || (RIB[x.c] || RIB.grey)[A() ? 2 : 1];
+const ribCol = x => (RIB[x.c] || RIB.grey)[0];
+function setRibbon(id, p) {
+  const all = store.get('quranRibbons', null) || ribbons();
+  let x = all.find(r => r.id === id);
+  if (!x) { x = { id, c: p.c || 'grey', name: '', s: null, a: null }; all.push(x); }
+  Object.assign(x, p, { t: Date.now() });
+  store.set('quranRibbons', all); putItem('qrib:' + id, x);
+  return x;
+}
+const ribAt = (s, a) => ribbons().filter(x => x.s === s && x.a === a);
 // a bookmark or a reading place that came from another phone
 function fromCloud(name, v) {
   if (!v) return;
   if (name === 'qlast') { if (v.s && (!last() || (v.t || 0) > (last().t || 0))) store.set('quranLast', v); return; }
+  if (name.startsWith('qrib:')) {
+    const all = store.get('quranRibbons', null) || ribbons(), x = all.find(r => r.id === v.id);
+    if (x && (x.t || 0) >= (v.t || 0)) return;
+    if (x) Object.assign(x, v); else all.push(v);
+    store.set('quranRibbons', all); if (isOpen() && view === 'list') paint(); return;
+  }
   if (!name.startsWith('qmark:')) return;
   const k = v.k || name.slice(6), all = marks(), g = gone(), mine = Math.max(all[k]?.t || 0, g[k] || 0);
   if ((v.t || 0) <= mine) return;
@@ -153,7 +186,7 @@ const isOpen = () => { const s = $('#screen-quran'); return !!s && !s.hidden; };
 const IC = {
   search: '<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>', gear: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
   play: '<path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/>', pause: '<path d="M8 5v14M16 5v14" stroke-width="3"/>', stop: '<rect x="6.5" y="6.5" width="11" height="11" rx="2" fill="currentColor"/>',
-  mark: '<path d="M7 3.5h10v17l-5-4-5 4z"/>', pen: '<path d="M4 20h4L19 9l-4-4L4 16z"/>', note: '<path d="M5 4h14v12l-4 4H5z"/><path d="M15 20v-4h4M9 9h6M9 13h4"/>',
+  mark: '<path d="M7 3.5h10v17l-5-4-5 4z"/>', ribbon: '<path d="M7 3h10v18l-5-4.5L7 21z" fill="currentColor" stroke="none"/>', addnote: '<path d="M5 4h14v9M5 4v16h8"/><path d="M17 15v6M14 18h6"/>', dots: '<circle cx="12" cy="5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="19" r="1.6"/>', pen: '<path d="M4 20h4L19 9l-4-4L4 16z"/>', note: '<path d="M5 4h14v12l-4 4H5z"/><path d="M15 20v-4h4M9 9h6M9 13h4"/>',
   book: '<path d="M4 5.5C7 4.5 10 4.5 12 6c2-1.5 5-1.5 8-.5v13c-3-1-6-1-8 .5-2-1.5-5-1.5-8-.5z"/><path d="M12 6v13"/>', globe: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c3 3 3 14 0 17M12 3.5c-3 3-3 14 0 17"/>',
   copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/>', share: '<path d="M12 15V4M7.5 8.5L12 4l4.5 4.5"/><path d="M5 12v7h14v-7"/>',
   studio: '<rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M8 16l3-8 3 8M9 13.5h4"/>', back: '<path d="M15 6l-6 6 6 6"/>', next: '<path d="M9 6l6 6-6 6"/>',
@@ -182,12 +215,15 @@ function home() {
   const l = last();
   box.innerHTML = `${l ? `<button type="button" class="q-cont" id="q-cont"><span class="q-cont-k">${L('Continue reading', 'أكمل القراءة')}</span>
       <b>${esc(sName(l.s))} · ${L('verse', 'آية')} ${N(l.a)}</b><small>${L('Juz', 'الجزء')} ${N(M.juz[gi(l.s, l.a)])} · ${L('page', 'صفحة')} ${N(M.page[gi(l.s, l.a)])}</small><span class="q-cont-go">${svg(A() ? IC.back : IC.next)}</span></button>` : ''}
-    <div class="q-tabs" role="tablist">${[['surahs', L('Surahs', 'السور')], ['juz', L('Juz', 'الأجزاء')], ['saved', L('Saved', 'محفوظاتي')]].map(([k, t]) => `<button type="button" role="tab" data-tab="${k}" class="${tab === k ? 'on' : ''}">${t}${k === 'saved' && Object.keys(marks()).length ? ` <small>${N(Object.keys(marks()).length)}</small>` : ''}</button>`).join('')}</div>
+    <div class="q-tabs" role="tablist">${[['surahs', L('Surahs', 'السور')], ['juz', L('Juz', 'الأجزاء')], ['saved', L('Bookmarks', 'العلامات')]].map(([k, t]) => `<button type="button" role="tab" data-tab="${k}" class="${tab === k ? 'on' : ''}">${t}</button>`).join('')}</div>
     <div class="q-list" id="q-list">${tab === 'juz' ? juzList() : tab === 'saved' ? savedList() : surahList()}</div>
     <p class="muted fine q-src">${L('Text: Uthmani script, Quran Encyclopedia (quranenc.com). Translations: Tanzil and quranenc. Tafsir: al-Muyassar, King Fahd Complex. Recitation: everyayah.com.', 'النص: الرسم العثماني من موسوعة القرآن الكريم (quranenc.com). الترجمات: تنزيل وموسوعة القرآن الكريم. التفسير: الميسّر، مجمع الملك فهد. التلاوة: everyayah.com.')}</p>`;
   $('#q-cont', box)?.addEventListener('click', () => read(l.s, l.a));
   $$('[data-tab]', box).forEach(b => b.onclick = () => { tab = b.dataset.tab; store.set('quranTab', tab); home(); });
   wireList(box);
+  $$('[data-rib]', box).forEach(b => b.onclick = () => ribbonEdit(b.dataset.rib));
+  $$('[data-empty]', box).forEach(b => b.onclick = () => toast(L('Open the Quran and tap the bookmark button on top to put it where you are.', 'افتح المصحف واضغط زر العلامة في الأعلى لتضعها حيث وصلت.')));
+  $('#q-rib-new', box)?.addEventListener('click', async () => { if (await newRibbon()) home(); });
 }
 function wireList(box) {
   $$('[data-s]', box).forEach(b => b.onclick = () => read(+b.dataset.s, +(b.dataset.a || 0) || null));
@@ -209,13 +245,87 @@ function juzList() {
     <span class="q-tx"><b>${L('Juz', 'الجزء')} ${N(j.juz)}</b><small>${esc(sName(j.s))} · ${L('verse', 'آية')} ${N(j.a)} · ${L('page', 'صفحة')} ${N(M.page[gi(j.s, j.a)])}</small></span>
     <span class="q-ar q-ar-s" lang="ar">${esc(short(T[j.s - 1][1][j.a - 1], 28))}</span></button>`).join('');
 }
+const when = t => {
+  const d = new Date(t), loc = A() ? 'ar-SA-u-ca-gregory-nu-arab' : 'en-GB';
+  return d.toLocaleDateString(loc, { weekday: 'long', day: 'numeric', month: 'numeric', year: 'numeric' }) + ' · ' + d.toLocaleTimeString(loc, { hour: 'numeric', minute: '2-digit' });
+};
+const placeLine = (s, a) => `${esc(sName(s))}: ${N(a)} – ${L('page', 'الصفحة')} ${N(M.page[gi(s, a)])}`;
 function savedList() {
+  const rib = ribbons().map(x => `<div class="q-rib-row"><button type="button" class="q-row q-rib-go" ${x.s ? `data-s="${x.s}" data-a="${x.a}"` : 'data-empty="1"'}>
+      <span class="q-rib-ic" style="color:${ribCol(x)}">${svg(x.s ? IC.ribbon : IC.mark, 26)}</span>
+      <span class="q-tx"><b dir="auto">${esc(ribName(x))}</b><small>${x.s ? `${when(x.t)} <span class="q-rib-at">${placeLine(x.s, x.a)}</span>` : L('Not placed yet — while reading, tap the bookmark button on top', 'لم توضع بعد — أثناء القراءة اضغط زر العلامة في الأعلى')}</small></span></button>
+      <button type="button" class="q-ib q-rib-more" data-rib="${esc(x.id)}" aria-label="${L('Change', 'تعديل')}">${svg(IC.dots, 18)}</button></div>`).join('');
+  const hist = (store.get('quranHist', []) || []).slice(0, 12).map(h => `<button type="button" class="q-row q-hist" data-s="${h.s}" data-a="${h.a}"><span class="q-num">${svg(IC.book, 16)}</span>
+      <span class="q-tx"><b>${esc(sName(h.s))} · ${h.from && h.from !== h.a ? `${N(h.from)}–${N(h.a)}` : N(h.a)}</b><small>${when(h.t)}</small></span></button>`).join('');
   const all = Object.entries(marks()).map(([k, m]) => { const [s, a] = k.split(':').map(Number); return { s, a, ...m }; }).sort((x, y) => (y.t || 0) - (x.t || 0));
-  if (!all.length) return `<p class="muted q-empty">${L('Tap any verse while reading to mark it, colour it or write a note on it. They all gather here.', 'اضغط على أي آية أثناء القراءة لتضع عليها علامة أو تلوّنها أو تكتب عليها ملاحظة، وتجتمع كلها هنا.')}</p>`;
   const row = x => `<button type="button" class="q-row q-sv" data-s="${x.s}" data-a="${x.a}"><span class="q-dot" style="background:${x.h ? COLORS[x.h] : 'transparent'}">${x.b && !x.h ? svg(IC.mark, 14) : ''}</span>
     <span class="q-tx"><b>${esc(sName(x.s))} · ${N(x.a)}</b><span class="q-sv-ar" lang="ar" dir="rtl">${esc(short(T[x.s - 1][1][x.a - 1], 90))}</span>${x.n ? `<small dir="auto">📝 ${esc(short(x.n, 120))}</small>` : ''}</span></button>`;
-  const grp = (t, list) => list.length ? `<div class="q-grp">${t}</div>${list.map(row).join('')}` : '';
-  return grp(L('Bookmarks', 'العلامات'), all.filter(x => x.b)) + grp(L('Notes', 'ملاحظاتي'), all.filter(x => x.n && !x.b)) + grp(L('Highlighted', 'المظلّلة'), all.filter(x => x.h && !x.b && !x.n));
+  return `<div class="q-grp">${L('Where you stopped', 'أين توقّفت')}</div>${rib}
+    <button type="button" class="link q-rib-new" id="q-rib-new">+ ${L('New bookmark', 'علامة جديدة')}</button>
+    ${hist ? `<div class="q-grp">${L('Reading history', 'سجلّ القراءة')}</div>${hist}` : ''}
+    ${all.length ? `<div class="q-grp">${L('Your notes and colours on verses', 'ملاحظاتك وتلوينك للآيات')}</div>${all.map(row).join('')}` : ''}`;
+}
+// the bookmark menu: rename, take away from its place, remove
+async function ribbonEdit(id) {
+  const x = ribbons().find(r => r.id === id); if (!x) return;
+  const d = sheetEl();
+  d.innerHTML = `<div class="q-sh-top"><b dir="auto" style="color:${ribCol(x)}">${esc(ribName(x))}</b><button type="button" class="q-ib" data-x aria-label="${L('Close', 'إغلاق')}">${svg(IC.x)}</button></div>
+    <div class="q-opts">
+      <button type="button" class="q-opt" data-e="name"><span><b>${L('Rename', 'إعادة التسمية')}</b></span></button>
+      <div class="q-opt q-rib-cols"><span><b>${L('Colour', 'اللون')}</b></span><span>${Object.entries(RIB).map(([c, v]) => `<button type="button" data-c="${c}" class="${x.c === c ? 'on' : ''}" style="--c:${v[0]}" aria-label="${v[A() ? 2 : 1]}"></button>`).join('')}</span></div>
+      ${x.s ? `<button type="button" class="q-opt" data-e="clear"><span><b>${L('Take it off the page', 'أزلها من مكانها')}</b></span></button>` : ''}
+      <button type="button" class="q-opt" data-e="del"><span><b class="danger">${L('Remove this bookmark', 'احذف هذه العلامة')}</b></span></button>
+    </div>`;
+  const done = () => { d.close(); if (isOpen() && view === 'list') home(); };
+  $('[data-x]', d).onclick = () => d.close();
+  $$('[data-c]', d).forEach(b => b.onclick = () => { setRibbon(id, { c: b.dataset.c }); done(); });
+  $$('[data-e]', d).forEach(b => b.onclick = async () => {
+    const e = b.dataset.e;
+    if (e === 'name') { d.close(); const v = await window.JundAsk?.(L('Name of this bookmark', 'اسم هذه العلامة'), { value: x.name || ribName(x), ok: L('Save', 'حفظ') }); if (v != null && v.trim()) { setRibbon(id, { name: v.trim().slice(0, 40) }); if (isOpen() && view === 'list') home(); } return; }
+    if (e === 'clear') setRibbon(id, { s: null, a: null });
+    if (e === 'del') setRibbon(id, { del: true });
+    done();
+  });
+}
+// put a bookmark where you are: choose which one (or a new one)
+function ribbonSheet(s, a) {
+  const d = sheetEl();
+  const draw = () => {
+    d.innerHTML = `<div class="q-sh-top"><b>${L('Bookmark this place', 'ضع علامة هنا')} · ${esc(sName(s))} ${N(a)}</b><button type="button" class="q-ib" data-x aria-label="${L('Close', 'إغلاق')}">${svg(IC.x)}</button></div>
+      <div class="q-opts">${ribbons().map(x => `<button type="button" class="q-opt q-rib-pick" data-r="${esc(x.id)}"><span class="q-rib-ic" style="color:${ribCol(x)}">${svg(IC.ribbon, 22)}</span><span><b dir="auto">${esc(ribName(x))}</b><small class="muted">${x.s ? placeLine(x.s, x.a) : L('Not placed yet', 'لم توضع بعد')}</small></span></button>`).join('')}
+      <button type="button" class="q-opt" data-new="1"><span><b>+ ${L('New bookmark', 'علامة جديدة')}</b></span></button></div>`;
+    $('[data-x]', d).onclick = () => d.close();
+    $$('[data-r]', d).forEach(b => b.onclick = () => { const x = setRibbon(b.dataset.r, { s, a }); d.close(); toast(L('✓ ', '✓ ') + ribName(x) + ' · ' + placeLine(s, a).replace(/<[^>]+>/g, '')); if (view === 'read' && cur?.s === s) markRibbons(); });
+    $('[data-new]', d).onclick = async () => { const x = await newRibbon(); if (x) { setRibbon(x.id, { s, a }); d.close(); toast('✓ ' + ribName(x)); if (view === 'read') markRibbons(); } };
+  };
+  draw();
+}
+async function newRibbon() {
+  const used = new Set(ribbons().map(r => r.c)), c = Object.keys(RIB).find(k => !used.has(k)) || 'grey';
+  const v = await window.JundAsk?.(L('Name of the new bookmark', 'اسم العلامة الجديدة'), { value: RIB[c][A() ? 2 : 1], ok: L('Add', 'إضافة') });
+  if (v == null) return null;
+  return setRibbon('r' + Date.now().toString(36), { c, name: v.trim().slice(0, 40) });
+}
+// the ribbons on the open page: a small coloured ribbon next to the verse it marks
+function markRibbons() {
+  $$('#q-body .q-rib-on').forEach(x => x.remove());
+  if (!cur) return;
+  for (const x of ribbons()) if (x.s === cur.s && x.a) {
+    const el = $(`#q-body [data-a="${x.a}"] .qa-num`); if (el) el.insertAdjacentHTML('beforebegin', `<span class="q-rib-on" style="color:${ribCol(x)}" title="${esc(ribName(x))}">${svg(IC.ribbon, 16)}</span>`);
+  }
+}
+// a verse (or verses) into My notes, with its meaning and where it is from
+async function toNotes(s, from, to = from) {
+  if (!window.JundKeep?.addMany) { toast(L('My notes is not ready yet', 'ملاحظاتي غير جاهزة بعد')); return; }
+  const st = set(), code = st.mode === 'tafsir' ? 'tafsir' : st.tr;
+  let mean = null; try { mean = code === 'tafsir' ? await tafsir() : code ? await trans(code) : null; } catch {}
+  const lines = [];
+  for (let a = from; a <= to; a++) lines.push(`﴿${T[s - 1][1][a - 1]}﴾ (${N(a)})`);
+  let text = lines.join(' ') + `\n[${M.s[s - 1][0]}: ${from === to ? arN(from) : arN(from) + '–' + arN(to)}]`;
+  if (mean) { text += '\n\n' + Array.from({ length: to - from + 1 }, (_, i) => mean[s - 1][from - 1 + i]).join(' '); }
+  const title = `${sName(s)} ${from === to ? N(from) : N(from) + '–' + N(to)}`;
+  await window.JundKeep.addMany([{ id: 'Q' + Date.now().toString(36), title, text, labels: [L('Quran', 'القرآن')], created: Date.now() }]);
+  toast(L('✓ Added to My notes', '✓ أُضيفت إلى ملاحظاتي'));
 }
 async function found(q) {
   lastQ = q; const box = $('#q-found'), homeBox = $('#q-home'); if (!box) return;
@@ -271,6 +381,7 @@ async function paintRead() {
   const R = RECITERS.find(r => r[0] === st.rec) || RECITERS[0];
   sc.innerHTML = `<div class="q-bar"><button type="button" class="q-ib" id="q-back" aria-label="${L('All surahs', 'كل السور')}">${svg(A() ? IC.next : IC.back)}</button>
       <span class="q-bar-t"><b>${esc(ar)}</b><small id="q-where"></small></span>
+      <button type="button" class="q-ib" id="q-ribbtn" aria-label="${L('Bookmark where you are', 'ضع علامة حيث وصلت')}">${svg(IC.mark)}</button>
       <button type="button" class="q-ib" id="q-find" aria-label="${L('Search', 'بحث')}">${svg(IC.search)}</button>
       <button type="button" class="q-ib" id="q-set" aria-label="${L('Reading settings', 'إعدادات القراءة')}">${svg(IC.gear)}</button>${modeBar(st)}</div>
     <header class="q-head"><div class="q-plaque">${STAR}<h2 lang="ar">سُورَةُ ${esc(ar)}</h2>${STAR}</div>
@@ -282,11 +393,13 @@ async function paintRead() {
     ${tr ? `<p class="muted fine q-src">${L('Translation of the meanings', 'ترجمة المعاني')}: ${esc((TR.find(t => t[0] === st.tr) || [])[2] || '')}</p>` : ''}${tf ? `<p class="muted fine q-src">${L('Tafsir al-Muyassar — King Fahd Complex for the Printing of the Holy Quran', 'التفسير الميسّر — مجمع الملك فهد لطباعة المصحف الشريف')}</p>` : ''}`;
   $('#q-back', sc).onclick = () => back();
   $('#q-find', sc).onclick = () => { view = 'list'; paint().then(() => $('#q-q')?.focus()); };
+  $('#q-ribbtn', sc).onclick = () => ribbonSheet(s, topVerse());
   $('#q-set', sc).onclick = settings;
   $('#q-listen', sc).onclick = () => listenSheet(s, cur.a && cur.a > 1 ? cur.a : 1);
   wireModes(sc);
   $$('[data-go-s]', sc).forEach(b => b.onclick = () => { cur = { s: +b.dataset.goS, a: null }; paintRead(); scrollTo(0, 0); });
   $$('#q-body [data-a]', sc).forEach(el => { el.onclick = e => { if (getSelection()?.toString()) return; verseSheet(s, +el.dataset.a); }; el.onkeydown = e => { if (e.key === 'Enter') verseSheet(s, +el.dataset.a); }; });
+  markRibbons();
   if (player.on && player.s === s) player.mark();
   const go = cur.a && cur.a > 1 ? $(`#q-body [data-a="${cur.a}"]`, sc) : null;
   if (go) { requestAnimationFrame(() => { go.scrollIntoView({ block: cur.keep ? 'start' : 'center' }); if (cur.keep) scrollBy(0, -(($('.q-bar')?.offsetHeight || 0) + 8)); else { go.classList.add('qa-flash'); setTimeout(() => go.classList.remove('qa-flash'), 1600); } cur.keep = false; }); }
@@ -380,13 +493,14 @@ async function verseSheet(s, a) {
     <p class="q-sh-ar" lang="ar" dir="rtl">${esc(v)}</p>
     <div class="q-acts">
       <button type="button" data-do="play">${svg(IC.play)}<span>${L('Listen from here', 'استمع من هنا')}</span></button>
-      <button type="button" data-do="mark" class="${m.b ? 'on' : ''}">${svg(IC.mark)}<span>${m.b ? L('Marked', 'عليها علامة') : L('Bookmark', 'علامة')}</span></button>
+      <button type="button" data-do="rib" class="${ribAt(s, a).length ? 'on' : ''}">${svg(IC.mark)}<span>${L('Bookmark here', 'ضع علامة هنا')}</span></button>
       <button type="button" data-do="note" class="${m.n ? 'on' : ''}">${svg(IC.note)}<span>${L('Note', 'ملاحظة')}</span></button>
       <button type="button" data-do="tafsir">${svg(IC.book)}<span>${L('Tafsir', 'التفسير')}</span></button>
       <button type="button" data-do="tr">${svg(IC.globe)}<span>${L('Meaning', 'الترجمة')}</span></button>
       <button type="button" data-do="copy">${svg(IC.copy)}<span>${L('Copy', 'نسخ')}</span></button>
       <button type="button" data-do="share">${svg(IC.share)}<span>${L('Share', 'مشاركة')}</span></button>
       <button type="button" data-do="studio">${svg(IC.studio)}<span>${L('To Studio', 'إلى الاستوديو')}</span></button>
+      <button type="button" data-do="notes">${svg(IC.addnote)}<span>${L('To my notes', 'إلى ملاحظاتي')}</span></button>
     </div>
     <div class="q-hl"><span class="muted">${L('Colour', 'لوّن')}</span>${Object.entries(COLORS).map(([c, h]) => `<button type="button" data-h="${c}" class="${m.h === c ? 'on' : ''}" style="--c:${h}" aria-label="${c}"></button>`).join('')}${m.h ? `<button type="button" data-h="" class="q-hl-x">${L('Remove', 'إزالة')}</button>` : ''}</div>
     <div class="q-more" id="q-more"></div>`;
@@ -401,7 +515,8 @@ async function verseSheet(s, a) {
   $$('[data-do]', d).forEach(b => b.onclick = async () => {
     const what = b.dataset.do;
     if (what === 'play') { d.close(); listenSheet(s, a); }
-    if (what === 'mark') { setMark(k, { b: m.b ? null : 1 }); d.close(); toast(m.b ? L('Bookmark removed', 'أُزيلت العلامة') : L('✓ Bookmarked — find it under “Saved”', '✓ وُضعت علامة — تجدها في «محفوظاتي»')); refresh(); }
+    if (what === 'rib') { d.close(); ribbonSheet(s, a); }
+    if (what === 'notes') { d.close(); toNotes(s, a); }
     if (what === 'note') {
       more.innerHTML = `<textarea id="q-note" dir="auto" rows="4" placeholder="${L('Your note on this verse…', 'ملاحظتك على هذه الآية…')}">${esc(m.n || '')}</textarea><div class="cf-b"><button type="button" class="primary" id="q-note-ok">${L('Save note', 'احفظ الملاحظة')}</button></div>`;
       $('#q-note', d).focus();
@@ -553,7 +668,8 @@ function shareSheet(s, a) {
       <label class="q-set-row"><span>${L('With the meaning', 'مع الترجمة')} <small class="muted">(${esc(trName)})</small></span><input type="checkbox" id="q-sh-tr" ${withTr ? 'checked' : ''}></label>
       <label class="q-set-row"><span>${L('Add “via the Mustatar app”', 'إضافة «بواسطة تطبيق مستطر»')}</span><input type="checkbox" id="q-sh-via" ${via ? 'checked' : ''}></label>
       ${kind === 'image' ? '<div class="q-prev" id="q-prev"><span class="muted">…</span></div>' : ''}
-      <button type="button" class="primary q-ls-go" id="q-sh-go">${svg(IC.share, 16)} ${L('Share', 'مشاركة')}</button>`;
+      <div class="q-sh-btns"><button type="button" class="ghost q-ls-go" id="q-sh-notes">${svg(IC.addnote, 16)} ${L('To my notes', 'إلى ملاحظاتي')}</button>
+      <button type="button" class="primary q-ls-go" id="q-sh-go">${svg(IC.share, 16)} ${L('Share', 'مشاركة')}</button></div>`;
     $('[data-x]', d).onclick = () => d.close();
     $$('[data-f]', d).forEach(b => b.onclick = () => { from = Math.max(1, Math.min(n, from + +b.dataset.f)); if (to < from) to = from; if (to - from > 14) to = from + 14; draw(); });
     $$('[data-t]', d).forEach(b => b.onclick = () => { to = Math.max(from, Math.min(n, Math.min(from + 14, to + +b.dataset.t))); draw(); });
@@ -562,6 +678,7 @@ function shareSheet(s, a) {
     $('#q-sh-tr', d).onchange = e => { withTr = e.target.checked; preview(); };
     $('#q-sh-via', d).onchange = e => { via = e.target.checked; keep(); preview(); };
     $('#q-sh-go', d).onclick = go;
+    $('#q-sh-notes', d).onclick = () => { d.close(); toNotes(s, from, to); };
     preview();
   };
   function preview() {
@@ -694,12 +811,12 @@ function loadCloud() {
   try {
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i);
-      if (!/^jn_mstData:q(mark:|last$)/.test(key)) continue;
+      if (!/^jn_mstData:q(mark:|rib:|last$)/.test(key)) continue;
       fromCloud(key.slice(11), JSON.parse(localStorage.getItem(key)));
     }
   } catch {}
 }
-addEventListener('mustatar-data', e => { const n = e.detail?.name || ''; if (n === 'qlast' || n.startsWith('qmark:')) fromCloud(n, e.detail.value); });
+addEventListener('mustatar-data', e => { const n = e.detail?.name || ''; if (n === 'qlast' || n.startsWith('qmark:') || n.startsWith('qrib:')) fromCloud(n, e.detail.value); });
 // once: bookmarks from the old single "quran" item are merged in (never replacing what this phone has), then every
 // bookmark and the place are saved as their own items
 async function migrate() {
@@ -713,6 +830,7 @@ async function migrate() {
     if (J.cloud?.on?.()) {
       for (const [k, m] of Object.entries(all)) putItem('qmark:' + k, { k, ...m, t: m.t || Date.now() });
       if (last()) putItem('qlast', last());
+      for (const x of store.get('quranRibbons', null) || []) if (x.t) putItem('qrib:' + x.id, x);
       store.set('quranMigrated', true);
     } else if (!store.get('mstToken', '')) store.set('quranMigrated', true);
   } catch {}

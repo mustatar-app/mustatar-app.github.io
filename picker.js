@@ -57,7 +57,7 @@ function ask(msg, opts = {}) {
   return new Promise(res => {
     const d = sheet('pk-ask'); let v = null;
     d.innerHTML = `<div class="pk-top"><b dir="auto">${esc(msg)}</b></div>
-      <input type="${opts.type || 'text'}" class="pk-in" dir="auto" autocomplete="off" placeholder="${esc(opts.placeholder || '')}">
+      <input type="${opts.type || 'text'}" class="pk-in" dir="auto" autocomplete="off" placeholder="${esc(opts.placeholder || '')}" value="${esc(opts.value || '')}">
       <div class="cf-b"><button type="button" class="ghost" data-v="0">${esc(opts.no || L('Cancel', 'إلغاء'))}</button><button type="button" class="${opts.danger ? 'primary cf-danger' : 'primary'}" data-v="1">${esc(opts.yes || L('OK', 'موافق'))}</button></div>`;
     document.body.appendChild(d); d.showModal();
     const inp = d.querySelector('.pk-in'); setTimeout(() => inp.focus(), 30);

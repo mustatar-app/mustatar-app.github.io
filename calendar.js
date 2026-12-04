@@ -509,6 +509,7 @@ function reminderList() {
   for (const x of window.JundAlarm?.upcoming?.() || []) out.push({ at: x.at, title: x.title, body: x.body, tag: x.id });
   for (const x of window.JundPhone?.prayerAlarms?.() || []) out.push({ at: x.at, title: x.title, body: x.body, tag: x.id });   // before and at prayer times
   for (const x of window.JundAdhkar?.alarms?.() || []) out.push({ at: x.at, title: x.title, body: x.body, tag: x.id });   // morning and evening adhkar
+  for (const x of window.JundJobs?.alarms?.() || []) out.push({ at: x.at, title: x.title, body: x.body, tag: x.id });   // recordings being heard on the server
   for (const h of window.JundFeatures?.habitReminders?.() || []) for (let i = 0; i <= 7; i++) {
     const date = addDays(today(), i), at = new Date(`${date}T${h.time}`).getTime();
     if (at >= Date.now() - 60e3 && !h.skip.includes(date)) out.push({ at, title: h.title, body: h.body, tag: `${h.id}|${date}` });
@@ -527,7 +528,8 @@ function nativeReminders() {
   items.push(...(window.JundBrief?.alarms?.() || []));   // a short brief before lessons and meetings
   items.push(...(window.JundCheckin?.alarms?.() || []));   // the evening check-in
   items.push(...(window.JundPhone?.prayerAlarms?.() || []));
-  items.push(...(window.JundAdhkar?.alarms?.() || []));   // adhkar after Fajr and Asr, and before sleep   // before each prayer (sound) and at the time (vibration or sound)
+  items.push(...(window.JundAdhkar?.alarms?.() || []));
+  items.push(...(window.JundJobs?.alarms?.() || []));   // recordings being heard on the server: when each should be ready   // adhkar after Fajr and Asr, and before sleep   // before each prayer (sound) and at the time (vibration or sound)
   return items;
 }
 function nativeMessage(action, details = {}) { android.postMessage(JSON.stringify({ action, ...details })); }

@@ -893,7 +893,12 @@ async function hearOnServer(item, signal, onStatus) {
       }
     }
   }
-  if (!st || st.state !== 'done') await jobCall('POST', `/jobs/${job.id}/start`, {});
+  if (!st || st.state !== 'done') {
+    await jobCall('POST', `/jobs/${job.id}/start`, {});
+    // a reminder on the phone when it should be ready (the Android app has no web notifications; this one rings closed)
+    const now = await jobCall('GET', '/jobs/' + job.id).catch(() => null);
+    setSrvJob(key, { ...job, due: Date.now() + (now?.eta || n * 15_000) + 90_000 }); window.JundCal?.pushSync?.();
+  }
   } catch (e) { if (!signal?.aborted) e.early = true; throw e; }   // not on the server yet: the phone can still do it
   window.JundCal?.toast?.(AR ? '✓ رُفع التسجيل. يُفرَّغ الآن على الخادم — يمكنك إغلاق التطبيق، ونخبرك حين يجهز.' : '✓ Uploaded. It is being transcribed on the server — you can close the app; you will be told when it is ready.', 7000);
   // while the app is open: show the progress
@@ -906,8 +911,15 @@ async function hearOnServer(item, signal, onStatus) {
     onStatus((AR ? `يُفرَّغ على الخادم: ${ar(st?.done || 0)} من ${ar(n)} (يمكنك إغلاق التطبيق)` : `Transcribing on the server: ${ar(st?.done || 0)} of ${ar(n)} (you can close the app)`) + wait);
     await sleep(4000, signal);
   }
+  setSrvJob(key, { ...srvJobs()[key], due: 0 }); window.JundCal?.pushSync?.();
   return takeServerJob(item, key, job.id, prep.duration);
 }
+// recordings still being heard on the server: a reminder at the time each should be ready
+window.JundJobs = {
+  alarms: () => Object.values(srvJobs()).filter(j => j.due && j.due > Date.now()).map(j => ({ id: 'job-' + j.id, at: j.due,
+    title: window.ZadLang === 'ar' ? '✓ تسجيلك جاهز على الأغلب' : '✓ Your recording should be ready',
+    body: (window.ZadLang === 'ar' ? 'افتح مستطر لتُكتب الملاحظات: ' : 'Open Mustatar to make the notes: ') + (j.title || '') })),
+};
 // the server's words for a finished job become this item's text, with where each piece sits in the recording
 async function takeServerJob(item, key, id, duration = 0) {
   const full = await jobCall('GET', `/jobs/${id}?text=1`);
@@ -933,6 +945,7 @@ async function resumeServerJobs() {
       item.text = await takeServerJob(item, key, job.id).catch(() => '');
       if (!item.text) continue;
       item.status = AR ? '✓ فُرّغ على الخادم' : '✓ Transcribed on the server';
+      if (job.due) { setSrvJob(key, { ...job, due: 0 }); window.JundCal?.pushSync?.(); }
       pending.push(item); renderPending();
       window.JundCal?.toast?.(AR ? `✓ «${item.unit}» فُرّغ. تُكتب الملاحظات الآن.` : `✓ “${item.unit}” is transcribed. Making the notes now.`, 6000);
       show('new');

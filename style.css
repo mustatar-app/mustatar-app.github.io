@@ -2910,3 +2910,9 @@ body.nav2 .tabbar button span { font-size: 11px !important; line-height: 1.2; wh
 body.nav2 .tabbar button svg { flex: none; }
 body.no-worship-tab .tabbar #tab-worship { display: none !important; }
 body.no-worship-tab { --tabs: 4; }
+/* the add sheet opened from the chat: "add to this chat" comes first */
+.px .px-chatrow { display: none; }
+.px.px-chat .px-chatrow { display: flex; align-items: center; gap: 12px; width: 100%; margin: 4px 0 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface-2, transparent); color: var(--ink); text-align: start; font: inherit; }
+.px .px-chatrow > span { display: flex; flex-direction: column; gap: 2px; }
+.px .px-chatrow small { display: block; color: var(--ink-2); font-size: .82rem; }
+.px .px-chatrow svg { flex: none; }

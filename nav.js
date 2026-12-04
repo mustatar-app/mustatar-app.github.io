@@ -56,6 +56,7 @@ function buildSheet() {
   sheet.className = 'px'; sheet.hidden = true; sheet.setAttribute('data-noi18n', ''); sheet.dir = AR ? 'rtl' : 'ltr';
   sheet.innerHTML = `<div class="px-panel" role="dialog" aria-modal="true" aria-label="${L('Add', 'إضافة')}">
     <div class="px-grip"></div>
+    <button type="button" class="px-chatrow" data-k="attach">${svg('up')}<span><b>${L('Add files or photos to this chat', 'أضف ملفات أو صورًا إلى هذه المحادثة')}</b><small>${L('Then say what to do: notes, minutes, a summary, a question…', 'ثم قل ما تريد: ملاحظات، محضر، ملخص، سؤال…')}</small></span></button>
     <div class="px-bigs">
       <button type="button" class="px-big" data-k="rec"><span class="px-bi">${svg('rec')}</span><b>${L('Record', 'سجّل')}</b></button>
       <button type="button" class="px-big" data-k="scan"><span class="px-bi">${svg('scan')}</span><b>${L('Photo', 'صوّر')}</b></button>
@@ -84,6 +85,7 @@ function buildSheet() {
   go('rec', () => window.JundFeatures?.record());
   go('note', () => window.JundKeep?.newNote());
   // the file pickers must open in the same tap, so these do not wait for the sheet to close
+  $('[data-k="attach"]', sheet).onclick = () => { closeSheet(); window.JundAttach?.chatPick?.(); };
   $('[data-k="up"]', sheet).onclick = () => { J.show('new'); $('#file')?.click(); closeSheet(); };
   $('[data-k="scan"]', sheet).onclick = () => { $('#px-scan', sheet).click(); };
   $('#px-scan', sheet).onchange = e => { const f = [...e.target.files]; e.target.value = ''; closeSheet(); if (f.length) { J.show('new'); J.addFiles(f); } };
@@ -102,7 +104,7 @@ function buildSheet() {
   $('.px-panel', sheet).addEventListener('touchstart', e => { y0 = e.touches[0].clientY; }, { passive: true });
   $('.px-panel', sheet).addEventListener('touchend', e => { if (y0 !== null && e.changedTouches[0].clientY - y0 > 70) closeSheet(); y0 = null; }, { passive: true });
 }
-function openSheet() { if (!sheet) buildSheet(); sheet.hidden = false; requestAnimationFrame(() => sheet.classList.add('in')); document.body.classList.add('vx-open'); }
+function openSheet(opts = {}) { if (!sheet) buildSheet(); sheet.classList.toggle('px-chat', !!opts.chat); sheet.hidden = false; requestAnimationFrame(() => sheet.classList.add('in')); document.body.classList.add('vx-open'); }
 function closeSheet() { if (!sheet) return; sheet.classList.remove('in'); document.body.classList.remove('vx-open'); setTimeout(() => { sheet.hidden = true; }, 200); }
 
 /* ---------- the Me screen ---------- */
@@ -124,8 +126,8 @@ function me() {
       ${inn ? '' : `<button type="button" class="primary small" id="me-signin">${L('Sign in', 'تسجيل الدخول')}</button>`}</div>
     ${window.JundUpdate?.ready() ? `<button type="button" class="me-upd" id="me-upd"><span class="me-upd-dot"></span><span>${L('A new version is ready', 'نسخة جديدة جاهزة')}</span><b>${L('Restart', 'إعادة التشغيل')}</b></button>` : ''}
     <div id="me-plan"></div>
-    <div class="me-hubs">${['plan', 'worship', 'tools'].map(h => { const H = window.JundHub?.HUBS?.[h]; if (!H) return ''; const now = H.now(); return `<button type="button" class="me-hub" data-hub="${h}"><span class="me-hub-ic">${window.JundHub.svg(window.JundHub.IC[H.ic], 24)}</span><span class="me-hub-tx"><b>${H.t()}</b><small dir="auto">${esc(now || H.sub())}</small></span><span class="me-hub-chev">${window.JundHub.svg(window.JundHub.IC.chev, 18)}</span></button>`; }).join('')}
-      ${window.JundHub ? `<button type="button" class="me-hub me-islam" id="me-islam"><span class="me-hub-ic">${window.JundHub.svg(window.JundHub.IC.islam, 24)}</span><span class="me-hub-tx"><b>${L('Discover Islam', 'تعرّف على الإسلام')}</b><small>${L('Short answers from trusted sources, in your language', 'إجابات قصيرة من مصادر موثوقة، بلغتك')}</small></span><span class="me-hub-chev">${window.JundHub.svg(window.JundHub.IC.chev, 18)}</span></button>` : ''}</div>
+    <div class="me-hubs">${window.JundHub ? `<button type="button" class="me-hub" data-k="studio"><span class="me-hub-ic">${window.JundHub.svg(window.JundHub.IC.studio, 24)}</span><span class="me-hub-tx"><b>${L('Studio', 'الاستوديو')}</b><small>${L('Posts and stories: text on your photos and videos', 'منشورات وستوري: نص على صورك ومقاطعك')}</small></span><span class="me-hub-chev">${window.JundHub.svg(window.JundHub.IC.chev, 18)}</span></button>` : ''}${(document.body.classList.contains('no-worship-tab') ? ['worship', 'tools'] : ['tools']).map(h => { const H = window.JundHub?.HUBS?.[h]; if (!H) return ''; const now = H.now(); return `<button type="button" class="me-hub" data-hub="${h}"><span class="me-hub-ic">${window.JundHub.svg(window.JundHub.IC[H.ic], 24)}</span><span class="me-hub-tx"><b>${H.t()}</b><small dir="auto">${esc(now || H.sub())}</small></span><span class="me-hub-chev">${window.JundHub.svg(window.JundHub.IC.chev, 18)}</span></button>`; }).join('')}
+      ${window.JundHub && document.body.classList.contains('no-worship-tab') ? `<button type="button" class="me-hub me-islam" id="me-islam"><span class="me-hub-ic">${window.JundHub.svg(window.JundHub.IC.islam, 24)}</span><span class="me-hub-tx"><b>${L('Discover Islam', 'تعرّف على الإسلام')}</b><small>${L('Short answers from trusted sources, in your language', 'إجابات قصيرة من مصادر موثوقة، بلغتك')}</small></span><span class="me-hub-chev">${window.JundHub.svg(window.JundHub.IC.chev, 18)}</span></button>` : ''}</div>
     <div class="mx-h">${L('Settings', 'الإعدادات')}</div>
     <div class="mx-group">
       ${row('user', L('Profile and languages', 'الملف الشخصي واللغات'), '')}
@@ -239,10 +241,21 @@ function editWords() {
 }
 
 /* ---------- wiring ---------- */
-$('#tab-plus')?.addEventListener('click', openSheet);
+// the bottom tabs: Today · Notes · Plan · Worship · Me. The Worship tab is chosen once (from the welcome answers, or the
+// interface language for people who were here before) and kept; only the switch in Tools changes it afterwards.
+const TAB_NAMES = { today: ['Today', 'اليوم'], notes: ['Notes', 'ملاحظات'], plan: ['Plan', 'خطتي'], worship: ['Worship', 'عبادتي'], me: ['Me', 'أنا'] };
+$$('.tabbar [data-tl]').forEach(s => { const n = TAB_NAMES[s.dataset.tl]; if (n) s.textContent = L(n[0], n[1]); });
+function worshipTab() {
+  let v = store.get('tabWorship', null);
+  if (v === null) { const i = (J.me?.() || {}).interests || []; v = AR || i.includes('quran') || i.includes('islam'); if (store.get('welcomed', false)) store.set('tabWorship', v); }   // new people: decided at the end of the welcome
+  return !!v;
+}
+function applyTabs() { document.body.classList.toggle('no-worship-tab', !worshipTab()); }
+applyTabs();
+window.addEventListener('mustatar-tabs', applyTabs);
 // the Today screen: the ＋ button replaces the four quick buttons above the message box
 document.body.classList.add('nav2');
 // the floating menu shrinks a little while you scroll down, and comes back when you scroll up (Calm look)
 { let y0 = scrollY; addEventListener('scroll', () => { const t = document.querySelector('.tabbar'); if (!t) return; const y = scrollY; if (Math.abs(y - y0) > 6) { t.classList.toggle('small', y > y0 && y > 80); y0 = y; } }, { passive: true }); }
-window.JundNav = { me, openSheet, closeSheet, pickField, editWords };
+window.JundNav = { me, openSheet, closeSheet, pickField, editWords, worshipTab, applyTabs };
 })();

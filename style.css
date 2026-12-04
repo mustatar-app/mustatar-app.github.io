@@ -1218,8 +1218,6 @@ body.nav2 .tabbar button { min-height: 50px; font-size: .7rem; font-weight: 500;
 body.nav2 .tabbar button.on { color: var(--ink); font-weight: 600; }
 body.nav2 .tabbar button.on svg { background: none; width: 24px; padding: 0; height: 24px; }
 body.nav2 .tabbar button.on span::after { display: none; }
-body.nav2 .tabbar .tab-plus { justify-self: center; width: 46px; height: 46px; min-height: 0; padding: 0; border-radius: 14px; background: var(--ink); color: var(--bg); display: grid; place-items: center; box-shadow: 0 4px 14px rgb(0 0 0 / .35); }
-body.nav2 .tabbar .tab-plus svg { width: 24px; height: 24px; stroke-width: 2.2; }
 body.nav2 main { padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
 body.nav2 .as-dock { bottom: calc(62px + env(safe-area-inset-bottom, 0px)) !important; padding-bottom: 8px; }
 body.nav2.on-home #screen-assistant { padding-bottom: 150px; }
@@ -2605,9 +2603,6 @@ body:not(.as-talking) #top-new, body:not(.on-home) #top-new { display: none !imp
 :root[data-ink] body.nav2 .tabbar button.on::after { content: ''; position: absolute; bottom: 5px; left: 50%; width: 18px; height: 3px; margin-left: -9px; border-radius: 3px; background: var(--saffron); }
 :root[data-ink] body.nav2 .tabbar button.on span::after { display: none; }
 :root[data-ink] body.nav2 .tabbar button svg, :root[data-ink] body.nav2 .tabbar button.on svg { width: 23px; height: 23px; background: none; padding: 0; }
-:root[data-ink] body.nav2 .tabbar .tab-plus { justify-self: center; width: 50px; height: 50px; padding: 0; border-radius: 16px; background: var(--saffron) !important; color: #141B33 !important; box-shadow: none; display: grid; place-items: center; }
-:root[data-ink] body.nav2 .tabbar .tab-plus::after { display: none; }
-:root[data-ink] body.nav2 .tabbar .tab-plus svg { stroke-width: 2.4; }
 :root[data-ink] main, :root[data-ink] .screen { padding-bottom: 116px; }
 :root[data-ink] body[data-screen="studio"] .tabbar { display: none !important; }
 :root[data-ink] #screen-studio { padding-bottom: 0 !important; }
@@ -2907,3 +2902,11 @@ dialog.dw .dw-body:focus, dialog.dw .dw-body:focus-visible { outline: none !impo
 .q-sh-btns { display: flex; gap: 8px; }
 .q-sh-btns .q-ls-go { flex: 1; }
 .q-opts .danger, b.danger { color: #C0392B; }
+
+/* the bottom bar: five equal places; labels keep one size (they must fit even with large text) */
+body.nav2 .tabbar { grid-template-columns: repeat(var(--tabs, 5), minmax(0, 1fr)) !important; }
+body.nav2 .tabbar button { min-width: 0; }
+body.nav2 .tabbar button span { font-size: 11px !important; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+body.nav2 .tabbar button svg { flex: none; }
+body.no-worship-tab .tabbar #tab-worship { display: none !important; }
+body.no-worship-tab { --tabs: 4; }

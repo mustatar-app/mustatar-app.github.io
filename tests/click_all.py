@@ -98,10 +98,10 @@ async def run(p, lang):
             if pg.url.split('#')[0].split('?')[0] != BASE.split('?')[0]:
                 await pg.goto(BASE); await pg.wait_for_timeout(1200)
     # the bottom bar, ＋ sheet rows and Me rows
-    for k in ["rec", "up", "scan", "yt", "paste", "task", "habit", "focus"]:
+    for k in ["attach", "rec", "up", "scan", "yt", "paste", "task", "habit", "focus"]:
         await reset("assistant")
         before = len(errs)
-        await pg.click("#tab-plus"); await pg.wait_for_timeout(300)
+        await pg.evaluate("document.querySelector('#as-att').click()"); await pg.wait_for_timeout(300)
         await pg.evaluate("document.querySelector('.px-more') && (document.querySelector('.px-more').open = true)")
         try:
             await pg.locator(f'.px [data-k="{k}"]').click(timeout=3000); await pg.wait_for_timeout(500); clicked += 1

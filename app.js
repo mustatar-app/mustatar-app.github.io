@@ -269,7 +269,8 @@ const TABS = ['assistant', 'library', 'calendar', 'me'];
 let screenNow = 'assistant', backStack = [], fromBack = false;
 function remember(name) {
   if (fromBack || name === screenNow) return;
-  if (TABS.includes(name)) backStack = name === 'assistant' ? [] : ['assistant'];
+  // a tab's own page (also the Worship tab, which is the worship place) starts a fresh way back: to Today
+  if (TABS.includes(name) || (name === 'hub' && window.JundHub?.isTabRoot?.())) backStack = name === 'assistant' ? [] : ['assistant'];
   else { backStack.push(screenNow); if (backStack.length > 30) backStack.shift(); }
 }
 function closeTopLayer() {
@@ -326,7 +327,13 @@ window.JundHardBack = () => {
 function show(name) {
   remember(name); screenNow = name;
   for (const s of SCREENS) { const el = $('#screen-' + s); if (el) el.hidden = s !== name; }
-  const tab = name === 'result' || name === 'new' ? 'library' : ['settings', 'studio', 'recordings', 'pending', 'inbox', 'adhkar', 'islam', 'hub', 'goals', 'habits', 'quran'].includes(name) ? 'me' : name;
+  // which tab is lit: every screen belongs to one place (Notes, Plan, Worship or Me)
+  const worshipOn = !document.body.classList.contains('no-worship-tab'), hubNow = window.JundHub?.current?.() || '';
+  const tab = ['result', 'new', 'recordings', 'pending'].includes(name) ? 'library'
+    : ['goals', 'habits', 'inbox'].includes(name) ? 'calendar'
+    : ['quran', 'adhkar', 'islam'].includes(name) ? (worshipOn ? 'worship' : 'me')
+    : name === 'hub' ? (hubNow === 'plan' ? 'calendar' : hubNow === 'worship' && worshipOn ? 'worship' : 'me')
+    : ['settings', 'studio'].includes(name) ? 'me' : name;
   document.body.classList.toggle('on-home', name === 'assistant'); document.body.dataset.screen = name;
   noteUse(name);
   window.dispatchEvent(new Event('mustatar-screen'));
@@ -352,6 +359,7 @@ document.body.dataset.screen = 'assistant';
 // "Today" while you are already chatting on Today: back to the Today page with a fresh chat (the chat is kept in ☰)
 $$('.tabbar [data-nav]').forEach(b => b.onclick = () => {
   if (b.dataset.nav === 'assistant' && screenNow === 'assistant' && document.body.classList.contains('as-talking')) { window.JundAssistant?.newChat(); scrollTo({ top: 0, behavior: 'smooth' }); return; }
+  if (b.dataset.nav === 'worship') { window.JundHub?.open('worship', true); return; }
   show(b.dataset.nav);
 });
 document.addEventListener('click', e => { const g = e.target.closest('[data-go]'); if (g) show(g.dataset.go); });
@@ -3008,8 +3016,11 @@ function toolsOn() { return { ...Object.fromEntries(TOOLS.map(([k]) => [k, true]
 function applyTools() { const t = toolsOn(); for (const [k] of TOOLS) document.body.classList.toggle('off-' + k, !t[k]); }
 function renderTools() {
   const t = toolsOn(), box = $('#tools-list'); if (!box) return;
-  box.innerHTML = TOOLS.map(([k, en]) => `<label class="check"><input type="checkbox" data-tool="${k}"${t[k] ? ' checked' : ''}> ${esc(en)}</label>`).join('');
-  box.onchange = e => { const k = e.target.dataset.tool; if (!k) return; store.set('tools', { ...store.get('tools', {}), [k]: e.target.checked }); applyTools(); saveProfile(); };
+  box.innerHTML = `<label class="check"><input type="checkbox" data-tabw${window.JundNav?.worshipTab?.() ? ' checked' : ''}> ${window.ZadLang === 'ar' ? 'تبويب «عبادتي» في الشريط السفلي' : 'Worship tab in the bottom bar'}</label>`
+    + TOOLS.map(([k, en]) => `<label class="check"><input type="checkbox" data-tool="${k}"${t[k] ? ' checked' : ''}> ${esc(en)}</label>`).join('');
+  box.onchange = e => {
+    if (e.target.matches('[data-tabw]')) { store.set('tabWorship', e.target.checked); window.dispatchEvent(new Event('mustatar-tabs')); return; }
+    const k = e.target.dataset.tool; if (!k) return; store.set('tools', { ...store.get('tools', {}), [k]: e.target.checked }); applyTools(); saveProfile(); };
 }
 function saveProfile() { cloud.putData('me', { saved: Date.now(), me: store.get('me', {}), tools: store.get('tools', {}) }); }
 function noteUse(name) { if (!store.get('learnOn', true)) return; const u = store.get('usage', {}); u[name] = (u[name] || 0) + 1; store.set('usage', u); }
@@ -3341,7 +3352,7 @@ if ('serviceWorker' in navigator) {
     applyUpdate();
   }, true);
   window.JundUpdate = { ready: () => waiting, apply: applyUpdate };
-  try { const g = sessionStorage.getItem('jn_goto'); sessionStorage.removeItem('jn_goto'); if (g && SCREENS.includes(g)) setTimeout(() => show(g), 50); } catch {}
+  try { const g = sessionStorage.getItem('jn_goto'); sessionStorage.removeItem('jn_goto'); if (g === 'worship') setTimeout(() => window.JundHub?.open('worship', true), 50); else if (g && SCREENS.includes(g)) setTimeout(() => show(g), 50); } catch {}
   // after updating by itself: a short note, once
   try { const d = sessionStorage.getItem('jn_draft'); sessionStorage.removeItem('jn_draft'); if (d) setTimeout(() => { const t = $('#as-text'); if (t && !t.value) t.value = d; }, 1200); if (sessionStorage.getItem('jn_updated')) { sessionStorage.removeItem('jn_updated'); setTimeout(() => window.JundCal?.toast?.(window.ZadLang === 'ar' ? '✓ تم تحديث مستطر' : '✓ Mustatar is up to date'), 900); } } catch {}
 }

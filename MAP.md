@@ -39,9 +39,8 @@ reports page is stored only as a hash in `server/worker.js`.
 | `prompt.js` | How notes are written ("the Jund way"); edit this to change the note style |
 | `subjects.js` | Subjects or projects and their colours |
 | `media.js`, `recorder.js`, `rec-worker.js` | Cutting audio and video into pieces; long recordings saved every 15 seconds; small MP3s |
-| `recordings.js` | Recordings and meetings list; the sound is deleted as soon as its text is ready, unless "Keep the audio" is ticked |
+| `recordings.js` | Recordings and meetings list; the sound stays on the phone until its notes are saved (`linkNote`), then 7 days (never-noted sound: 30 days; above 1 GB the oldest noted sound goes first), unless "Keep the audio" is ticked |
 | `offline.js`, `offline-worker.js` | Whisper on the phone, with no internet |
-| `local-ai.js`, `ai-worker.js` | An AI that runs on the phone |
 | `scan-ocr.js` | Reading text from photos and scans on the phone |
 | `quran.js`, `data/quran.json` | Checks quoted verses against the Mushaf text |
 | `mushaf.js`, `data/q/` | The Quran in My worship: surahs, ajza', search (Uthmani and ordinary spelling, 2:255, juz, page, meaning), bookmarks, colours and notes on verses (`quranMarks`, synced as `quran`), last read, 19 translations (`data/q/tr-*.json`), al-Muyassar (`tafsir-ar.json`), transliteration (`tl.json`), juz/page/quarter index (`meta.json`), verse-by-verse recitation streamed from everyayah.com, a verse to Studio (`JundStudio.verse`). The Mushaf font is `vendor/fonts/amiri-quran.woff2`; open tanween is converted to standard Unicode on load |
@@ -99,6 +98,10 @@ Passkeys inside the Android app use the app's identity (`android:apk-key-hash:�
 Free allowances: Cloudflare 10,000 units a day for the whole account (the brake stops at 9,500; when the owner allows paying,
 only paid plans go past it — free users never cost money); Groq 8 hours of sound a day per Whisper model and 200,000 tokens a day per text model. The owner
 view (Settings → Send feedback → owner) shows today's use against each allowance and sets the brake.
+
+Recordings resume: `app.js` `hearFile` saves every heard piece in IndexedDB `mustatar-heard` (key: the recorder session id, or the picked file's name+size+date); a piece whose answer was cut off is asked again; a piece that keeps failing stops the job with "stopped at part N of M" and "Carry on" sends only the missing pieces. 1-minute pieces for every language. Checks: tests/resume_test.py.
+
+Quran bookmarks sync one item each (`data:qmark:<s:a>`, newest wins per bookmark, removals kept as `del`) and the reading place as `data:qlast`, saved only when the reader settles (never while the page is redrawn or moved by the app). The old single `quran` item is merged once (`quranMigrated`). Checks: tests/quran_sync_test.py.
 
 Me → Your field and My words (nav.js) shape the notes prompt (app.js `fieldAndWords`) and are sent to hearing as `words` (worker.js → engine.js `hear`, as the prompt). The result screen saves Word (.doc) as well as PDF. Recording shows a one-time consent note. Checks: tests/batch_test.py.
 

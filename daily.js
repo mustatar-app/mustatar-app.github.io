@@ -24,10 +24,10 @@ const SAYINGS = [
     ur: 'دنیا میں ایک جنت ہے، جو اس میں داخل نہ ہوا وہ آخرت کی جنت میں داخل نہیں ہوگا۔',
     ul: 'Duniya mein ek jannat hai, jo us mein dakhil na hua woh aakhirat ki jannat mein dakhil nahin hoga.',
     hi: 'दुनिया में एक जन्नत है, जो उसमें दाख़िल न हुआ वह आख़िरत की जन्नत में दाख़िल नहीं होगा।' },
-  { t: 'sabr', by: 'عمر بن الخطاب ﵁', ar: 'وجدنا خيرَ عيشِنا بالصبر', src: 'صحيح البخاري، كتاب الرقاق، باب الصبر عن محارم الله',
+  { t: 'sabr', by: 'عمر بن الخطاب رضي الله عنه', ar: 'وجدنا خيرَ عيشِنا بالصبر', src: 'صحيح البخاري، كتاب الرقاق، باب الصبر عن محارم الله',
     en: 'We found the best of our life in patience.', ur: 'ہم نے اپنی زندگی کا بہترین حصہ صبر میں پایا۔',
     ul: 'Hum ne apni zindagi ka behtareen hissa sabr mein paaya.', hi: 'हमने अपनी ज़िंदगी का सबसे अच्छा हिस्सा सब्र में पाया।' },
-  { t: 'zuhd', by: 'علي بن أبي طالب ﵁', ar: 'ارتحلت الدنيا مدبرةً، وارتحلت الآخرة مقبلةً، ولكلِّ واحدةٍ منهما بنون، فكونوا من أبناء الآخرة، ولا تكونوا من أبناء الدنيا؛ فإنَّ اليوم عملٌ ولا حساب، وغدًا حسابٌ ولا عمل', src: 'صحيح البخاري، كتاب الرقاق، باب في الأمل وطوله',
+  { t: 'zuhd', by: 'علي بن أبي طالب رضي الله عنه', ar: 'ارتحلت الدنيا مدبرةً، وارتحلت الآخرة مقبلةً، ولكلِّ واحدةٍ منهما بنون، فكونوا من أبناء الآخرة، ولا تكونوا من أبناء الدنيا؛ فإنَّ اليوم عملٌ ولا حساب، وغدًا حسابٌ ولا عمل', src: 'صحيح البخاري، كتاب الرقاق، باب في الأمل وطوله',
     en: 'This world has set off, turning away, and the Hereafter has set off, coming near, and each has its children. So be children of the Hereafter, not children of this world: today there is action and no reckoning, and tomorrow reckoning and no action.',
     ur: 'دنیا پیٹھ پھیر کر جا رہی ہے اور آخرت سامنے سے آ رہی ہے، اور دونوں کے بیٹے ہیں۔ تو آخرت کے بیٹے بنو، دنیا کے بیٹے نہ بنو؛ کیونکہ آج عمل ہے حساب نہیں، اور کل حساب ہوگا عمل نہیں۔',
     ul: 'Duniya peeth pher kar ja rahi hai aur aakhirat saamne se aa rahi hai, aur dono ke bete hain. To aakhirat ke bete bano, duniya ke bete na bano; kyunke aaj amal hai hisaab nahin, aur kal hisaab hoga amal nahin.',
@@ -55,10 +55,10 @@ const SAYINGS = [
     ur: 'اللہ کا تقویٰ دن کے روزے اور رات کے قیام کا نام نہیں جبکہ بیچ میں ملاوٹ ہو؛ بلکہ اللہ کا تقویٰ اللہ کی حرام کی ہوئی چیزوں کو چھوڑنا اور اس کے فرائض ادا کرنا ہے۔ اس کے بعد جسے کوئی بھلائی ملے تو وہ بھلائی پر بھلائی ہے۔',
     ul: 'Allah ka taqwa din ke rozay aur raat ke qiyaam ka naam nahin jabke beech mein milaawat ho; balke Allah ka taqwa Allah ki haraam ki hui cheezon ko chhodna aur us ke faraiz ada karna hai. Is ke baad jise koi bhalaai mile to woh bhalaai par bhalaai hai.',
     hi: 'अल्लाह का तक़वा दिन के रोज़े और रात के क़ियाम का नाम नहीं जबकि बीच में मिलावट हो; बल्कि अल्लाह का तक़वा अल्लाह की हराम की हुई चीज़ों को छोड़ना और उसके फ़र्ज़ अदा करना है। इसके बाद जिसे कोई भलाई मिले तो वह भलाई पर भलाई है।' },
-  { t: 'sabr', by: 'عبد الله بن مسعود ﵁', ar: 'الإيمان نصفان: نصفٌ صبرٌ، ونصفٌ شكر', src: 'عدة الصابرين لابن القيم ص١٠٨ (ط. دار ابن كثير)',
+  { t: 'sabr', by: 'عبد الله بن مسعود رضي الله عنه', ar: 'الإيمان نصفان: نصفٌ صبرٌ، ونصفٌ شكر', src: 'عدة الصابرين لابن القيم ص١٠٨ (ط. دار ابن كثير)',
     en: 'Faith is two halves: half patience and half thankfulness.', ur: 'ایمان کے دو حصے ہیں: آدھا صبر اور آدھا شکر۔',
     ul: 'Imaan ke do hisse hain: aadha sabr aur aadha shukr.', hi: 'ईमान के दो हिस्से हैं: आधा सब्र और आधा शुक्र।' },
-  { t: 'tawakkul', by: 'عبد الله بن عباس ﵄', ar: '«حَسْبُنَا اللَّهُ وَنِعْمَ الْوَكِيلُ» قالها إبراهيم ﷺ حين أُلقي في النار، وقالها محمد ﷺ حين قالوا: ﴿إِنَّ النَّاسَ قَدْ جَمَعُوا لَكُمْ فَاخْشَوْهُمْ﴾', src: 'صحيح البخاري ٤٥٦٣',
+  { t: 'tawakkul', by: 'عبد الله بن عباس رضي الله عنهما', ar: '«حَسْبُنَا اللَّهُ وَنِعْمَ الْوَكِيلُ» قالها إبراهيم ﷺ حين أُلقي في النار، وقالها محمد ﷺ حين قالوا: ﴿إِنَّ النَّاسَ قَدْ جَمَعُوا لَكُمْ فَاخْشَوْهُمْ﴾', src: 'صحيح البخاري ٤٥٦٣',
     en: '“Allah is enough for us, and He is the best Guardian”: Ibrahim said it when he was thrown into the fire, and Muhammad ﷺ said it when they told him, “The people have gathered against you, so fear them.”',
     ur: '«ہمیں اللہ کافی ہے اور وہ بہترین کارساز ہے» — یہ بات ابراہیم علیہ السلام نے کہی جب انہیں آگ میں ڈالا گیا، اور محمد ﷺ نے کہی جب لوگوں نے کہا: «لوگ تمہارے خلاف جمع ہو گئے ہیں، ان سے ڈرو۔»',
     ul: '“Humein Allah kaafi hai aur woh behtareen kaarsaaz hai” — yeh baat Ibrahim (alaihis salaam) ne kahi jab unhein aag mein daala gaya, aur Muhammad ﷺ ne kahi jab logon ne kaha: “Log tumhare khilaaf jama ho gaye hain, un se daro.”',
@@ -68,7 +68,7 @@ const SAYINGS = [
     ur: 'میرے دشمن میرا کیا بگاڑ سکتے ہیں؟ میری جنت اور میرا باغ میرے سینے میں ہے، میں جہاں جاؤں وہ میرے ساتھ ہے۔ میری قید خلوت ہے، میرا قتل شہادت ہے، اور مجھے وطن سے نکالنا سیاحت ہے۔',
     ul: 'Mere dushman mera kya bigaad sakte hain? Meri jannat aur mera baagh mere seene mein hai, main jahan jaun woh mere saath hai. Meri qaid khalwat hai, mera qatl shahadat hai, aur mujhe watan se nikaalna siyaahat hai.',
     hi: 'मेरे दुश्मन मेरा क्या बिगाड़ सकते हैं? मेरी जन्नत और मेरा बाग़ मेरे सीने में है, मैं जहाँ जाऊँ वह मेरे साथ है। मेरी क़ैद एकांत है, मेरा क़त्ल शहादत है, और मुझे वतन से निकालना सैर है।' },
-  { t: 'taqwa', by: 'أبو الدرداء ﵁', ar: 'تمامُ التقوى أن يتَّقي اللهَ العبدُ حتى يتَّقيه من مثقال ذرَّة، حتى يتركَ بعضَ ما يرى أنَّه حلالٌ خشيةَ أن يكون حرامًا، يكون حجابًا بينه وبين الحرام', src: 'جامع العلوم والحكم لابن رجب ١/٤٠٠ (ت. الأرنؤوط)',
+  { t: 'taqwa', by: 'أبو الدرداء رضي الله عنه', ar: 'تمامُ التقوى أن يتَّقي اللهَ العبدُ حتى يتَّقيه من مثقال ذرَّة، حتى يتركَ بعضَ ما يرى أنَّه حلالٌ خشيةَ أن يكون حرامًا، يكون حجابًا بينه وبين الحرام', src: 'جامع العلوم والحكم لابن رجب ١/٤٠٠ (ت. الأرنؤوط)',
     en: 'Complete taqwa is that the servant fears Allah even in the weight of an atom, until he leaves some of what he thinks is lawful, fearing it may be unlawful, as a barrier between him and the unlawful.',
     ur: 'پورا تقویٰ یہ ہے کہ بندہ ذرہ برابر چیز میں بھی اللہ سے ڈرے، یہاں تک کہ بعض ان چیزوں کو بھی چھوڑ دے جنہیں وہ حلال سمجھتا ہے، اس ڈر سے کہ کہیں حرام نہ ہوں، تاکہ وہ اس کے اور حرام کے درمیان پردہ بن جائیں۔',
     ul: 'Poora taqwa yeh hai ke banda zarra barabar cheez mein bhi Allah se dare, yahan tak ke baaz un cheezon ko bhi chhod de jinhein woh halaal samajhta hai, is dar se ke kahin haraam na hon, taake woh us ke aur haraam ke darmiyan parda ban jaayen.',
@@ -175,7 +175,7 @@ async function open(auto) {
     </div>
     <div class="dw-foot">
       <button type="button" class="dw-lang" id="dw-lang">${esc(langName(lang()))} ▾</button>
-      <span class="dw-acts"><button type="button" class="ghost small" id="dw-next">${L('Another', 'كلمة أخرى')}</button><button type="button" class="primary small" id="dw-share">${L('Share', 'مشاركة')}</button></span>
+      <span class="dw-acts"><button type="button" class="ghost small" id="dw-next">${L('Another', 'كلمة أخرى')}</button><button type="button" class="ghost small" id="dw-studio">${L('To Studio', 'إلى الاستوديو')}</button><button type="button" class="primary small" id="dw-share">${L('Share', 'مشاركة')}</button></span>
     </div>
     ${auto ? `<button type="button" class="link fine dw-off" id="dw-off">${L('Don’t show this when I open the app', 'لا تُظهرها عند فتح التطبيق')}</button>` : ''}`;
   document.body.appendChild(d); d.showModal(); $('.dw-body', d).focus({ preventScroll: true });
@@ -184,6 +184,14 @@ async function open(auto) {
   $('#dw-next', d).onclick = () => { off++; open(false); };
   $('#dw-lang', d).onclick = () => langSheet(() => open(false));
   $('#dw-off', d)?.addEventListener('click', () => { store.set('dailyWord', false); d.close(); window.JundCal?.toast?.(L('Off. Find it any time in My worship.', 'أُوقفت. تجدها متى شئت في «عبادتي».'), 4000); });
+  // the word as a picture in Studio: the Arabic, its meaning in the reader's language, and where it is from
+  $('#dw-studio', d).onclick = () => {
+    d.close();
+    if (!window.JundStudio?.verse) { window.JundCal?.toast?.(L('Studio is not ready yet', 'الاستوديو غير جاهز بعد')); return; }
+    J.show('studio');
+    const sub = it.mean || '', ref = it.kind === 'verse' ? `سورة ${it.name} · ${arN(it.a)}` : `${it.by} · ${it.src}`;
+    setTimeout(() => window.JundStudio.verse({ text: it.ar, sub, ref, plain: it.kind !== 'verse' }), 60);
+  };
   $('#dw-share', d).onclick = async () => {
     if (it.kind === 'verse' && window.JundQuran?.shareSheet) { d.close(); await window.JundQuran.ready(); window.JundQuran.shareSheet(it.s, it.a); return; }
     const t = `${it.ar}\n— ${it.by}\n[${it.src}]${it.mean ? '\n\n' + it.mean : ''}\n\n${L('— via the Mustatar app', '— بواسطة تطبيق مستطر')}`;

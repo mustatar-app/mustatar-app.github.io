@@ -15,11 +15,6 @@ const MAX_FILE_SIZE_DOCUMENT = 50 * 1024 * 1024;  // 50 MB
 const MAX_FILE_SIZE_MEDIA = 150 * 1024 * 1024;   // 150 MB
 const MAX_FILES_COUNT = 8;
 
-const PRICES = { // USD per million tokens
-  'claude-opus-5-5': { in: 4, out: 20 },
-  'claude-sonnet-5-5': { in: 2, out: 10 },
-};
-const SAR = 3.75;
 
 /* ---------- small storage helpers ---------- */
 const store = {
@@ -52,116 +47,15 @@ const idb = (() => {
   };
 })();
 
-/* ---------- cloud copy in the private GitHub storage (the old way; used only when not signed in) ---------- */
-const ghCloud = (() => {
-  const repo = () => store.get('ghRepo', 'dawajund-1/jund-notes-data');
-  const token = () => store.get('ghKey', '');
-  const shas = () => store.get('ghShas', {});
-  const setSha = (id, sha) => { const m = shas(); if (sha) m[id] = sha; else delete m[id]; store.set('ghShas', m); };
-  const b64 = s => { const b = new TextEncoder().encode(s); let x = ''; for (let i = 0; i < b.length; i += 0x8000) x += String.fromCharCode(...b.subarray(i, i + 0x8000)); return btoa(x); };
-  const api = async (path, opts = {}) => {
-    const r = await fetch(`https://api.github.com/repos/${repo()}${path}`, {
-      ...opts,
-      headers: { 'Authorization': 'Bearer ' + token(), 'Accept': opts.raw ? 'application/vnd.github.raw+json' : 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', ...(opts.body ? { 'Content-Type': 'application/json' } : {}) },
-    });
-    return r;
-  };
-  let status = '';
-  const setStatus = t => { status = t; const el = $('#cloud-status'); if (el) el.textContent = t; };
-  const queue = []; let busy = false;
-  async function run() {
-    if (busy) return; busy = true;
-    while (queue.length) {
-      const job = queue.shift();
-      try { await job(); } catch { setStatus('⚠ Not saved to your storage yet; it will retry when the app is open with internet.'); store.set('ghDirty', true); }
-    }
-    busy = false;
-  }
-  async function putLesson(l) {
-    const path = `/contents/lessons/${l.id}.json`;
-    let sha = shas()[l.id];
-    const body = () => JSON.stringify({ message: `Save: ${l.subject?.name || ''} — ${l.unit || l.id}`, content: b64(JSON.stringify(l)), ...(sha ? { sha } : {}) });
-    let r = await api(path, { method: 'PUT', body: body() });
-    if (r.status === 409 || r.status === 422) { // our copy of the version was old: fetch the current one and retry once
-      const g = await api(path); if (g.ok) { sha = (await g.json()).sha; r = await api(path, { method: 'PUT', body: body() }); }
-    }
-    if (!r.ok) throw new Error(r.status);
-    setSha(l.id, (await r.json()).content.sha);
-    setStatus('☁ Saved in your private GitHub storage.');
-  }
-  return {
-    on: () => !!token(),
-    push(l) { if (!token()) return; queue.push(() => putLesson(l)); run(); },
-    remove(id) {
-      if (!token()) return;
-      queue.push(async () => {
-        const path = `/contents/lessons/${id}.json`;
-        let sha = shas()[id];
-        if (!sha) { const g = await api(path); if (!g.ok) return; sha = (await g.json()).sha; }
-        await api(path, { method: 'DELETE', body: JSON.stringify({ message: 'Delete lesson', sha }) });
-        setSha(id, null);
-      }); run();
-    },
-    // bring down lessons that are in the cloud but not on this phone (or changed elsewhere)
-    async pull() {
-      if (!token()) return 0;
-      const r = await api('/contents/lessons');
-      if (r.status === 404) return 0;
-      if (!r.ok) throw new Error(r.status);
-      const files = (await r.json()).filter(f => f.name.endsWith('.json'));
-      const known = shas(); let added = 0;
-      for (const f of files) {
-        const id = f.name.replace(/\.json$/, '');
-        if (known[id] === f.sha) continue;
-        const local = await idb.get(id).catch(() => null);
-        if (local && !known[id]) { setSha(id, f.sha); continue; }
-        const g = await api('/contents/lessons/' + f.name, { raw: true });
-        if (!g.ok) continue;
-        await idb.put(JSON.parse(await g.text()));
-        setSha(id, f.sha); added++;
-      }
-      // anything saved while offline goes up now
-      if (store.get('ghDirty')) {
-        store.set('ghDirty', false);
-        const all = await idb.all();
-        const k = shas();
-        all.filter(l => !k[l.id]).forEach(l => ghCloud.push(l));
-      }
-      setStatus('☁ In sync with your private GitHub storage.');
-      return added;
-    },
-    async test() {
-      const r = await api('');
-      if (r.status === 401) throw new Error('The key is not correct.');
-      if (r.status === 404) throw new Error('I could not find the jund-notes-data storage, or the key has no access to it.');
-      if (!r.ok) throw new Error('Error ' + r.status);
-      return true;
-    },
-    status: () => status,
-    // small app data files (calendar, saved texts) kept next to the lessons
-    async putData(name, obj) {
-      if (!token()) return;
-      const path = `/contents/data/${name}.json`, key = 'data:' + name;
-      let sha = shas()[key];
-      const body = () => JSON.stringify({ message: 'Save ' + name, content: b64(JSON.stringify(obj)), ...(sha ? { sha } : {}) });
-      let r = await api(path, { method: 'PUT', body: body() });
-      if (r.status === 409 || r.status === 422) { const g = await api(path); if (g.ok) { sha = (await g.json()).sha; r = await api(path, { method: 'PUT', body: body() }); } }
-      if (r.ok) setSha(key, (await r.json()).content.sha);
-    },
-    async getData(name) {
-      if (!token()) return null;
-      const r = await api(`/contents/data/${name}.json`, { raw: true });
-      if (!r.ok) return null;
-      try { return JSON.parse(await r.text()); } catch { return null; }
-    },
-  };
-})();
+// ask the browser to keep Mustatar's saved work (recordings, saved pieces, notes) even when the phone runs low on space
+try { navigator.storage?.persist?.().catch(() => {}); } catch {}
+
 /* ---------- your own private space on Mustatar's server (when signed in) ----------
    Every lesson and every piece of app data (calendar, habits, assistant…) is copied to the person's own
    private database. Changes wait on the phone until they reach the server, so nothing is lost offline,
    and changes made on other devices come down here. The newest change of each item wins. */
 const space = (() => {
-  const DATA_NAMES = ['calendar', 'habits', 'goals', 'hifz', 'studio', 'captions', 'assistant', 'me', 'quran'];
+  const DATA_NAMES = ['calendar', 'habits', 'goals', 'hifz', 'studio', 'captions', 'assistant', 'me'];   // Quran bookmarks: one item each (qmark:…, qlast)
   const MAX_ITEM = 1_900_000;
   const tok = () => store.get('mstToken', '');
   const pending = () => store.get('mstPending', {});         // id → { kind, updated, deleted }
@@ -240,6 +134,7 @@ const space = (() => {
           } else if (it.kind === 'data') {
             const v = it.deleted ? null : JSON.parse(it.data);
             store.set('mstData:' + it.id.slice(5), v);
+            window.dispatchEvent(new CustomEvent('mustatar-data', { detail: { name: it.id.slice(5), value: v } }));
             if (it.id === 'data:me' && v) { store.set('me', { ...store.get('me', {}), ...v.me }); store.set('tools', v.tools || {}); window.dispatchEvent(new Event('mustatar-profile')); }
           }
         }
@@ -265,9 +160,12 @@ const space = (() => {
       studio: { saved: now, list: store.get('studioSaved', []) }, captions: { saved: now, list: store.get('captions', []) },
       assistant: { saved: now, log: store.get('assistantLog', []).slice(-60) },
       me: { saved: now, me: store.get('me', {}), tools: store.get('tools', {}) },
-      quran: { saved: now, marks: store.get('quranMarks', {}), last: store.get('quranLast', null) },
     };
     for (const n of DATA_NAMES) if (store.get('mstData:' + n) == null) { store.set('mstData:' + n, snap[n]); m['data:' + n] = { kind: 'data', updated: now }; }
+    // Quran bookmarks and the reading place: each its own item, so two phones never undo each other
+    for (const [k, v] of Object.entries(store.get('quranMarks', {}) || {})) if (!seen.has('data:qmark:' + k)) { store.set('mstData:qmark:' + k, { k, ...v, t: v.t || now }); m['data:qmark:' + k] = { kind: 'data', updated: now }; }
+    if (store.get('quranLast', null) && !seen.has('data:qlast')) { store.set('mstData:qlast', store.get('quranLast')); m['data:qlast'] = { kind: 'data', updated: now }; }
+    store.set('quranMigrated', true);
     setPending(m);
     await flush();
   }
@@ -289,18 +187,17 @@ const space = (() => {
     status: () => status,
   };
 })();
-// the rest of the app talks to "cloud": the person's own space when signed in, otherwise the old GitHub copy
+// the rest of the app talks to "cloud": the person's own private space when signed in (otherwise the work stays on this phone)
 const cloud = {
-  on: () => space.on() || ghCloud.on(),
-  push: l => space.on() ? space.push(l) : ghCloud.push(l),
-  remove: id => space.on() ? space.remove(id) : ghCloud.remove(id),
+  on: () => space.on(),
+  push: l => space.push(l),
+  remove: id => space.remove(id),
   keep: (id, deleted) => space.on() && space.keep(id, deleted),
-  keepImg: (id, deleted) => space.on() && space.keepImg(id, deleted),   // a photo in My notes: its own item (each under 1 MB)   // My notes: one item per note in your private space
-  pull: () => space.on() ? space.pull() : ghCloud.pull(),
-  test: () => ghCloud.test(),
-  status: () => space.on() ? space.status() : ghCloud.status(),
-  putData: (n, o) => space.on() ? space.putData(n, o) : ghCloud.putData(n, o),
-  getData: n => space.on() ? space.getData(n) : ghCloud.getData(n),
+  keepImg: (id, deleted) => space.on() && space.keepImg(id, deleted),   // a photo in My notes: its own item (each under 1 MB)
+  pull: () => space.on() ? space.pull() : Promise.resolve(0),
+  status: () => space.status(),
+  putData: (n, o) => space.putData(n, o),
+  getData: n => space.getData(n),
 };
 window.addEventListener('online', () => { if (space.on()) space.flush().catch(() => {}); });
 window.addEventListener('mustatar-profile', () => { try { applyTools(); initMe(); } catch {} });
@@ -442,8 +339,7 @@ function show(name) {
   if (name === 'inbox') window.JundInbox?.open();
   if (name === 'assistant') window.JundAssistant?.open();
   if (name === 'me') window.JundNav?.me();
-  if (name === 'settings') { renderPaletteSettings(); renderSpend(); window.__syncEngine?.(); renderTools(); renderLearned(); }
-  if (name === 'new') $('#key-missing').hidden = engineKind() !== 'claude' || !!store.get('key');
+  if (name === 'settings') { renderPaletteSettings(); renderTools(); renderLearned(); }
   if (name === 'result') requestAnimationFrame(fitPages);
   window.scrollTo(0, 0);
 }
@@ -462,73 +358,6 @@ document.addEventListener('click', e => { const g = e.target.closest('[data-go]'
 
 /* ---------- settings ---------- */
 function initSettings() {
-  $('#api-key').value = store.get('key', '');
-  $('#model').value = store.get('model', 'claude-opus-5-5');
-  $('#model').onchange = () => store.set('model', $('#model').value);
-  $('#toggle-key').onclick = () => {
-    const i = $('#api-key'); i.type = i.type === 'password' ? 'text' : 'password';
-    $('#toggle-key').textContent = i.type === 'password' ? 'Show' : 'Hide';
-  };
-  $('#save-key').onclick = () => {
-    store.set('key', $('#api-key').value.trim());
-    $('#key-status').textContent = store.get('key') ? '✓ Key saved on this phone.' : 'Key removed.';
-  };
-  // which AI
-  const syncEngine = async () => {
-    const phone = engineKind() === 'phone';
-    $('#engine').value = engineKind(); $('#phone-size').value = phoneSize();
-    $('#phone-box').hidden = !phone; $('#claude-box').hidden = engineKind() !== 'claude';
-    if (phone) {
-      const sup = await window.LocalAI.support();
-      if (!sup.ok) { $('#phone-status').textContent = '✗ ' + sup.why; return; }
-      const have = await window.LocalAI.isDownloaded(phoneSize());
-      $('#phone-compat').checked = window.LocalAI.isCompat();
-      $('#phone-status').textContent = have ? '✓ The AI is on your phone and works without internet.' : `Not downloaded yet (${window.LocalAI.MODELS[phoneSize()].size}). Best on Wi-Fi.`;
-      $('#phone-download').hidden = have; $('#phone-remove').hidden = !have;
-    }
-  };
-  $('#engine').onchange = () => { store.set('engine2', $('#engine').value); syncEngine(); };
-  $('#phone-compat').onchange = () => { window.LocalAI.setCompat($('#phone-compat').checked); window.LocalAI.reset(); syncEngine(); };
-  $('#phone-size').onchange = () => { store.set('phoneSize', $('#phone-size').value); syncEngine(); };
-  $('#phone-download').onclick = async () => {
-    const st = $('#phone-status'); $('#phone-download').disabled = true;
-    try {
-      $('#phone-bar-wrap').hidden = false;
-      await window.LocalAI.load(phoneSize(), p => { st.textContent = progressText(p); setBar('#phone-bar-wrap', '#phone-bar', p.progress); });
-      $('#phone-bar-wrap').hidden = true;
-      st.textContent = '✓ Downloaded. The AI now works on your phone without internet.';
-    } catch (e) { st.textContent = '✗ ' + errText(e); $('#phone-bar-wrap').hidden = true; }
-    $('#phone-download').disabled = false; syncEngine();
-  };
-  $('#phone-remove').onclick = async () => {
-    const b = $('#phone-remove');
-    if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Tap again to remove it'; return; }
-    delete b.dataset.sure; b.textContent = 'Remove the AI from the phone';
-    try { await window.LocalAI.remove(phoneSize()); } catch {}
-    syncEngine();
-  };
-  $('#phone-test').onclick = async () => {
-    const out = $('#phone-test-out'); const b = $('#phone-test'); b.disabled = true;
-    try {
-      const sup = await window.LocalAI.support();
-      out.textContent = sup.ok ? `✓ This phone can run the AI${sup.f16 ? '' : ' (a little slower mode)'}.\nStarting…` : '✗ ' + sup.why;
-      if (!sup.ok) return;
-      $('#phone-bar-wrap').hidden = false;
-      const t0 = Date.now(); let t1 = 0;
-      const r = await window.LocalAI.generate({
-        size: phoneSize(), maxTokens: 200,
-        system: 'أجب بكائن JSON فقط.',
-        user: 'اكتب {"تعريف":"..."} فيه تعريف الحديث الصحيح في سطر واحد.',
-        onProgress: p => { out.textContent = progressText(p); setBar('#phone-bar-wrap', '#phone-bar', p.progress); },
-        onText: t => { t1 ||= Date.now(); out.textContent = 'Writing: ' + t; },
-      });
-      const secs = ((Date.now() - (t1 || t0)) / 1000).toFixed(1);
-      const words = r.text.split(/\s+/).length;
-      out.textContent = `✓ The AI works on your phone.\nAnswer: ${r.text}\nSpeed: about ${ar(Math.round(words / Math.max(0.5, secs) * 60))} words a minute.`;
-    } catch (e) { out.textContent = '✗ ' + errText(e); }
-    finally { b.disabled = false; $('#phone-bar-wrap').hidden = true; syncEngine(); }
-  };
-  window.__syncEngine = syncEngine;
   // appearance and defaults
   $('#ui-lang').value = window.ZadLang || 'en';
   $('#ui-lang').onchange = () => { store.set('uiLang', $('#ui-lang').value); location.reload(); };
@@ -699,100 +528,8 @@ function initSettings() {
   if (space.on()) space.pull().then(n => { if (n) renderLibrary(); }).catch(() => {});
 
   $('#server-check').onclick = checkServer;
-  $('#gh-key').value = store.get('ghKey', '');
-  $('#save-gh').onclick = async () => {
-    store.set('ghKey', $('#gh-key').value.trim());
-    const st = $('#gh-status');
-    if (!store.get('ghKey')) { st.textContent = 'Saving to your storage is off.'; return; }
-    st.textContent = 'Testing…';
-    try {
-      await cloud.test();
-      st.textContent = '✓ Connected. Uploading your lessons and fetching what is stored…';
-      const n = await cloud.pull();
-      const all = await idb.all(); const k = store.get('ghShas', {});
-      all.filter(l => !k[l.id]).forEach(l => cloud.push(l));
-      st.textContent = `✓ Connected to your private storage.${n ? ' Fetched ' + ar(n) + ' lessons.' : ''}`;
-    } catch (e) { st.textContent = '✗ ' + e.message; }
-  };
-  $('#test-key').onclick = async () => {
-    store.set('key', $('#api-key').value.trim());
-    $('#key-status').textContent = 'Testing…';
-    try {
-      const r = await callClaude({ system: 'أجب بكلمة واحدة.', messages: [{ role: 'user', content: 'قل: يعمل' }], maxTokens: 20, model: 'claude-sonnet-5-5' });
-      $('#key-status').textContent = '✓ The key works. (' + r.text.trim() + ')';
-    } catch (e) { $('#key-status').textContent = '✗ ' + e.message; }
-  };
-}
-function renderSpend() {
-  const s = store.get('spend', { usd: 0, runs: 0 });
-  $('#spend').textContent = s.runs
-    ? `About ${ar((s.usd * SAR).toFixed(2))} SAR over ${ar(s.runs)} runs.`
-    : 'Nothing yet.';
-}
-function addSpend(model, usage) {
-  const p = PRICES[model] || PRICES['claude-opus-5-5'];
-  const inTok = (usage.input_tokens || 0) + (usage.cache_creation_input_tokens || 0) * 1.25 + (usage.cache_read_input_tokens || 0) * 0.1;
-  const usd = (inTok * p.in + (usage.output_tokens || 0) * p.out) / 1e6;
-  const s = store.get('spend', { usd: 0, runs: 0 });
-  s.usd += usd; s.runs += 1; store.set('spend', s);
-  return usd;
 }
 
-/* ---------- the AI call (streamed) ---------- */
-async function callClaude({ system, messages, maxTokens = 32000, model, onText, signal }) {
-  const key = store.get('key');
-  if (!key) throw new Error('No key yet. Add it in Settings first.');
-  model ??= store.get('model', 'claude-opus-5-5');
-  let res;
-  try {
-    res = await fetch('https://api.anthropic.com/v1/messages', {
-      method: 'POST', signal,
-      headers: {
-        'content-type': 'application/json',
-        'x-api-key': key,
-        'anthropic-version': '2023-06-01',
-        'anthropic-dangerous-direct-browser-access': 'true',
-      },
-      body: JSON.stringify({
-        model, max_tokens: maxTokens, stream: true,
-        system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }],
-        messages,
-      }),
-    });
-  } catch (e) {
-    if (e.name === 'AbortError') throw e;
-    throw new Error('Could not connect. Check the internet and try again.');
-  }
-  if (!res.ok) {
-    let msg = '';
-    try { msg = (await res.json())?.error?.message || ''; } catch {}
-    if (res.status === 401) throw new Error('The key is not correct. Copy it again from console.anthropic.com and paste it in Settings.');
-    if (res.status === 400 && /credit|balance|billing/i.test(msg)) throw new Error('Your credit ran out. Add credit at console.anthropic.com → Billing.');
-    if (res.status === 429) throw new Error('Too many requests at once. Wait a minute and try again.');
-    if (res.status === 529 || res.status >= 500) throw new Error('The service is busy. Try again in a few minutes.');
-    throw new Error('Error (' + res.status + '): ' + msg);
-  }
-  const reader = res.body.getReader();
-  const dec = new TextDecoder();
-  let buf = '', text = '', usage = {}, stop = '';
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buf += dec.decode(value, { stream: true });
-    let i;
-    while ((i = buf.indexOf('\n')) >= 0) {
-      const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
-      if (!line.startsWith('data:')) continue;
-      let ev; try { ev = JSON.parse(line.slice(5)); } catch { continue; }
-      if (ev.type === 'message_start') Object.assign(usage, ev.message?.usage || {});
-      else if (ev.type === 'content_block_delta' && ev.delta?.type === 'text_delta') { text += ev.delta.text; onText?.(text); }
-      else if (ev.type === 'message_delta') { Object.assign(usage, ev.usage || {}); stop = ev.delta?.stop_reason || stop; }
-      else if (ev.type === 'error') throw new Error('The answer was cut off: ' + (ev.error?.message || ''));
-    }
-  }
-  const usd = addSpend(model, usage);
-  return { text, usage, usd, stop, model };
-}
 
 function parseJSON(text) {
   let t = String(text || '').replace(/```(?:json)?/gi, '').replace(/<think>[\s\S]*?<\/think>/g, '');
@@ -945,25 +682,13 @@ async function readStream(res, onText) {
   // a stream that closes without a finish reason was cut off (dropped connection, upstream error): never treat it as complete
   return { text, usd: 0, stop: stop === 'MAX_TOKENS' ? 'max_tokens' : stop || 'incomplete' };
 }
-// the strong AI: the free server, or Claude with the owner's own key
+// the strong AI on the app's server
 async function callBig({ system, messages, onText, signal, maxTokens, deep, studyNotes, preferBackup }) {
-  if (engineKind() === 'claude') return callClaude({ system, messages, onText, signal, maxTokens });
   // notes are worth the better model: they go to Claude (everyday chat does not)
   return callServer({ system, user: messages.map(m => m.content).join('\n\n'), onText, signal, maxTokens, deep, studyNotes, preferBackup, claude: true });
 }
 
-async function getJSON(text, signal) {
-  try { return parseJSON(text); }
-  catch (e) {
-    if (engineKind() !== 'claude') throw e;
-    // one repair attempt with the cheaper model
-    const r = await callClaude({
-      system: 'أنت مصلح JSON. أعد النص نفسه كائن JSON صالحًا فقط، دون تغيير أي محتوى، وأغلق ما لم يُغلق.',
-      messages: [{ role: 'user', content: text }], model: 'claude-sonnet-5-5', signal,
-    });
-    return parseJSON(r.text);
-  }
-}
+async function getJSON(text) { return parseJSON(text); }
 
 /* ---------- hearing: audio, video and YouTube → transcript ---------- */
 const cleanHeard = t => String(t || '').replace(/\[\[(NOSPEECH|END)\]\]/g, '').trim();
@@ -981,6 +706,57 @@ async function hearPiece(piece, signal, onText) {
   });
   return readStream(res, onText);
 }
+/* what has been heard of a recording is saved after every piece, so a failure, a closed app or a reload
+   carries on from the last good piece instead of starting again (small separate database: 'mustatar-heard') */
+const heardStore = (() => {
+  let dbp;
+  const open = () => dbp ??= new Promise((res, rej) => {
+    const r = indexedDB.open('mustatar-heard', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('ck');
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  });
+  const tx = async (mode, fn) => { const db = await open(); return new Promise((res, rej) => { const t = db.transaction('ck', mode); const q = fn(t.objectStore('ck')); t.oncomplete = () => res(q?.result); t.onerror = () => rej(t.error); }); };
+  return {
+    get: k => tx('readonly', o => o.get(k)).catch(() => null),
+    put: (k, v) => tx('readwrite', o => o.put(v, k)).catch(() => {}),
+    del: k => tx('readwrite', o => o.delete(k)).catch(() => {}),
+    keys: () => tx('readonly', o => o.getAllKeys()).catch(() => []),
+  };
+})();
+// the same recording gets the same key every time: the recorder's own session id, or the picked file's name, size and date
+const heardKey = item => item.file?._sid ? 'sid:' + item.file._sid
+  : item.file ? `f:${item.file.name}|${item.file.size}|${item.file.lastModified || 0}` : null;
+const PIECE_SEC = 60;   // one-minute pieces for every language (whole long recordings lose sentences)
+const sleep = (ms, signal) => new Promise((res, rej) => {
+  const t = setTimeout(res, ms);
+  signal?.addEventListener('abort', () => { clearTimeout(t); rej(signal.reason); }, { once: true });
+});
+// one piece, with patience: waits in line while the free service is full, retries anything else three times
+async function hearPieceSure(piece, signal, onStatus, pre) {
+  let tries = 0, waited = 0;
+  for (;;) {
+    try {
+      const r = await hearPiece(piece, signal, t => onStatus(`${pre}… ${ar(t.split(/\s+/).filter(Boolean).length)} words`));
+      // a piece whose answer was cut off is never kept as if it were complete
+      if (r.stop === 'incomplete') throw aiRetryError('ai_busy');
+      return r;
+    } catch (e) {
+      if (signal?.aborted || e.code === 'offline' || e.code === 'key' || e.code === 'quota') throw e;
+      if (e.code === 'rate' && waited < 3600) {
+        const sec = Math.min(Math.max(Number(e.retryAfter) || 30, 10), 900);
+        for (let left = sec; left > 0; left--) {
+          onStatus(window.ZadLang === 'ar' ? `${pre}… الخدمة المجانية مشغولة، في الانتظار (${ar(left)} ث)` : `${pre}… the free service is busy, waiting in line (${ar(left)} s)`);
+          await sleep(1000, signal);
+        }
+        waited += sec;
+        continue;
+      }
+      if (++tries >= 3) throw e;
+      onStatus(window.ZadLang === 'ar' ? `${pre}… لم ينجح، محاولة أخرى` : `${pre}… failed, trying again`);
+      await sleep(tries === 1 ? 3000 : 8000, signal);
+    }
+  }
+}
 // a whole audio or video file, piece by piece
 async function hearFile(item, signal, onStatus) {
   if (item.images) {
@@ -997,53 +773,51 @@ async function hearFile(item, signal, onStatus) {
   }
   window.JundPlan?.check('rec');   // Basic: one free hour a day of recordings into notes
   onStatus('Taking out the sound…');
-  const cut = sec => window.JundMedia.prepare(item.file, f => onStatus('Taking out the sound… ' + ar(Math.round(f * 100)) + '%'), signal, { pieceSec: sec });
-  let prep = await cut(60), recut = false;
+  const prep = await window.JundMedia.prepare(item.file, f => onStatus('Taking out the sound… ' + ar(Math.round(f * 100)) + '%'), signal, { pieceSec: PIECE_SEC });
   item.audio = prep.audio || null;
-  let out = [], timeline = [];
+  const n = prep.pieces.length, key = heardKey(item);
+  // what was heard before (same recording, same cutting): kept pieces are not sent again
+  let ck = key ? await heardStore.get(key) : null;
+  if (!ck || ck.n !== n || ck.sec !== PIECE_SEC) ck = { n, sec: PIECE_SEC, at: Date.now(), pieces: {} };
+  const before = Object.keys(ck.pieces).length;
+  if (before && before < n) onStatus(window.ZadLang === 'ar' ? `يكمل من حيث توقّف (${ar(before)} من ${ar(n)} جاهزة)…` : `Carrying on where it stopped (${ar(before)} of ${ar(n)} ready)…`);
   let lastSent = 0;
-  for (let i = 0; i < prep.pieces.length; i++) {
-    const pre = prep.pieces.length > 1 ? `Transcribing part ${ar(i + 1)} of ${ar(prep.pieces.length)}` : 'Transcribing';
+  for (let i = 0; i < n; i++) {
+    if (ck.pieces[i]) continue;
+    const pre = n > 1 ? `Transcribing part ${ar(i + 1)} of ${ar(n)}` : 'Transcribing';
     // the free hearing service takes about 20 pieces a minute: keep a short gap between pieces
     const gap = 3200 - (Date.now() - lastSent);
-    if (gap > 0 && i > 0) await new Promise(res => setTimeout(res, gap));
+    if (gap > 0 && lastSent) await sleep(gap, signal);
     lastSent = Date.now();
     onStatus(pre + '… (uploading the sound)');
-    let r, tries = 0, waited = 0;
-    for (;;) {
-      try {
-        r = await hearPiece(prep.pieces[i], signal, t => onStatus(`${pre}… ${ar(t.split(/\s+/).filter(Boolean).length)} words`));
-        break;
-      } catch (e) {
-        if (signal?.aborted || e.code === 'offline' || e.code === 'key' || e.code === 'quota') throw e;
-        // the free hearing services are full for the moment: wait in line (up to an hour in all), then carry on by itself
-        if (e.code === 'rate' && waited < 3600) {
-          const sec = Math.min(Math.max(Number(e.retryAfter) || 30, 10), 900);
-          for (let left = sec; left > 0; left--) {
-            onStatus(window.ZadLang === 'ar' ? `${pre}… الخدمة المجانية مشغولة، في الانتظار (${ar(left)} ث)` : `${pre}… the free service is busy, waiting in line (${ar(left)} s)`);
-            await new Promise((res, rej) => { const t = setTimeout(res, 1000); signal?.addEventListener('abort', () => { clearTimeout(t); rej(signal.reason); }, { once: true }); });
-          }
-          waited += sec;
-          continue;
-        }
-        if (++tries >= 2) throw e;
-        onStatus(pre + '… failed, trying again');
-      }
+    let r;
+    try { r = await hearPieceSure(prep.pieces[i], signal, onStatus, pre); }
+    catch (e) {
+      // what was heard stays saved: "Try again" carries on from this piece
+      if (!signal?.aborted && n > 1) e.stoppedAt = { at: i + 1, of: n };
+      throw e;
     }
-    // English is heard best in 2-minute pieces, Arabic in 1-minute ones: if the first minute is English, cut again
-    if (i === 0 && !recut && prep.pieces.length > 2 && langOf(r.text) === 'en') {
-      recut = true; prep = await cut(120); out = []; timeline = []; i = -1; continue;
-    }
-    out.push(cleanHeard(r.text));
-    // where each piece sits in the recording: the proof for each line, and how much was heard
-    const pc = prep.pieces[i], step = prep.pieces.length > 1 ? (recut ? 120 : 60) : 0;
-    timeline.push({ s: Math.round(pc.start ?? i * step), e: Math.round(pc.end ?? (i + 1) * step), t: out[out.length - 1] });
+    const pc = prep.pieces[i];
+    ck.pieces[i] = { t: cleanHeard(r.text), s: Math.round(pc.start ?? i * PIECE_SEC), e: Math.round(pc.end ?? (i + 1) * PIECE_SEC) };
+    ck.at = Date.now();
+    if (key) await heardStore.put(key, ck);
   }
+  // the pieces in order, with where each sits in the recording: the proof for each line, and how much was heard
+  const timeline = [];
+  for (let i = 0; i < n; i++) timeline.push({ s: ck.pieces[i].s, e: ck.pieces[i].e, t: ck.pieces[i].t });
   const total = prep.duration || timeline.at(-1)?.e || await secsOf(item.file);
   if (timeline.length && total) { timeline.at(-1).e = Math.max(timeline.at(-1).e, Math.round(total)); timeline[0].e ||= Math.round(total); }
   item.timeline = timeline;
-  item.heard = { total: Math.round(total || 0), speech: timeline.reduce((n, x) => n + (x.t ? x.e - x.s : 0), 0), pieces: timeline.length };
-  return out.filter(Boolean).join('\n\n');
+  item.heard = { total: Math.round(total || 0), speech: timeline.reduce((m, x) => m + (x.t ? x.e - x.s : 0), 0), pieces: timeline.length };
+  item.heardKey = key;
+  return timeline.map(x => x.t).filter(Boolean).join('\n\n');
+}
+// once the notes are saved, the saved pieces are no longer needed; old leftovers (30 days) go too
+async function forgetHeard(key) {
+  if (key) await heardStore.del(key);
+  try {
+    for (const k of await heardStore.keys()) { const v = await heardStore.get(k); if (v && Date.now() - (v.at || 0) > 30 * 864e5) await heardStore.del(k); }
+  } catch {}
 }
 // the length of an audio or video file, in seconds (0 if the phone cannot tell)
 function secsOf(file) {
@@ -1075,8 +849,14 @@ async function hearYouTube(item, signal, onStatus) {
     onStatus(pre + '…');
     let r;
     try {
-      const res = await serverFetch('/youtube', { method: 'POST', signal, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ url: item.yt, start, end }) });
-      r = await readStream(res, t => onStatus(`${pre}… ${ar(t.split(/\s+/).filter(Boolean).length)} words`));
+      // a part whose answer was cut off is asked again (twice at most), never kept half-heard
+      for (let tries = 0; ; tries++) {
+        const res = await serverFetch('/youtube', { method: 'POST', signal, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ url: item.yt, start, end }) });
+        r = await readStream(res, t => onStatus(`${pre}… ${ar(t.split(/\s+/).filter(Boolean).length)} words`));
+        if (r.stop !== 'incomplete') break;
+        if (tries >= 2) throw aiRetryError('ai_busy');
+        onStatus(pre + '… ' + (window.ZadLang === 'ar' ? 'انقطع، محاولة أخرى' : 'cut off, trying again'));
+      }
     } catch (e) {
       if (w > 0 && e.code === 'bad') break;  // asked past the end of the video
       if (e.code === 'bad') throw Object.assign(new Error('The AI could not open this video. It may be private, unlisted or blocked. Download it with Idarat al-Malafat, then share it to the app.'), { code: 'yt' });
@@ -1172,18 +952,10 @@ function errTextEn(e) {
 }
 
 /* ---------- which AI writes the notes ---------- */
-const engineKind = () => store.get('engine2', 'server');       // 'server' (free app server), 'phone' (on this phone, trial) or 'claude' (own key)
-const phoneSize = () => store.get('phoneSize', 'fast');
-function progressText(p) {
-  if (p.text === 'restart') return 'Restarting the AI in compatibility mode (downloads a compatible copy once)…';
-  const pct = Math.round((p.progress || 0) * 100);
-  return /fetch|download|param|cache/i.test(p.text || '') && pct < 100
-    ? `Downloading the AI to your phone (only once)… ${ar(pct)}%`
-    : `Getting the AI ready… ${ar(pct)}%`;
-}
+const engineKind = () => 'server';   // notes are always written on the app's server (the phone AI and own keys were removed)
 
 // cut a long text into parts the phone AI can read at once, on sentence ends
-function splitText(text, maxWords = (window.LocalAI?.isLite?.() ? 450 : 650)) {
+function splitText(text, maxWords = 650) {
   const units = text.split(/(?<=[.؟!؛\n])\s+/);
   const parts = []; let cur = [], n = 0;
   for (const u of units) {
@@ -1234,61 +1006,6 @@ function mergeParts(list) {
   return out;
 }
 
-async function writeOnPhone({ text, unit, sub, src, complete }, onStatus) {
-  const parts = splitText(text);
-  const results = []; let cut = false, partial = '';
-  const started = Date.now(); let firstPartStart = 0;
-  for (let i = 0; i < parts.length; i++) {
-    const t0 = Date.now(); if (i === 0) firstPartStart = t0;
-    const pre = parts.length > 1 ? `Part ${ar(i + 1)} of ${ar(parts.length)}: ` : '';
-    const expect = Math.max(250, parts[i].split(/\s+/).length * 0.55);
-    const eta = () => {
-      if (i === 0) return '';
-      const per = (t0 - firstPartStart) / i, left = Math.round(per * (parts.length - i) / 60000);
-      return left >= 1 ? `About ${ar(left)} min left` : 'Almost done';
-    };
-    const before = results.flatMap(r => (r.sections || []).map(s => s.heading)).filter(Boolean);
-    const user = `المادة: ${sub.name}${sub.book ? ' (الكتاب: ' + sub.book + ')' : ''}
-الدرس: ${unit}
-نوع النص: ${src.name}${parts.length > 1 ? `\nهذا الجزء ${i + 1} من ${parts.length} من الدرس نفسه.` : ''}${before.length ? '\nأقسام كُتبت من الأجزاء السابقة (لا تكررها، وإن أكملت أحدها فاستعمل العنوان نفسه): ' + before.join('، ') : ''}
-
-${src.ask}
-
-<<<النص
-${parts[i]}
-النص>>>`;
-    let r;
-    try {
-      r = await window.LocalAI.generate({
-        size: phoneSize(), system: window.JUND_METHOD_SMALL, user, signal: controller.signal,
-        onProgress: p => onStatus(pre + progressText(p), p.progress ?? null, 'download'),
-        onText: t => {
-          const w = t.split(/\s+/).length, s = Math.floor((Date.now() - t0) / 1000);
-          onStatus(`${pre}Writing on your phone… ${ar(w)} words — ${ar(Math.floor(s / 60))}:${ar(String(s % 60).padStart(2, '0'))}`,
-            (i + Math.min(0.95, w / expect)) / parts.length, 'write', eta());
-        },
-      });
-    } catch (e) {
-      if (complete || controller.signal.aborted || !results.length) throw e;
-      partial = `⚠ Stopped at part ${ar(i + 1)} of ${ar(parts.length)} (${errText(e).split('\n')[0]}). What was finished is saved; make the remaining pages on their own.`;
-      break;
-    }
-    if (cutOff(r.stop)) {
-      if (complete) throw new Error('The notes were incomplete. Try fewer pages at a time.');
-      cut = true;
-    }
-    try {
-      const part = parseJSON(r.text);
-      if (complete && !part?.sections?.length) throw new Error('No study notes were returned for this part.');
-      results.push(part);
-    } catch (e) {
-      if (complete) throw e;
-      results.push({ report: { maybe_wrong: [`Part ${ar(i + 1)} could not be read; make it again if something is missing.`] } });
-    }
-  }
-  return { notes: mergeParts(results), cut, partial };
-}
-
 /* ---------- making notes ---------- */
 let current = null;   // the open lesson
 let controller = null;
@@ -1330,7 +1047,7 @@ function renderPending() {
   $('#unit-wrap').hidden = pending.length > 1;
   const one = pending.length === 1 ? pending[0] : null;
   // minutes from any recording or file with words in it (a transcript, a Word file, a PDF…)
-  const tools = (p, i) => p.text && !p.busy && !p.bad ? `<div class="row-gap media-tools">
+  const tools = (p, i) => p.media && p.bad && !p.busy ? `<div class="row-gap media-tools"><button type="button" class="small" data-act="retry" data-i="${i}">${window.ZadLang === 'ar' ? (p.stoppedAt ? 'أكمل من حيث توقّف' : 'أعد المحاولة') : (p.stoppedAt ? 'Carry on from where it stopped' : 'Try again')}</button></div>` : p.text && !p.busy && !p.bad ? `<div class="row-gap media-tools">
       ${p.media ? `<button type="button" class="ghost small" data-act="script" data-i="${i}">Clean script</button>` : ''}
       <button type="button" class="ghost small" data-act="minutes" data-i="${i}">Meeting minutes</button>
       ${p.media ? `<button type="button" class="ghost small" data-act="savetxt" data-i="${i}">✓ Saved in Recordings</button>` : ''}
@@ -1664,7 +1381,10 @@ async function hearAll() {
         }
       } catch (e) {
         if (hearCtl.signal.aborted) { window.JundRecs?.finished(p, 'Stopped'); break; }
-        p.bad = true; p.status = '✗ ' + errText(e);
+        p.bad = true; p.stoppedAt = e.stoppedAt || null;
+        p.status = '✗ ' + errText(e) + (e.stoppedAt ? (window.ZadLang === 'ar'
+          ? ` — توقّف عند الجزء ${ar(e.stoppedAt.at)} من ${ar(e.stoppedAt.of)}؛ ما قبله محفوظ.`
+          : ` — stopped at part ${ar(e.stoppedAt.at)} of ${ar(e.stoppedAt.of)}; everything before it is saved.`) : '');
       } finally { p.busy = false; }
       window.JundRecs?.finished(p, p.bad ? p.status.replace(/^✗\s*/, '') : '');
       renderPending();
@@ -1715,6 +1435,7 @@ async function mediaAction(act, p) {
   if (act === 'listen') return listen(p);
   if (act === 'savetxt') return show('recordings');
   if (act === 'audio' && p.audio) return download(p.audio, safeName(p.unit) + (p.audio.type === 'audio/aac' ? '.aac' : (p.file?.name.match(/\.[^.]+$/)?.[0] || '.m4a')));
+  if (act === 'retry') { p.bad = false; p.status = ''; renderPending(); return hearAll(); }
   if (act === 'script') return makeScript(p);
   if (act === 'minutes') return makeScript(p, true);
 }
@@ -1818,8 +1539,13 @@ async function makeScript(p, minutes = false) {
   try {
     const parts = minutes ? [p.text] : splitText(p.text, 2500), done = [];
     for (let i = 0; i < parts.length; i++) {
-      const r = await callServer({ claude: minutes, system: (minutes ? MINUTES_RULES : SCRIPT_RULES)[lang] + (minutes && how ? `\n\n${lang === 'ar' ? 'طلب المستخدم لهذا المحضر (اتبعه)' : 'What the user wants for these minutes (follow it)'}: ${how}` : ''), user: parts[i], json: false, maxTokens: 30000,
+      let r;
+      for (let tries = 0; ; tries++) {   // a cut-off answer is written again, never kept half-done
+        r = await callServer({ claude: minutes, system: (minutes ? MINUTES_RULES : SCRIPT_RULES)[lang] + (minutes && how ? `\n\n${lang === 'ar' ? 'طلب المستخدم لهذا المحضر (اتبعه)' : 'What the user wants for these minutes (follow it)'}: ${how}` : ''), user: parts[i], json: false, maxTokens: 30000,
         onText: t => { out.value = [...done, t].join('\n\n'); $('#script-status').textContent = parts.length > 1 ? `Part ${ar(i + 1)} of ${ar(parts.length)}…` : 'Writing…'; } });
+        if (r.stop !== 'incomplete') break;
+        if (tries >= 1) throw aiRetryError('ai_busy');
+      }
       done.push(r.text.trim());
     }
     out.value = done.join('\n\n');
@@ -2034,7 +1760,7 @@ function fieldAndWords(en) {
 function myWords() { return String(store.get('myWords', '') || '').split(/[,،\n]/).map(x => x.trim()).filter(Boolean).slice(0, 60).join(', '); }
 
 const notesCheckpoints = new WeakMap();
-async function makeOne({ text, unit, sub, kind, lang, id, complete = false, sourceFile, sourceScope = '', timeline, heard, txid, yt }, onStatus) {
+async function makeOne({ text, unit, sub, kind, lang, id, complete = false, sourceFile, sourceScope = '', timeline, heard, txid, yt, heardKey }, onStatus) {
   lang ||= langOf(text);
   const en = lang === 'en';
   const desc = String(store.get('kindOther', '') || '').trim();
@@ -2043,11 +1769,7 @@ async function makeOne({ text, unit, sub, kind, lang, id, complete = false, sour
       : { name: 'المصدر', ask: `وصف المستخدم هذا المصدر بأنه: «${desc || 'مادة أخرى'}». افهمه على هذا الأساس (إن كان تفريغًا صوتيًا فتوقّع أخطاء سماع، وإن كان مكتوبًا فلا). اكتب منه الملف الدراسي والخريطة الذهنية وتقرير التحقق. التزم بما فيه ولا تضف:` })
     : (en ? SOURCE_TEXT_EN : SOURCE_TEXT)[kind] || (en ? SOURCE_TEXT_EN : SOURCE_TEXT).transcript;
   let notes, note;
-  if (engineKind() === 'phone') {
-    const r = await writeOnPhone({ text, unit, sub, src, complete }, onStatus);
-    notes = r.notes;
-    note = 'Ready. Written on your phone for free.' + (r.cut ? '\n⚠ One part ran long, so its end may be missing.' : '') + (r.partial ? '\n' + r.partial : '');
-  } else {
+  {
     const t0 = Date.now();
     const user = en ? `Subject: ${sub.name}${sub.book ? ' (book: ' + sub.book + ')' : ''}
 Lesson / unit: ${unit}
@@ -2078,7 +1800,7 @@ ${src.name}>>>`;
       ? `\n\nCOMPLETE COVERAGE: this is ${written ? 'written material' : 'a lesson'} the student must study in full. Cover every point${qCount > 5 ? ` and every one of the questions with its answer (there are about ${qCount}; keep their numbers, grouped by topic)` : ''}. Do not drop or shorten anything that carries information. These are full notes, not a "summary": never call the file or its sections a summary, even if the source calls itself one; the title is the topic itself. Think it through and plan the sections before writing.`
       : `\n\nالتغطية الكاملة: هذا ${written ? 'مصدر مكتوب' : 'درس'} سيذاكره الطالب كله. اشمل كل نقطة فيه${qCount > 5 ? `، وكل سؤال مع جوابه (عددها نحو ${qCount}؛ احفظ أرقامها ورتّبها في أبواب بحسب الموضوع)` : ''}. لا تحذف ولا تختصر شيئًا فيه علم. المطلوب ملاحظات كاملة لا «ملخص»: لا تسمِّ الملف ولا أقسامه «ملخصًا» ولو كان المصدر يسمّي نفسه كذلك؛ العنوان هو الموضوع نفسه (مثل: العقيدة الطحاوية). فكّر ورتّب الأقسام أولًا ثم اكتب.`;
     const words = text.split(/\s+/).filter(Boolean).length;
-    const parts = engineKind() === 'claude' || words <= 2200 ? [text] : splitText(text, 1600);
+    const parts = words <= 2200 ? [text] : splitText(text, 1600);
     const expect = Math.max(400, words * 0.8);
     let done = 0, documentGuide = '';
     const one = async (part, i, compact = false, signal = controller.signal, preferBackup = false) => {
@@ -2298,7 +2020,7 @@ ${src.name}>>>`;
       (notes.report ||= {}).inferred ||= [];
       notes.report.inferred.unshift(`Questions covered: about ${outQ} of ${qCount}.`);
     }
-    note = (engineKind() === 'claude' ? `Ready. Cost about ${ar((r.usd * SAR).toFixed(2))} SAR.` : 'Ready. Written for free on the app server.') + (cutOff(r.stop) ? '\n⚠ The text is very long, so it stopped before the end; the end may be missing. Split it in two.' : '');
+    note = 'Ready. Written on the app server.' + (cutOff(r.stop) ? '\n⚠ The text is very long, so it stopped before the end; the end may be missing. Split it in two.' : '');
   }
   if (Array.isArray(notes.appendix?.vocab) && notes.appendix.vocab.length) {
     const normalize = value => String(value ?? '').normalize('NFKC').toLowerCase()
@@ -2323,6 +2045,9 @@ ${src.name}>>>`;
     ...(timeline?.length ? { timeline, heard, txid, yt } : {}),
   };
   await saveLesson(lesson);
+  // the recording now has its notes: its sound may be cleared later (Recordings), and the saved pieces are no longer needed
+  if (txid) window.JundRecs?.linkNote?.(txid, lesson.id);
+  if (heardKey) forgetHeard(heardKey);
   if (complete && sourceFile) {
     notesCheckpoints.delete(sourceFile);
     const fingerprint = await pdfFingerprint(sourceFile);
@@ -2334,14 +2059,9 @@ ${src.name}>>>`;
 // Chat and New notes share the same generator and lesson storage.
 async function makeAttachmentNotes(files, onProgress, pageRanges = []) {
   if (controller) throw new Error('Mustatar is already making notes. Wait for them to finish.');
-  if (engineKind() === 'claude' && !store.get('key')) throw new Error('Add your Claude key in Settings before making notes.');
   controller = new AbortController();
   const lock = await keepAwake();
   try {
-    if (engineKind() === 'phone') {
-      const support = await window.LocalAI.support();
-      if (!support.ok) throw new Error(support.why);
-    }
     const results = [];
     for (const file of files) {
       const status = message => onProgress(file, message);
@@ -2375,7 +2095,6 @@ async function makeAttachmentNotes(files, onProgress, pageRanges = []) {
         }
         if (!text) throw new Error('No readable text was found in this file.');
         const lang = pickLang(text);
-        if (lang === 'en' && engineKind() === 'phone') throw new Error('Choose the app server in Settings to write English notes.');
         const unit = file.name.replace(/\.[^.]+$/, '') + (sourceScope ? ` (${lang === 'ar' ? 'ص' : 'pp.'} ${sourceScope})` : '');
         const sub = window.guessSubject?.(unit + ' ' + text.slice(0, 4000)) || { id: 'other:General', name: 'General' };
         phase = 'write';
@@ -2419,7 +2138,7 @@ function renderQueue(status) {
 }
 let queueBusy = false;
 async function processQueue() {
-  if (queueBusy || controller || !navigator.onLine || engineKind() === 'phone') return;
+  if (queueBusy || controller || !navigator.onLine) return;
   let q = queue.get(); if (!q.length) return;
   queueBusy = true; controller = new AbortController();
   const lock = await keepAwake();
@@ -2445,11 +2164,6 @@ addEventListener('online', () => setTimeout(() => { if (pending.some(x => x.medi
 $('#make').onclick = async () => {
   const err = $('#new-error'); err.hidden = true;
   if (controller) { err.textContent = 'Mustatar is already making notes. Wait for them to finish.'; err.hidden = false; return; }
-  if (engineKind() === 'claude' && !store.get('key')) { show('settings'); $('#key-status').textContent = 'Paste your key here first, then tap Save.'; return; }
-  if (engineKind() === 'phone') {
-    const sup = await window.LocalAI.support();
-    if (!sup.ok) { err.textContent = sup.why; err.hidden = false; return; }
-  }
   if (hearing()) { err.textContent = 'Wait until the transcription finishes (see ⏳ above), then tap again.'; err.hidden = false; return; }
   let sub = subjectInfo();
   const kind = $('#kind').value;
@@ -2457,33 +2171,18 @@ $('#make').onclick = async () => {
   // no subject chosen: find it from the text itself (so the file gets that subject's own colour)
   if (/^(General|Other subject)$/.test(sub.name)) { const g = window.guessSubject?.(($('#unit').value || '') + ' ' + jobs.map(j => (j.unit || '') + ' ' + (j.text || '').slice(0, 4000)).join(' ')); if (g) sub = { ...g, family: g.family }; }
   for (const j of jobs) j.lang = pickLang(j.text || '');
-  if (engineKind() === 'phone' && jobs.some(j => j.lang === 'en')) { err.textContent = 'English notes are written on the app server only. Change “Who writes the notes?” in Settings.'; err.hidden = false; return; }
   if (jobs.length === 1 && pending.length === 1 && $('#unit').value.trim()) jobs[0].unit = $('#unit').value.trim();
   for (const j of jobs) j.unit ||= 'Lesson of ' + new Date().toLocaleDateString('en-GB');
   if (jobs.some(j => j.bad)) { err.textContent = 'One of the files cannot be read (see ✗ above). Remove it with “Clear files” or choose another.'; err.hidden = false; return; }
   if (jobs.some(j => !j.pages && j.text.length < 200)) { err.textContent = 'The text is too short. Paste all of it or choose more pages.'; err.hidden = false; return; }
-  // long jobs on the phone: show the expected time and ask for a second tap
-  if (engineKind() === 'phone') {
-    const words = jobs.reduce((n, j) => n + j.text.split(/\s+/).filter(Boolean).length, 0);
-    const partsN = jobs.reduce((n, j) => n + splitText(j.text).length, 0);
-    const mins = Math.round(partsN * (phoneSize() === 'strong' ? 5 : 2.5));
-    const box = $('#confirm-long');
-    if (mins >= 15 && box.dataset.ok !== String(words)) {
-      box.innerHTML = `<b>⚠ This is a long text:</b> ${ar(words)} words in ${ar(partsN)} parts. On your phone it takes about <b>${ar(mins)} minutes</b>, with the app open and the screen on the whole time (best with the phone charging).<br>For a first try choose only 3–5 pages. To go ahead anyway, tap “Make notes” again.`;
-      box.hidden = false; box.dataset.ok = String(words);
-      box.scrollIntoView({ block: 'center' });
-      return;
-    }
-    box.hidden = true; delete box.dataset.ok;
-  }
-  if (engineKind() !== 'phone' && navigator.onLine === false) {
+  if (navigator.onLine === false) {
     if (jobs.some(pdfHasScans)) { err.textContent = 'Connect to the internet to read the scanned PDF pages.'; err.hidden = false; return; }
     try { const ids = []; for (const j of jobs) ids.push(await saveDraft(j, sub, kind)); enqueue(jobs, sub, kind, ids); } catch (e) { err.textContent = e.message; err.hidden = false; return; }
     pending = []; renderPending(); $('#transcript').value = ''; $('#unit').value = ''; countWords();
     err.textContent = 'No internet right now. A quick draft is saved in the Library, and the full notes are written automatically when you are back online.'; err.hidden = false;
     return;
   }
-  if (engineKind() !== 'phone') {
+  {
     const files = jobs.filter(j => !j.media && !j.images).length;   // recordings, videos and photos were counted when heard or read
     if (files) {
       if (window.JundPlan && window.JundPlan.left('text') < files) { err.textContent = window.JundPlan.left('text') ? (window.ZadLang === 'ar' ? `بقي لك هذا الشهر ${ar(window.JundPlan.left('text'))} ملفات مجانية؛ اختر عددًا أقل.` : `You have ${ar(window.JundPlan.left('text'))} free files left this month; choose fewer.`) : (() => { try { window.JundPlan.check('text'); } catch (e) { return e.message; } })(); err.hidden = false; return; }
@@ -2519,7 +2218,6 @@ $('#make').onclick = async () => {
           job.text = await readPdfSource(job, controller.signal, status);
           if (!job.text) throw new Error('No readable text was found on the selected PDF pages.');
           job.lang = pickLang(job.text);
-          if (engineKind() === 'phone' && job.lang === 'en') throw new Error('Choose the app server in Settings to write English notes.');
         }
         let lessonSubject = sub;
         if (job.pages && /^(General|Other subject)$/.test(sub.name)) {
@@ -2936,44 +2634,6 @@ h1,h2,h3{color:#14213d} table{border-collapse:collapse;width:100%} td,th{border:
 };
 
 /* ---------- chat: edits and questions ---------- */
-// On the phone the AI sees only the sections it needs, so even long lessons fit.
-async function editOnPhone(ask) {
-  const secs = current.notes.sections || [];
-  const words = norm(ask).split(' ').filter(w => w.length > 2);
-  let pick = secs.map((s, i) => i).filter(i => words.some(w => norm(secs[i].heading).includes(w)));
-  const sizeOf = list => JSON.stringify(list.map(i => secs[i])).length;
-  if (!pick.length) pick = secs.map((s, i) => i);
-  while (pick.length > 1 && sizeOf(pick) > 9000) pick.pop();
-  const user = `المادة: ${current.subject.name} — ${current.unit}
-كل عناوين الأقسام: ${secs.map((s, i) => i + '. ' + s.heading).join(' | ')}
-
-الأقسام المرسلة للتعديل:
-${JSON.stringify(pick.map(i => ({ i, heading: secs[i].heading, blocks: secs[i].blocks })))}
-
-طلب الطالب: ${ask}`;
-  const r = await window.LocalAI.generate({
-    size: phoneSize(), system: window.JUND_EDIT_SMALL + '\n\nأنواع الكتل كما في هذا الدليل:\n' + window.JUND_METHOD_SMALL.split('أنواع الكتل في blocks:')[1].split('أعد هذا الشكل فقط:')[0],
-    user, maxTokens: 3000,
-    onProgress: p => { $('#chat-progress-text').textContent = progressText(p); },
-    onText: t => { $('#chat-progress-text').textContent = `Editing on your phone… ${ar(t.split(/\s+/).length)} words`; },
-  });
-  let out; try { out = parseJSON(r.text); } catch { throw new Error('The answer came back messy. Ask again in clearer words.'); }
-  if (!out.no_change && Array.isArray(out.changed)) {
-    for (const c of out.changed) {
-      if (c.i >= 0 && c.i < secs.length) {
-        if (Array.isArray(c.blocks) && !c.blocks.length) secs[c.i] = null;
-        else secs[c.i] = { heading: c.heading || secs[c.i].heading, blocks: c.blocks || secs[c.i].blocks };
-      } else if (c.blocks?.length) secs.push({ heading: c.heading || '', blocks: c.blocks });
-    }
-    current.notes.sections = secs.filter(Boolean);
-    try { await window.Mushaf.check(current.notes); } catch {}
-  }
-  current.chat.push({ who: 'ai', text: out.reply || (out.no_change ? 'Done.' : 'Changed.') });
-  await saveLesson(current);
-  await openLesson(current);
-  $('.chat').scrollIntoView({ block: 'end' });
-}
-
 function renderChat() {
   $('#chat-log').innerHTML = (current.chat || []).map(m => `<div class="msg ${m.who}">${esc(m.text)}</div>`).join('');
 }
@@ -2990,12 +2650,6 @@ $('#chat-send').onclick = async () => {
   if (attName) {
     try { extra = await window.JundAttach.chatExtract(t => { $('#chat-progress-text').textContent = t; }); }
     catch (e) { current.chat.push({ who: 'ai', text: '✗ ' + errText(e) }); renderChat(); lock?.release?.(); $('#chat-send').disabled = false; $('#chat-progress').hidden = true; return; }
-  }
-  if (engineKind() === 'phone') {
-    try { await editOnPhone(ask + extra); }
-    catch (e) { current.chat.push({ who: 'ai', text: '✗ ' + e.message }); renderChat(); }
-    finally { lock?.release?.(); $('#chat-send').disabled = false; $('#chat-progress').hidden = true; }
-    return;
   }
   try {
     const history = current.chat.slice(-9, -1).map(m => (m.who === 'me' ? 'الطالب: ' : 'أنت: ') + m.text).join('\n');
@@ -3018,7 +2672,7 @@ ${history ? 'ما سبق في المحادثة:\n' + history + '\n\n' : ''}طل�
       onText: t => { $('#chat-progress-text').textContent = `Working… ${ar(t.split(/\s+/).length)} words`; },
     });
     const out = await getJSON(r.text);
-    const cost = engineKind() === 'claude' ? ` (${ar((r.usd * SAR).toFixed(2))} SAR)` : '';
+    const cost = '';
     if (out.no_change || !out.sections) {
       current.chat.push({ who: 'ai', text: (out.reply || 'Done.') + cost });
     } else {

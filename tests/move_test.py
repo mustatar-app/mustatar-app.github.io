@@ -3,7 +3,7 @@
 1. Moving to the new address: the old address (mustatar-app.github.io) and the new one
    (mustatar.dawajund.workers.dev) are both served from this folder. A phone has a note and a habit at the
    old address; "Move my notes" must carry them to the new address.
-2. Recordings: the sound is deleted as soon as the text is ready, unless "Keep the audio" is ticked.
+2. Recordings: the sound is kept until its notes are saved (never after only a transcript), then 7 days, unless "Keep the audio" is ticked.
 3. The privacy page opens, in English and Arabic.
 
 Run:  python3 tests/move_test.py
@@ -77,16 +77,26 @@ async def main():
         check(any(h.get("name") == "Water 2.5 L" for h in habits), "the habits and settings are at the new address")
         check(await new.evaluate("!document.querySelector('.move-banner #move-go')"), "the new address does not ask to move")
 
-        # recordings: the sound goes as soon as the text is ready
+        # recordings: the sound stays until the notes are saved, then 7 days; then it goes and the text stays
         page = new
         r1 = await page.evaluate("""(async () => {
             const audio = new Blob([new Uint8Array(1000)], { type: 'audio/mpeg' });
             const p = { txid: 'tx-test-1', unit: 'Test meeting', file: new File([audio], 'a.mp3', { type: 'audio/mpeg' }) };
             await JundRecs.started(p); await JundRecs.finished({ ...p, text: 'Launch on Friday.' }, '');
             const db = await new Promise(r => { const q = indexedDB.open('mustatar-tx', 1); q.onsuccess = () => r(q.result); });
-            return await new Promise(r => { const g = db.transaction('items').objectStore('items').get('tx-test-1'); g.onsuccess = () => r({ audio: !!g.result.audio, gone: !!g.result.audioGone, text: g.result.text }); });
+            const get = () => new Promise(r => { const g = db.transaction('items').objectStore('items').get('tx-test-1'); g.onsuccess = () => r(g.result); });
+            const afterText = !!(await get()).audio;
+            await JundRecs.linkNote('tx-test-1', 'L1');
+            const afterNotes = !!(await get()).audio;
+            // eight days after the notes were saved
+            const it = await get(); it.noted = Date.now() - 8 * 864e5;
+            await new Promise(r => { const t = db.transaction('items', 'readwrite'); t.objectStore('items').put(it); t.oncomplete = r; });
+            JundRecs.open(); await new Promise(r => setTimeout(r, 400));
+            const g = await get();
+            return { afterText, afterNotes, audio: !!g.audio, gone: !!g.audioGone, text: g.text };
         })()""")
-        check(r1["text"] == "Launch on Friday." and not r1["audio"] and r1["gone"], "a recording's sound is deleted once its text is ready, and the text is kept")
+        check(r1["afterText"] and r1["afterNotes"], "the sound is kept after the transcript and while its notes are new")
+        check(r1["text"] == "Launch on Friday." and not r1["audio"] and r1["gone"], "7 days after the notes, the sound is deleted and the text is kept")
         r2 = await page.evaluate("""(async () => {
             const audio = new Blob([new Uint8Array(1000)], { type: 'audio/mpeg' });
             const p = { txid: 'tx-test-2', unit: 'Keep this one', file: new File([audio], 'b.mp3', { type: 'audio/mpeg' }) };
@@ -103,7 +113,7 @@ async def main():
         priv = await ctx.new_page()
         await priv.goto(NEW + "/privacy.html", wait_until="load")
         t = await priv.evaluate("document.body.innerText")
-        check("deleted as soon as the text is ready" in t and "الخصوصية" in t, "the privacy page opens, in English and Arabic")
+        check("7 more days" in t and "الخصوصية" in t, "the privacy page opens, in English and Arabic")
         check(not errors, "no errors: " + "; ".join(errors[:3]))
         await browser.close()
 

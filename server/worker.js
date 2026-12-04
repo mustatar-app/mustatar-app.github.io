@@ -10,7 +10,7 @@
 //   POST /ask-file    a question about one attached file (inline JSON or binary multipart)
 //   POST /ask-voice   a short spoken question (+ the file being discussed) → what was heard and the answer
 
-import { UserSpace, Accounts, accountRoutes } from './space.js';
+import { UserSpace, Accounts, accountRoutes, aiGate, claudeAllowed } from './space.js';
 import { SharedNote, shareRoutes } from './share.js';
 import { linkRoute } from './link.js';
 import * as AI from './engine.js';
@@ -57,7 +57,7 @@ function cors(origin) {
   return {
     'Access-Control-Allow-Origin': ok ? origin : ALLOWED[0],
     'Access-Control-Allow-Methods': 'POST, GET, PUT, DELETE, OPTIONS',
-    'Access-Control-Allow-Headers': 'content-type, authorization, x-mst-stream, x-edit-key',
+    'Access-Control-Allow-Headers': 'content-type, authorization, x-mst-stream, x-edit-key, x-mst-device',
     'Access-Control-Max-Age': '86400',
     'Vary': 'Origin',
   };
@@ -234,7 +234,7 @@ async function readPages(req, env, h, ctx) {
 }
 
 /* ----- a question about one attached file (photo, PDF, recording, video or text) ----- */
-async function askFile(req, env, h, ctx, direct) {
+async function askFile(req, env, h, ctx, direct, mayClaude = async () => false) {
   try {
     let b, blob, mime;
     if ((req.headers.get('content-type') || '').startsWith('multipart/form-data')) {
@@ -258,7 +258,7 @@ async function askFile(req, env, h, ctx, direct) {
     if (!ATTACHMENT_MIME.test(mime)) return json({ error: 'Unsupported file type', code: 'bad' }, 400, h);
     if (blob.size > (mime === 'application/pdf' ? MAX_PDF : MAX_FILE)) return json({ error: 'Upload too large', code: 'toolong' }, 413, h);
     const name = String(b.name || blob.name || 'file').slice(0, 80);
-    const ask = { system: String(b.system || ''), json: !!b.json, maxTokens: Math.min(Number(b.maxTokens) || 8000, 16000), prefer: 'cf', direct, claude: b.assistant === true };
+    const ask = { system: String(b.system || ''), json: !!b.json, maxTokens: Math.min(Number(b.maxTokens) || 8000, 16000), prefer: 'cf', direct, claude: await mayClaude(b.assistant) };
     const question = String(b.user || 'Describe this file.').slice(0, 300000);
     if (mime.startsWith('image/')) return AI.talk(env, ctx, h, { ...ask, user: question, images: [{ mime, data: b64(await blob.arrayBuffer()) }] });
     let content = '';
@@ -345,7 +345,7 @@ async function pushRoutes(req, env, h, path, url) {
 }
 /* ---------- a daily ceiling on paid work (web searches), so a mistake or abuse cannot empty the credit ---------- */
 async function spend(env, kind, max) {
-  if (!env.PUSH) return true;
+  if (!env.PUSH) return false;   // no counter → no paid web searches (never uncapped)
   const k = `cap:${kind}:${new Date().toISOString().slice(0, 10)}`;
   const n = Number(await env.PUSH.get(k)) || 0;
   if (n >= max) return false;
@@ -405,7 +405,7 @@ async function runWatches(env) {
     let changed = false;
     for (const w of rec.watches) {
       if (budget <= 0 || w.next > Date.now()) continue;
-      if (!await spend(env, 'watch', 300)) { budget = 0; break; }
+      if (!await spend(env, 'watch', 100)) { budget = 0; break; }
       budget--; changed = true;
       w.next = Date.now() + w.every * 3600e3; w.checks = (w.checks || 0) + 1;
       const r = await AI.research(env, { question: w.q + (w.what ? `\nWhat counts as news for him: ${w.what}` : ''), lang: w.lang, previous: w.last, json: true, maxUses: 3 });
@@ -570,11 +570,22 @@ export default {
     if (req.method === 'GET' && /^\/ics\/[a-f0-9]{16,64}\.ics$/.test(path)) return icsFeed(env, path.slice(5, -4));
     if (origin && h['Access-Control-Allow-Origin'] !== origin) return json({ error: 'forbidden' }, 403, h);
 
+    /* ----- the AI: every use is counted against a fair daily allowance (per person, or per phone and internet address
+       without an account), so nobody can use up everyone's free AI; Claude only for signed-in people (decided here) ----- */
+    const AI_KIND = { '/transcribe': 'hear', '/write': 'write', '/ask-file': 'write', '/ask-voice': 'talk', '/read-pages': 'read', '/research': 'research', '/youtube': 'yt', '/link': 'link' };
+    let who = null;
+    if (AI_KIND[path] && req.method !== 'OPTIONS') {
+      const g = await aiGate(req, env, AI_KIND[path]);
+      if (!g.ok) return json({ error: g.error, code: g.code }, g.status, h);
+      who = g.user || null;
+    }
+    const mayClaude = async asked => asked === true && await claudeAllowed(env, who);
+
     /* ----- look something up on the web now (prices, offers, places, news) ----- */
     if (path === '/research' && req.method === 'POST') {
       const b = await req.json().catch(() => ({}));
       const q = String(b.q || '').trim().slice(0, 600); if (!q) return json({ error: 'empty', code: 'bad' }, 400, h);
-      if (!await spend(env, 'research', 400)) return json({ error: 'Daily web search limit reached. Try again tomorrow.', code: 'limit' }, 429, h);
+      if (!await spend(env, 'research', 150)) return json({ error: 'Daily web search limit reached. Try again tomorrow.', code: 'limit' }, 429, h);
       const r = await AI.research(env, { question: q, lang: b.lang === 'en' ? 'en' : 'ar', context: String(b.context || '').slice(0, 4000) });
       if (!r.ok) return json({ error: r.code === 'noclaude' ? 'Web search needs the Claude key.' : 'The web search did not answer. Try again.', code: r.code || 'ai_busy', detail: r.detail }, r.code === 'noclaude' ? 501 : 502, h);
       return json({ text: r.text, sources: r.sources, searches: r.searches }, 200, h);
@@ -697,7 +708,7 @@ export default {
     }
 
     /* ----- a question about one attached file ----- */
-    if (path === '/ask-file') return askFile(req, env, h, ctx, direct);
+    if (path === '/ask-file') return askFile(req, env, h, ctx, direct, mayClaude);
     if (path === '/read-pages') return readPages(req, env, h, ctx);
 
     /* ----- a short spoken question → what was heard + the answer (voice) ----- */
@@ -728,7 +739,7 @@ export default {
       const structured = studyNotes === true && wantJson;
       const fullSystem = structured ? (system + '\n\n' + NOTE_SHAPE).trim() : assistant === true ? system : (system + '\n\n' + CLAUDE_NOTE_FORMAT).trim();
       // Claude is asked for by name only for notes and meeting minutes (and the assistant when it writes minutes)
-      return AI.talk(env, ctx, h, { system: fullSystem, user, json: !!wantJson, maxTokens, prefer: assistant === true ? 'groq' : 'cf', direct, claude: claude === true });
+      return AI.talk(env, ctx, h, { system: fullSystem, user, json: !!wantJson, maxTokens, prefer: assistant === true ? 'groq' : 'cf', direct, claude: await mayClaude(claude) });
     }
 
     /* ----- an audio piece → its transcript; a photo of a page → its text ----- */

@@ -1686,6 +1686,13 @@ async function addFiles(files) {
   const sync = () => { w.hidden = k.value !== 'other'; };
   k.addEventListener('change', sync); sync();
   o.value = store.get('kindOther', ''); o.oninput = () => store.set('kindOther', o.value);
+  // the person's own request for the notes: kept for next time only when "Use this every time" is ticked
+  { const h = $('#notes-how'), k = $('#notes-how-keep');
+    if (h && k) {
+      h.value = store.get('notesHow', '') || ''; k.checked = !!store.get('notesHow', '');
+      const save = () => store.set('notesHow', k.checked ? h.value.trim() : '');
+      k.onchange = save; h.addEventListener('change', () => { if (k.checked) save(); });
+    } }
   for (const [id, key] of [['auto-correct', 'autoCorrect'], ['auto-make', 'autoMake']]) {
     const c = $('#' + id); c.checked = store.get(key, true) !== false; c.onchange = () => store.set(key, c.checked);
   }
@@ -1757,6 +1764,13 @@ function fieldAndWords(en) {
   return (f ? '\n' + f[en ? 0 : 1] : '')
     + (w ? '\n' + (en ? `The person's own words (names and terms; a transcript may have misheard them — spell them exactly like this): ${w}` : `كلمات الشخص الخاصة (أسماء ومصطلحات؛ قد يكون التفريغ أخطأ في سماعها — اكتبها هكذا تمامًا): ${w}`) : '');
 }
+// the person's own request for the notes (shorter, other shape, extra parts…): it wins over the usual method
+function notesHow() { const el = $('#notes-how'); return String(window.__notesAsk || (el && el.value.trim()) || store.get('notesHow', '') || '').trim().slice(0, 600); }
+function howLine(en) {
+  const h = notesHow(); if (!h) return '';
+  return en ? `\n\nTHE PERSON'S OWN REQUEST FOR THESE NOTES — follow it. Where it differs from the usual method above (length, shape, what to include or leave out, language level), the request wins: ${h}`
+    : `\n\nطلب الشخص لهذه الملاحظات — اتّبعه. وإذا خالف الطريقة المعتادة أعلاه (الطول أو الشكل أو ما يُذكر وما يُترك أو مستوى اللغة) فطلبه هو المقدَّم: ${h}`;
+}
 function myWords() { return String(store.get('myWords', '') || '').split(/[,،\n]/).map(x => x.trim()).filter(Boolean).slice(0, 60).join(', '); }
 
 const notesCheckpoints = new WeakMap();
@@ -1814,7 +1828,7 @@ ${src.name}>>>`;
         : '\n\nأعد الأقسام الدراسية كاملة في نقاط موجزة. احفظ كل معلومة واقتباس وشرط واستثناء من المصدر. احذف الإضافات الاختيارية التي تكرر ما في الأقسام.') : '';
       const r = await callBig({
         system: en ? window.JUND_METHOD_EN : window.JUND_METHOD,
-        messages: [{ role: 'user', content: msg + full(countQuestions(part)) + head + studyGuide + documentGuide + recovery }], deep: true, studyNotes: complete,
+        messages: [{ role: 'user', content: msg + full(countQuestions(part)) + head + studyGuide + documentGuide + recovery + howLine(en) }], deep: true, studyNotes: complete,
         // The model also spends this budget on thinking, even for a short scan.
         maxTokens: complete && engineKind() === 'server' ? (compact ? 30000 : 24000) : undefined,
         signal, preferBackup,

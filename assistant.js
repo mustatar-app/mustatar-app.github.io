@@ -800,7 +800,11 @@ async function send({ retryNotes = false } = {}) {
       store.set('chatId', chatId);
       store.set('assistantLog', log.slice(-60));
       st = S.start(ar ? 'إعداد الملاحظات الدراسية' : 'Making study notes');
-      const results = await J.makeAttachmentNotes(sources, (file, status) => S.note(st, `${file.name} · ${status}`), pages.ranges);
+      // what he wrote with the file (shorter, only the rules, add questions…) shapes these notes
+      window.__notesAsk = String(noteRequest || '').trim();
+      let results;
+      try { results = await J.makeAttachmentNotes(sources, (file, status) => S.note(st, `${file.name} · ${status}`), pages.ranges); }
+      finally { window.__notesAsk = ''; }
       const saved = results.filter(result => result.lesson);
       const failed = results.filter(result => result.error);
       if (saved.length) {

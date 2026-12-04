@@ -2889,3 +2889,21 @@ dialog.dw::backdrop { background: rgb(5 8 18 / .55); }
 .dw-off { align-self: center; color: var(--ink-3, var(--muted)); }
 .wl-rl .chip.on, .wl-int .chip.on { border-color: var(--saffron, #E9A23B); }
 dialog.dw .dw-body:focus, dialog.dw .dw-body:focus-visible { outline: none !important; }
+
+/* Quran bookmarks: ribbons that mark where you stopped, the reading history, verses into My notes */
+.q-rib-row { display: flex; align-items: center; gap: 4px; border-bottom: 1px solid var(--line); }
+.q-rib-row .q-row { flex: 1; min-width: 0; border-bottom: 0; }
+.q-rib-ic { display: inline-grid; place-items: center; width: 36px; flex: none; }
+.q-rib-at { display: block; color: var(--ink-2, var(--muted)); }
+.q-rib-more { flex: none; opacity: .7; }
+.q-rib-new { display: block; margin: 10px 4px 4px; font-weight: 600; }
+.q-rib-on { display: inline-block; vertical-align: -2px; margin-inline: 2px; line-height: 0; }
+.q-rib-cols { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.q-rib-cols > span:last-child { display: flex; gap: 8px; flex-wrap: wrap; }
+.q-rib-cols button { width: 28px; height: 28px; border-radius: 50%; border: 2px solid transparent; background: var(--c); padding: 0; }
+.q-rib-cols button.on { border-color: var(--ink); box-shadow: 0 0 0 2px var(--bg) inset; }
+.q-rib-pick { display: flex; align-items: center; gap: 8px; }
+.q-rib-pick small { display: block; }
+.q-sh-btns { display: flex; gap: 8px; }
+.q-sh-btns .q-ls-go { flex: 1; }
+.q-opts .danger, b.danger { color: #C0392B; }

@@ -26,6 +26,7 @@ TRANSCRIPT = ("Today's meeting. We decided to launch on Friday and to invite the
               "اتفقنا على إطلاق النسخة الأولى يوم الجمعة. The action: send the meeting minutes by Friday. ") * 6
 
 
+SENT = []   # every AI request the app sent (to check what it asked for)
 async def fake_server(route):
     req = route.request
     cors = {"access-control-allow-origin": BASE.rstrip("/"), "access-control-allow-headers": "content-type, x-mst-stream, authorization"}
@@ -41,6 +42,7 @@ async def fake_server(route):
         b = json.loads(req.post_data or "{}")
     except Exception:
         b = {}
+    SENT.append(json.dumps(b, ensure_ascii=False))
     text = json.dumps(NOTE, ensure_ascii=False) if b.get("json", True) else "Done."
     half = len(text) // 2
     if req.headers.get("x-mst-stream") == "openai":
@@ -95,6 +97,7 @@ async def main():
         await page.fill("#custom-subject", "Meetings")
         await page.fill("#transcript", TRANSCRIPT)
         await page.fill("#unit", "Weekly meeting")
+        await page.fill("#notes-how", "Make it very short: only the decisions")
         await page.click("#make")
         saved = 0
         for _ in range(40):
@@ -103,6 +106,7 @@ async def main():
             if saved and saved > 0:
                 break
         check(saved and saved > 0, "a transcript becomes a saved note")
+        check(any("Make it very short: only the decisions" in x and "the request wins" in x for x in SENT), "the person's own request for the notes is sent, and it wins over the usual style")
 
         # the app offers the tasks it found in the note; accept them
         offered = False

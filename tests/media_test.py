@@ -67,8 +67,8 @@ async def main():
                 if bad: print("   ffmpeg:", bad[:200])
             check(r and all(p["mime"] == "audio/mp4" for p in r), f"{name}: pieces are M4A ({len(r)} pieces)")
             check(all("mp4" in f and not bad for f, _, bad in secs) and all(d > 90 for _, d, _ in secs[:-1]) and abs(sum(d for _, d, _ in secs) - 420) < 3, f"{name}: every piece is a clean M4A and together they cover the whole 7 minutes {[d for _, d, _ in secs]}")
-        # the app: Arabic speech keeps 1-minute pieces; if the first minute is English it cuts again into 2-minute pieces
-        for lang, said, want in (("ar", "قال الشيخ إن العلم نور يهدي به الله من يشاء من عباده", 7), ("en", "The teacher said that knowledge is a light that guides the people who look for it", 1 + 4)):
+        # the app: 1-minute pieces for every language (no second cut for English: it doubled the work)
+        for lang, said, want in (("ar", "قال الشيخ إن العلم نور يهدي به الله من يشاء من عباده", 7), ("en", "The teacher said that knowledge is a light that guides the people who look for it", 7)):
             ctx2 = await b.new_context(service_workers="block"); pg = await ctx2.new_page(); calls = []
             await ctx2.add_init_script("localStorage.setItem('jn_welcomed','1');localStorage.setItem('jn_opened','true');localStorage.setItem('jn_plan',JSON.stringify('test'));localStorage.setItem('welcomed','1');localStorage.setItem('jn_autoCorrect','false');localStorage.setItem('jn_autoMake','false');")
             def make_srv(said, calls):

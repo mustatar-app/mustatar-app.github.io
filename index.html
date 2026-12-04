@@ -62,10 +62,6 @@
 
   <!-- new lesson -->
   <section class="screen" id="screen-new">
-    <div class="intro" id="key-missing" hidden>
-      <b>One step first:</b> add your key in
-      <button type="button" class="link" data-go="settings">Settings</button>.
-    </div>
     <div class="intro" id="queue-banner" hidden></div>
     <div class="intro due" id="due-banner" hidden></div>
 
@@ -339,60 +335,7 @@
           <option value="en">English</option>
         </select>
       </label>
-      <label class="field">
-        <span>Who writes the notes?</span>
-        <select id="engine">
-          <option value="server">The app's server — free, no keys</option>
-          <option value="phone">AI on my phone — trial, weaker</option>
-          <option value="claude">Claude — with my paid key</option>
-        </select>
-      </label>
       <label class="check"><input type="checkbox" id="find-tasks" checked> Find homework, exams and deadlines in lessons and offer to add them to the calendar</label>
-
-      <div id="phone-box">
-        <label class="field">
-          <span>Phone AI size</span>
-          <select id="phone-size">
-            <option value="fast">Fast — about 2.5 GB</option>
-            <option value="light">Light — about 1.5 GB, weaker</option>
-            <option value="strong">Stronger — about 5 GB, slower</option>
-          </select>
-        </label>
-        <label class="check"><input type="checkbox" id="phone-compat"> Compatibility mode (if the AI stops while writing)</label>
-        <div class="row-gap">
-          <button type="button" class="primary" id="phone-download">Download the AI to my phone</button>
-          <button type="button" class="ghost danger" id="phone-remove" hidden>Remove the AI from the phone</button>
-        </div>
-        <div class="bar" id="phone-bar-wrap" hidden><i id="phone-bar"></i></div>
-        <div id="phone-status" class="muted"></div>
-        <div class="row-gap"><button type="button" class="ghost" id="phone-test">Test the phone AI</button></div>
-        <div id="phone-test-out" class="muted" style="white-space:pre-wrap"></div>
-      </div>
-
-      <div id="claude-box" hidden>
-        <label class="field">
-          <span>Claude key</span>
-          <input id="api-key" type="password" autocomplete="off" spellcheck="false" dir="ltr" placeholder="sk-ant-...">
-          <small class="muted">The key stays on this phone and is only sent to Anthropic when notes are made.</small>
-        </label>
-        <div class="row-gap">
-          <button type="button" class="ghost" id="toggle-key">Show</button>
-          <button type="button" class="primary" id="save-key">Save</button>
-          <button type="button" class="ghost" id="test-key">Test the key</button>
-        </div>
-        <div id="key-status" class="muted"></div>
-        <label class="field">
-          <span>Quality</span>
-          <select id="model">
-            <option value="claude-opus-5-5">Best in Arabic (Opus) — about 2 SAR a lesson</option>
-            <option value="claude-sonnet-5-5">Good and cheaper (Sonnet) — about 1 SAR a lesson</option>
-          </select>
-        </label>
-      </div>
-      <div class="field">
-        <span>Spent so far</span>
-        <div id="spend" class="muted"></div>
-      </div>
     </div>
 
     <div class="card">
@@ -470,13 +413,6 @@
 
     <div class="card">
       <div class="card-h">Saving and backup</div>
-      <label class="field">
-        <span>GitHub key (saves your lessons in your private storage)</span>
-        <input id="gh-key" type="password" autocomplete="off" spellcheck="false" dir="ltr" placeholder="github_pat_...">
-        <small class="muted">With this key every lesson is saved in jund-notes-data, so it comes back on any phone.</small>
-      </label>
-      <div class="row-gap"><button type="button" class="primary" id="save-gh">Save and connect</button></div>
-      <div id="gh-status" class="muted"></div>
       <div class="field">
         <span>Backup file</span>
         <small class="muted">Keep a copy in Google Drive now and then, especially before changing phones. It includes your calendar.</small>
@@ -605,7 +541,6 @@
 
 <script src="prompt.js"></script>
 <script src="quran.js"></script>
-<script src="local-ai.js"></script>
 <script src="subjects.js"></script>
 <script src="vendor/mp4box.all.min.js"></script>
 <script src="media.js"></script>

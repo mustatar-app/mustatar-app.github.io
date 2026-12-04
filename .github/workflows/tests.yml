@@ -36,7 +36,7 @@ jobs:
           python3 tests/smaller_test.py http://localhost:8765/
       - name: Moving to the new address, recordings and privacy page
         run: python3 tests/move_test.py
-      - name: Long recordings are cut into 2-minute pieces at quiet moments
+      - name: Long recordings are cut into 1-minute pieces at quiet moments
         run: |
           command -v ffmpeg > /dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null)
           python3 tests/media_test.py http://localhost:8765/
@@ -71,6 +71,8 @@ jobs:
           python3 tests/notes_editing_test.py http://localhost:8765/
           python3 tests/hubs_adhkar_test.py http://localhost:8765/
           python3 tests/quran_test.py http://localhost:8765/
+          python3 tests/quran_sync_test.py http://localhost:8765/
+          python3 tests/resume_test.py http://localhost:8765/
           python3 tests/daily_test.py http://localhost:8765/
           python3 tests/studio_subs_test.py http://localhost:8765/
           python3 tests/mp4fix_test.py http://localhost:8765/

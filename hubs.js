@@ -1,5 +1,5 @@
 /* Mustatar — three places instead of many: خطتي (my plan), عبادتي (my worship), أدواتي (my tools).
-   Each opens one calm page that says where you stand in every part; a strip on top of each part moves between them. */
+   Each opens one calm page that says where you stand in every part; the back arrow returns to it. */
 (() => {
 'use strict';
 const J = window.JN; if (!J) return;
@@ -68,7 +68,6 @@ const HUBS = {
       { k: 'bring', ic: 'bring', t: () => L('Bring your work', 'انقل أعمالك'), s: () => L('From Google Keep, Drive, Evernote, Notion…', 'من Google Keep وDrive وEvernote وNotion…'), go: () => window.JundImport?.open() },
     ] },
 };
-const hubOfScreen = name => { for (const [h, v] of Object.entries(HUBS)) if (v.parts.some(p => p.screen === name)) return h; return null; };
 
 function screen() {
   let s = $('#screen-hub');
@@ -90,18 +89,6 @@ function paint() {
 }
 function open(name = 'plan') { cur = HUBS[name] ? name : 'plan'; screen(); J.show('hub'); paint(); scrollTo(0, 0); }
 
-// on top of each part's own page: a strip with the other parts of the same place, and the way back to it
-function strip() {
-  $$('.hub-strip').forEach(x => x.remove());
-  const name = document.body.dataset.screen, h = hubOfScreen(name); if (!h) return;
-  const sc = $('#screen-' + name); if (!sc || sc.hidden) return;
-  const hub = HUBS[h], el = document.createElement('nav'); el.className = 'hub-strip'; el.setAttribute('data-noi18n', ''); el.dir = A() ? 'rtl' : 'ltr';
-  el.innerHTML = `<button type="button" class="hub-home" data-hub="${h}">${svg(IC[hub.ic], 16)} ${hub.t()}</button>${hub.parts.map(p => `<button type="button" class="${p.screen === name && (!p.on || p.on()) ? 'on' : ''}" data-k="${p.k}">${p.t()}</button>`).join('')}`;
-  sc.before(el);   // outside the page, so it stays when the page repaints itself
-  $('.hub-home', el).onclick = () => open(h);
-  $$('[data-k]', el).forEach(b => b.onclick = () => hub.parts.find(p => p.k === b.dataset.k)?.go());
-  el.querySelector('.on')?.scrollIntoView?.({ inline: 'center', block: 'nearest' });
-}
-addEventListener('mustatar-screen', () => { setTimeout(strip, 0); if (!$('#screen-hub')?.hidden) paint(); });
-window.JundHub = { open, HUBS, paint, strip, svg, IC };
+addEventListener('mustatar-screen', () => { if (!$('#screen-hub')?.hidden) paint(); });
+window.JundHub = { open, HUBS, paint, svg, IC };
 })();

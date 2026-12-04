@@ -35,7 +35,6 @@ async def main():
         # the list
         await pg.evaluate("JundQuran.open()"); await pg.wait_for_timeout(1500)
         check(await pg.locator('#q-list .q-row').count() == 114, "all 114 surahs are listed")
-        check(await pg.evaluate("document.querySelector('.hub-strip .on')?.innerText") == 'المصحف', "the Mushaf sits in the strip of My worship")
         check(await pg.locator('#screen-quran > .q-modes [data-mode]').count() == 3, "three ways to read: Mushaf, translation, tafsir")
         await pg.click('[data-tab=juz]'); await pg.wait_for_timeout(200)
         check(await pg.locator('#q-list .q-row').count() == 30, "and the 30 ajza'")

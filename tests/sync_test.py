@@ -108,6 +108,16 @@ async def main():
         await wait_status(p1, "In sync")
         check("L-test-1" not in await p1.evaluate(COUNT), "a lesson deleted on one phone disappears from the other")
 
+        # Quran bookmarks: each phone keeps its own and gets the other's (one item per bookmark, never a whole blob)
+        await p1.evaluate("JundQuran.fromCloud('qmark:2:255', { k: '2:255', b: 1, t: Date.now() }); JN.cloud.putData('qmark:2:255', { k: '2:255', b: 1, t: Date.now() })")
+        await p2.evaluate("JundQuran.fromCloud('qmark:3:1', { k: '3:1', b: 1, t: Date.now() }); JN.cloud.putData('qmark:3:1', { k: '3:1', b: 1, t: Date.now() })")
+        await p1.wait_for_timeout(2500)
+        await p1.evaluate("JN.cloud.flush ? JN.cloud.flush() : null"); await p2.wait_for_timeout(2500)
+        await p1.evaluate("JN.cloud.pull()"); await p2.evaluate("JN.cloud.pull()"); await p2.wait_for_timeout(1500)
+        m1 = await p1.evaluate("Object.keys(JSON.parse(localStorage.getItem('jn_quranMarks') || '{}'))")
+        m2 = await p2.evaluate("Object.keys(JSON.parse(localStorage.getItem('jn_quranMarks') || '{}'))")
+        check("2:255" in m1 and "3:1" in m1 and "2:255" in m2 and "3:1" in m2, f"Quran bookmarks from both phones reach both phones ({m1} / {m2})")
+
         await p1.evaluate("window.confirm = () => true; document.querySelector('#acct-signout').click()")
         await p1.wait_for_timeout(400)
         await p1.evaluate("document.querySelector('.cf-dlg[open] [data-v=\"1\"]')?.click()")  # the in-app confirmation

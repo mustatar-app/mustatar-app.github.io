@@ -2667,12 +2667,6 @@ body.vx-open .tabbar { visibility: hidden !important; }
 .me-hub-tx b { font-family: var(--head, inherit); font-size: 1.12rem; font-weight: 600; }
 .me-hub-tx small { color: var(--ink-2); font-size: .86rem; }
 .me-hub-chev { color: var(--ink-2); }
-/* the strip on top of each part: the place's name, then its parts */
-.hub-strip { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 6px 16px 10px; margin: 0; position: sticky; top: var(--topbar-h, 52px); z-index: 5; background: color-mix(in srgb, var(--bg) 94%, transparent); }
-.hub-strip::-webkit-scrollbar { display: none; }
-.hub-strip button { flex: none; height: 36px; padding: 0 14px; border-radius: 99px; border: 1px solid var(--line); background: transparent; color: var(--ink-2); font-size: .86rem; white-space: nowrap; }
-.hub-strip button.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
-.hub-strip .hub-home { display: inline-flex; align-items: center; gap: 6px; color: var(--ink); font-weight: 600; border-color: transparent; background: var(--surface-2); }
 
 /* ---------- adhkar: one at a time, tap anywhere ---------- */
 #screen-adhkar { --az-size: 1.4rem; }
@@ -2757,7 +2751,7 @@ dialog.tsb, dialog.qb { width: 100vw; max-width: 520px; height: 100dvh; max-heig
 .q-src { margin: 22px 2px 8px; line-height: 1.6; }
 
 /* reading: the page is the Mushaf; the app's bars step aside */
-:root body.q-reading .topbar, :root body.q-reading.nav2 .tabbar, :root body.q-reading .tabbar, body.q-reading .hub-strip { display: none !important; }
+:root body.q-reading .topbar, :root body.q-reading.nav2 .tabbar, :root body.q-reading .tabbar { display: none !important; }
 body.q-reading main { padding-top: 0 !important; }
 .q-bar { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: 6px; margin-inline: -4px; padding: calc(8px + env(safe-area-inset-top, 0px)) 0 8px; background: color-mix(in srgb, var(--bg) 97%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-bottom: 1px solid var(--line); }
 .q-bar-t { flex: 1; min-width: 0; display: grid; text-align: center; line-height: 1.25; }
@@ -2823,8 +2817,6 @@ body:not(.q-reading) .q-player { bottom: calc(92px + env(safe-area-inset-bottom,
 .q-pl-main { background: var(--q-s, #E9A23B) !important; color: #141B33 !important; border-radius: 50%; }
 body.q-playing #screen-quran { padding-bottom: 80px; }
 
-/* Studio is full-screen: the strip of My tools steps aside there */
-body[data-screen="studio"] .hub-strip { display: none !important; }
 
 /* Me page and the side menu: Discover Islam on its own */
 .me-islam .me-hub-ic { color: var(--saffron, #E9A23B); }

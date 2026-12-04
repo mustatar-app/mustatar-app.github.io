@@ -1,5 +1,6 @@
 /* Mustatar — Recordings & meetings: every file you transcribe is kept here as a dated text copy.
-   The sound itself is deleted as soon as its text is ready (privacy and space), unless you tick "Keep the audio".
+   The sound is kept until its notes are saved, then 7 more days (so a cut-off transcript can always be heard again),
+   unless you tick "Keep the audio"; sound never made into notes goes after 30 days; above 1 GB the oldest noted sound goes first.
    Recordings not transcribed yet, or still being transcribed, show what is left. */
 (() => {
 'use strict';
@@ -7,7 +8,8 @@ const J = window.JN; if (!J) return;
 const { esc } = J;
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
-const DAYS = 0, DAY = 864e5;   // the sound goes as soon as the text is ready
+const DAYS = 7, DAY = 864e5;   // the sound is kept until its notes are saved, then 7 more days
+const CAP = 1024 * 1024 * 1024;   // above 1 GB of kept sound, the oldest sound that already has its notes goes first
 const toast = t => window.JundCal?.toast(t);
 
 /* ---------- storage on the phone ---------- */
@@ -60,15 +62,32 @@ async function keepText(p, text, type) {
   } catch {}
 }
 
-/* ---------- the clean-up: the sound goes once the text is ready ---------- */
+/* ---------- the clean-up: the sound is kept until its notes exist (then 7 days); never notes made → 30 days ---------- */
+const soundAge = it => it.noteId && it.noted ? Date.now() - it.noted >= DAYS * DAY : Date.now() - (it.at || Date.now()) >= 30 * DAY;
+async function dropSound(it) {
+  if (it.sid) await window.JundRecorder?.remove?.(it.sid).catch(() => {});
+  it.audio = null; it.sid = null; it.audioGone = Date.now(); await put(it);
+}
 async function cleanup() {
   const items = await all().catch(() => []);
   for (const it of items) {
-    if (it.status !== 'done' || it.keep || !it.at || Date.now() - it.at < DAYS * DAY) continue;
-    if (!it.audio && !it.sid) continue;
-    if (it.sid) await window.JundRecorder?.remove?.(it.sid).catch(() => {});
-    it.audio = null; it.sid = null; it.audioGone = Date.now(); await put(it);
+    if (it.status !== 'done' || it.keep || (!it.audio && !it.sid)) continue;
+    if (soundAge(it)) await dropSound(it);
   }
+  // the phone's space: above the cap, the oldest sound that already has its notes goes first (never one still waiting)
+  const kept = (await all().catch(() => [])).filter(it => it.audio && !it.keep);
+  let total = kept.reduce((n, it) => n + (it.audio.size || 0), 0);
+  if (total > CAP) {
+    for (const it of kept.filter(x => x.noteId).sort((a, b) => (a.noted || 0) - (b.noted || 0))) {
+      if (total <= CAP) break;
+      total -= it.audio.size || 0; await dropSound(it);
+      toast(window.ZadLang === 'ar' ? 'حُذف أقدم صوت له ملاحظات لتوفير المساحة على الهاتف.' : 'The oldest sound that already has its notes was removed to save space on the phone.');
+    }
+  }
+}
+// called when the notes from a recording are saved
+async function linkNote(txid, noteId) {
+  try { const it = await get(txid); if (!it) return; it.noteId = noteId; it.noted = Date.now(); await put(it); paint(); } catch {}
 }
 
 /* ---------- the screen ---------- */
@@ -110,8 +129,11 @@ async function paint() {
 }
 function card(r) {
   const [label, cls] = STATUS[r.status] || STATUS.new, open = openId === r.id;
-  const gone = r.status === 'done' && !r.keep && r.at ? Math.max(0, Math.ceil((r.at + DAYS * DAY - Date.now()) / DAY)) : null;
-  const audioNote = r.status !== 'done' ? '' : r.audioGone ? 'Audio deleted once the text was ready — the text is kept.' : r.keep ? 'Audio kept (will not be deleted).' : (r.audio || r.sid) ? 'Audio will be deleted shortly.' : '';
+  const A = window.ZadLang === 'ar';
+  const until = r.noteId && r.noted ? r.noted + DAYS * DAY : (r.at || Date.now()) + 30 * DAY, days = Math.max(1, Math.ceil((until - Date.now()) / DAY));
+  const audioNote = r.status !== 'done' ? '' : r.audioGone ? (A ? 'حُذف الصوت بعد حفظ الملاحظات — النص محفوظ.' : 'Audio removed after the notes were saved — the text is kept.')
+    : r.keep ? (A ? 'الصوت محفوظ (لن يُحذف).' : 'Audio kept (will not be deleted).')
+    : (r.audio || r.sid) ? (r.noteId ? (A ? `الصوت محفوظ ${days} يومًا أخرى، ثم يُحذف.` : `Audio kept for ${days} more days, then removed.`) : (A ? 'الصوت محفوظ حتى تُصنع ملاحظاته.' : 'Audio kept until its notes are made.')) : '';
   return `<div class="rx ${open ? 'open' : ''}">
     <button type="button" class="rx-head" data-id="${esc(r.id)}"><span class="rx-t" dir="auto">${esc(r.name)}</span>
       <small class="muted">${fmtD(r.created)} · ${fmtT(r.created)}${r.words ? ` · ${r.words} words` : ''}</small>
@@ -121,7 +143,7 @@ function card(r) {
         <div class="rx-text" dir="auto">${esc(r[views[r.id] || 'text'] || r.text)}</div>
         <div class="row-gap"><button type="button" class="ghost small" data-act="txt" data-id="${esc(r.id)}">⤓ Save text (.txt)</button><button type="button" class="ghost small" data-act="copy" data-id="${esc(r.id)}">Copy text</button>
         <button type="button" class="ghost small" data-act="notes" data-id="${esc(r.id)}">Make notes / minutes</button>${r.audio || r.sid ? `<button type="button" class="ghost small" data-act="play" data-id="${esc(r.id)}">▶ Listen</button>` : ''}</div>
-        ${r.audio || r.sid || r.keep ? `<label class="rx-keep"><input type="checkbox" data-keep="${esc(r.id)}" ${r.keep ? 'checked' : ''}> Keep the audio (don't delete after ${DAYS} days)</label>` : ''}
+        ${r.audio || r.sid || r.keep ? `<label class="rx-keep"><input type="checkbox" data-keep="${esc(r.id)}" ${r.keep ? 'checked' : ''}> ${window.ZadLang === 'ar' ? 'احتفظ بالصوت دائمًا' : 'Keep the audio for good'}</label>` : ''}
         <p class="muted fine">${audioNote}</p>`
       : r.status === 'working' ? `<p class="muted fine">It is being transcribed now. You can leave this screen; it carries on.</p><div class="row-gap"><button type="button" class="ghost small" data-go="new">See progress</button></div>`
       : r.status === 'cut' ? `<p class="muted fine">The app closed while recording. The sound is saved — finish it to transcribe.</p><div class="row-gap"><button type="button" class="primary small" data-act="finish" data-id="${esc(r.id)}">Finish and transcribe</button></div>`
@@ -133,7 +155,7 @@ function card(r) {
 function wire(sc, list) {
   const find = id => list.find(r => r.id === id);
   $$('[data-view]', sc).forEach(b => b.onclick = () => { views[b.dataset.id] = b.dataset.view; paint(); });
-  $$('[data-keep]', sc).forEach(c => c.onchange = async () => { const it = await get(c.dataset.keep); if (!it) return; it.keep = c.checked; await put(it); if (!c.checked) await cleanup(); toast(c.checked ? '✓ The audio will be kept' : `The audio will be deleted ${DAYS} days after transcription`); paint(); });
+  $$('[data-keep]', sc).forEach(c => c.onchange = async () => { const it = await get(c.dataset.keep); if (!it) return; it.keep = c.checked; await put(it); if (!c.checked) await cleanup(); toast(c.checked ? (window.ZadLang === 'ar' ? '✓ سيُحفظ الصوت' : '✓ The audio will be kept') : (window.ZadLang === 'ar' ? `يُحذف الصوت بعد ${DAYS} أيام من حفظ الملاحظات` : `The audio will be removed ${DAYS} days after its notes are saved`)); paint(); });
   $$('[data-act]', sc).forEach(b => b.onclick = async () => {
     const r = find(b.dataset.id); if (!r) return;
     const a = b.dataset.act;
@@ -171,6 +193,6 @@ async function summary() {
   const list = await rows().catch(() => []);
   return { left: list.filter(r => r.status !== 'done'), done: list.filter(r => r.status === 'done') };
 }
-window.JundRecs = { started, finished, keepText, audioFor: async id => { if (!id) return null; const it = await get(id).catch(() => null); return it?.audio || null; }, open: () => { cleanup().finally(paint); }, summary, paint };
+window.JundRecs = { started, finished, keepText, linkNote, audioFor: async id => { if (!id) return null; const it = await get(id).catch(() => null); return it?.audio || null; }, open: () => { cleanup().finally(paint); }, summary, paint };
 setTimeout(() => cleanup().catch(() => {}), 5000);
 })();

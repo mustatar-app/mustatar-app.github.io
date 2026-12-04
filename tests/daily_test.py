@@ -35,6 +35,10 @@ async def main():
         await pg.click('#dw-lang'); await pg.wait_for_timeout(300)
         await pg.click('dialog.q-sheet [data-c="ur-la"]'); await pg.wait_for_timeout(1500)
         check((await pg.evaluate("document.querySelector('#dw-lang').innerText")).startswith('Roman Urdu'), "the language is changed from the card itself")
+        # To Studio: the word opens in Studio as a picture, with its meaning and its source
+        await pg.click('#dw-studio'); await pg.wait_for_timeout(1500)
+        lay = await pg.evaluate("[...document.querySelectorAll('#screen-studio')].length && !document.querySelector('#screen-studio').hidden")
+        check(bool(lay), "To Studio opens Studio with the word")
         await pg.evaluate("document.querySelector('dialog.dw')?.close()")
         # My worship has it, and the welcome asks for the language and interests
         await pg.evaluate("JundHub.open('worship')"); await pg.wait_for_timeout(300)

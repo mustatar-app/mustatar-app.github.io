@@ -66,13 +66,30 @@ const modeBar = st => `<div class="q-modes" role="tablist">${MODES().map(([k, t]
 const saveSet = p => store.set('quranSet', { ...set(), ...p });
 const marks = () => store.get('quranMarks', {}) || {};
 const last = () => store.get('quranLast', null);
-let syncT = 0;
-function sync() { clearTimeout(syncT); syncT = setTimeout(() => J.cloud?.putData?.('quran', { saved: Date.now(), marks: marks(), last: last() }).catch(() => {}), 1500); }
+/* sync, one item per bookmark and one for the reading place (never one big blob): two phones never undo each other.
+   Each item carries its time; the newest wins for that bookmark only. A removed bookmark is kept as a small "gone" note. */
+const gone = () => store.get('quranGone', {}) || {};
+const putItem = (name, v) => J.cloud?.putData?.(name, v)?.catch?.(() => {});
 function setMark(k, p) {
   const all = marks(), m = { ...(all[k] || {}), ...p, t: Date.now() };
   for (const x of ['b', 'h', 'n']) if (!m[x]) delete m[x];
-  if (m.b || m.h || m.n) all[k] = m; else delete all[k];
-  store.set('quranMarks', all); sync();
+  const g = gone();
+  if (m.b || m.h || m.n) { all[k] = m; delete g[k]; putItem('qmark:' + k, { k, ...m }); }
+  else { delete all[k]; g[k] = m.t; putItem('qmark:' + k, { k, del: true, t: m.t }); }
+  store.set('quranMarks', all); store.set('quranGone', g);
+}
+function setLast(v) { store.set('quranLast', v); putItem('qlast', v); }
+// a bookmark or a reading place that came from another phone
+function fromCloud(name, v) {
+  if (!v) return;
+  if (name === 'qlast') { if (v.s && (!last() || (v.t || 0) > (last().t || 0))) store.set('quranLast', v); return; }
+  if (!name.startsWith('qmark:')) return;
+  const k = v.k || name.slice(6), all = marks(), g = gone(), mine = Math.max(all[k]?.t || 0, g[k] || 0);
+  if ((v.t || 0) <= mine) return;
+  if (v.del) { delete all[k]; g[k] = v.t; }
+  else { const { k: _, del: __, ...m } = v; all[k] = m; delete g[k]; }
+  store.set('quranMarks', all); store.set('quranGone', g);
+  if (isOpen?.() && view === 'list') paint();
 }
 
 /* ---------- search: Uthmani spelling compared with ordinary spelling ---------- */
@@ -224,10 +241,14 @@ function openPage(p) { const k = M.page.indexOf(p); if (k < 0) return; let s = 1
 async function read(s, a) {
   screen(); await ready();
   cur = { s, a: a || null }; view = 'read';
+  // opening a place on purpose (a surah, a search result, Continue reading) is where the reader now is
+  const l = last();
+  if (!l || l.s !== s || l.a !== (a || 1)) setLast({ s, a: a || 1, t: Date.now(), ar: M.s[s - 1][0], en: M.s[s - 1][1] });
   if (!isOpen()) J.show('quran');
   paint();
 }
 async function paintRead() {
+  settle();
   const sc = screen(), st = set(), { s } = cur, [ar, lat, mean, type, n] = M.s[s - 1], vs = T[s - 1][1], mk = marks();
   document.body.classList.add('q-reading');
   sc.style.setProperty('--q-size', (st.size || 1).toFixed(2));
@@ -327,14 +348,23 @@ function listenSheet(s, a) {
 }
 
 // where the reader is: shown on top, and kept so "Continue reading" opens here next time
-let whereT = 0;
+let whereT = 0, settleUntil = 0;
+// while the page is being drawn again or moved by the app itself, the top verse is not where the reader is: never save it
+function settle(ms = 1500) { settleUntil = Date.now() + ms; clearTimeout(whereT); }
 function where() {
   if (view !== 'read' || !cur || !isOpen()) return;
   const top = ($('.q-bar')?.getBoundingClientRect().bottom || 60) + 8;
   const el = $$('#q-body [data-a]').find(x => x.getBoundingClientRect().bottom > top);
   const a = el ? +el.dataset.a : 1, k = gi(cur.s, a);
   const w = $('#q-where'); if (w) w.textContent = `${L('Juz', 'الجزء')} ${N(M.juz[k])} · ${L('page', 'صفحة')} ${N(M.page[k])}`;
-  clearTimeout(whereT); whereT = setTimeout(() => { if (view === 'read' && cur) { store.set('quranLast', { s: cur.s, a, t: Date.now(), ar: M.s[cur.s - 1][0], en: M.s[cur.s - 1][1] }); sync(); } }, 900);
+  if (Date.now() < settleUntil) return;
+  const s0 = cur.s;
+  clearTimeout(whereT); whereT = setTimeout(() => {
+    if (view !== 'read' || !cur || cur.s !== s0 || Date.now() < settleUntil) return;
+    const l = last();
+    if (l && l.s === s0 && l.a === a) return;   // nothing moved
+    setLast({ s: s0, a, t: Date.now(), ar: M.s[s0 - 1][0], en: M.s[s0 - 1][1] });
+  }, 900);
 }
 addEventListener('scroll', () => { if (view === 'read' && isOpen()) requestAnimationFrame(where); }, { passive: true });
 function back() {
@@ -361,7 +391,7 @@ async function verseSheet(s, a) {
     <div class="q-hl"><span class="muted">${L('Colour', 'لوّن')}</span>${Object.entries(COLORS).map(([c, h]) => `<button type="button" data-h="${c}" class="${m.h === c ? 'on' : ''}" style="--c:${h}" aria-label="${c}"></button>`).join('')}${m.h ? `<button type="button" data-h="" class="q-hl-x">${L('Remove', 'إزالة')}</button>` : ''}</div>
     <div class="q-more" id="q-more"></div>`;
   document.body.appendChild(d); d.showModal();
-  const more = $('#q-more', d), refresh = () => { if (view === 'read' && cur?.s === s) { const y = scrollY; paintRead().then(() => scrollTo(0, y)); } };
+  const more = $('#q-more', d), refresh = () => { if (view === 'read' && cur?.s === s) { const y = scrollY; paintRead().then(() => { settle(); scrollTo(0, y); }); } };
   const label = `${A() ? 'سورة ' + M.s[s - 1][0] : M.s[s - 1][1]} ${s}:${a}`;
   const shareText = async () => { const code = set().tr; let t = `﴿${v}﴾\n[${M.s[s - 1][0]}: ${arN(a)}]`; if (code) { const tr = await trans(code).catch(() => null); if (tr) t += `\n\n${tr[s - 1][a - 1]}\n(${M.s[s - 1][1]} ${s}:${a})`; } return t; };
   $('[data-x]', d).onclick = () => d.close();
@@ -659,13 +689,38 @@ const player = {
 /* ---------- open, back, sync ---------- */
 function open(s, a, mode) { screen(); if (mode) saveSet({ mode }); if (s) return read(s, a); view = 'list'; cur = null; J.show('quran'); paint(); scrollTo(0, 0); }
 addEventListener('mustatar-screen', () => { document.body.classList.toggle('q-reading', isOpen() && view === 'read'); });
-J.cloud?.getData?.('quran').then(r => {
-  if (!r) return;
-  if (r.marks && !Object.keys(marks()).length) store.set('quranMarks', r.marks);
-  if (r.last && (!last() || (r.last.t || 0) > (last().t || 0))) store.set('quranLast', r.last);
-}).catch(() => {});
+// bookmarks and the reading place saved by other phones (already brought down by the app's sync)
+function loadCloud() {
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (!/^jn_mstData:q(mark:|last$)/.test(key)) continue;
+      fromCloud(key.slice(11), JSON.parse(localStorage.getItem(key)));
+    }
+  } catch {}
+}
+addEventListener('mustatar-data', e => { const n = e.detail?.name || ''; if (n === 'qlast' || n.startsWith('qmark:')) fromCloud(n, e.detail.value); });
+// once: bookmarks from the old single "quran" item are merged in (never replacing what this phone has), then every
+// bookmark and the place are saved as their own items
+async function migrate() {
+  if (store.get('quranMigrated')) return;
+  try {
+    const old = store.get('mstData:quran', null) || (J.cloud?.on?.() ? await J.cloud.getData('quran').catch(() => null) : null);
+    const all = marks();
+    for (const [k, m] of Object.entries(old?.marks || {})) if (!all[k]) all[k] = m;
+    store.set('quranMarks', all);
+    if (old?.last && (!last() || (old.last.t || 0) > (last().t || 0))) store.set('quranLast', old.last);
+    if (J.cloud?.on?.()) {
+      for (const [k, m] of Object.entries(all)) putItem('qmark:' + k, { k, ...m, t: m.t || Date.now() });
+      if (last()) putItem('qlast', last());
+      store.set('quranMigrated', true);
+    } else if (!store.get('mstToken', '')) store.set('quranMigrated', true);
+  } catch {}
+}
+loadCloud(); migrate().then(loadCloud);
+addEventListener('mustatar-account', () => { store.set('quranMigrated', false); migrate(); });
 window.JundQuran = {
-  open, read, back, search, norm, player, mode: () => set().mode, card, shareSheet,
+  open, read, back, search, norm, player, mode: () => set().mode, card, shareSheet, fromCloud,
   lastText: () => { const l = last(); if (!l) return ''; const n = M ? sName(l.s) : (A() ? l.ar : l.en); return n ? `${n} ${N(l.a)}` : ''; },
   ready,
 };

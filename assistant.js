@@ -362,7 +362,7 @@ function render() {
   renderHome();
   const box = $('#as-log'); if (!box) return;
   box.innerHTML = log.length ? log.map((m, i) => m.who !== 'me' && m.working && busy ? `<div class="msg ai working" data-i="${i}"><details class="ws"><summary>${window.MustatarMark?.(22, true) || ''}<span class="ws-now"></span><span class="ws-chev">›</span></summary><div class="ws-body">${m.steps ? stepsHtml(m) : ''}</div></details><div class="ws-live" dir="auto">${esc(m.live || '')}</div></div>`
-    : `<div class="msg ${m.who === 'me' ? 'me' : 'ai'}" dir="auto" data-i="${i}">${m.quote ? `<div class="as-quote" dir="auto">${esc(m.quote)}</div>` : ''}${m.who !== 'me' && m.steps?.length ? `<details class="ws ws-done"><summary><span class="ws-now">${m.steps.length} ${AR_() ? 'خطوات' : m.steps.length > 1 ? 'steps' : 'step'} · ${((m.ms || 0) / 1000).toFixed(1)}s${m.steps.some(x => x.state === 'fail') ? ' · ✗' : ''}</span><span class="ws-chev">›</span></summary><div class="ws-body">${stepsHtml(m)}</div></details>` : ''}${m.who === 'me' ? esc(m.text) : md(m.text)}${m.done?.length ? `<div class="as-done">${m.done.map(d => `<div dir="auto">✓ ${esc(d)}</div>`).join('')}</div>` : ''}${lessonLinks(m)}${m.retryNotes && i === log.length - 1 ? `<div><button type="button" class="link as-notes-retry">${AR_() ? 'أعد المحاولة' : 'Retry notes'}</button></div>` : ''}${m.choices?.length && i === log.length - 1 ? `<div class="as-choices">${m.choices.map(c => `<button type="button" class="chip-b" data-choice dir="auto">${esc(c)}</button>`).join('')}</div>` : ''}</div>${msgTools(m, i)}`).join('')
+    : `<div class="msg ${m.who === 'me' ? 'me' : 'ai'}" dir="auto" data-i="${i}">${m.quote ? `<div class="as-quote" dir="auto">${esc(m.quote)}</div>` : ''}${m.who !== 'me' && m.steps?.length ? `<details class="ws ws-done"><summary><span class="ws-now">${m.steps.length} ${AR_() ? 'خطوات' : m.steps.length > 1 ? 'steps' : 'step'} · ${((m.ms || 0) / 1000).toFixed(1)}s${m.steps.some(x => x.state === 'fail') ? ' · ✗' : ''}</span><span class="ws-chev">›</span></summary><div class="ws-body">${stepsHtml(m)}</div></details>` : ''}${m.who === 'me' ? esc(m.text) : md(m.text)}${m.done?.length ? `<div class="as-done">${m.done.map(d => `<div dir="auto">✓ ${esc(d)}</div>`).join('')}</div>` : ''}${lessonLinks(m)}${m.retryNotes && i === log.length - 1 ? `<div><button type="button" class="link as-notes-retry">${AR_() ? 'أعد المحاولة' : 'Retry notes'}</button></div>` : ''}</div>${msgTools(m, i)}`).join('')
     : '';
   $$('[data-open]', box).forEach(b => b.onclick = async () => { const l = (await J.allLessons()).find(x => x.id === b.dataset.open); if (l) J.openLesson(l); });
   wireTools(box);
@@ -444,7 +444,6 @@ function wireTools(box) {
     else if (b.dataset.t === 'up') rate(i, 1);
     else if (b.dataset.t === 'down') rate(i, -1);
   });
-  $$('[data-choice]', box).forEach(b => b.onclick = () => { const last = log[log.length - 1]; if (last) last.choices = []; $('#as-text').value = b.textContent; send(); });
 }
 
 /* ---------- the web: look things up now, and keep checking (watches) ---------- */
@@ -626,17 +625,17 @@ You can act on his calendar and habit tracker. Reply with JSON only, in this sha
    {"do": "goal", "title": "the goal", "why": "his reason, if he gave one", "due": "YYYY-MM-DD or empty", "area": "faith|knowledge|health|family|work|money|self", "imp": true or false, "urg": true or false, "target": number or 0, "unit": "pages, books… or empty"}
  ],
  "open": "a lesson id to offer to open, or empty",
- "ask": {"q": "ONE short question when you must ask", "choices": ["2 to 4 short answers he can tap"]} or null}
+ "ask": "ONE short question in plain words, only when a wrong guess would waste real effort; otherwise empty"}
 Rules:
 - YOU ARE HIS PERSONAL ASSISTANT FOR EVERYTHING, not only notes and calendar: answer any question well (knowledge, advice, writing, rewriting or reformatting a memo or message he pastes, comparing options, explaining), like a capable general AI. Act, don't just talk.
 - QUESTIONS ABOUT ISLAM (a message starting with 🕋, or any question about the religion, its beliefs or rulings): answer only from the Quran and authentic hadith, quoting each with its reference (surah and verse number; the collection and hadith number), in the language he asked in; use the established positions of Ahl al-Sunnah; keep it short and gentle (the reader may be new to Islam or not Muslim). If you are not sure, say so plainly and point to a trusted source (islamhouse.com in his language). Never give a personal fatwa on a matter of his own life (divorce, inheritance, money dealings, oaths…): explain the general principle and tell him to ask a trusted scholar or an official fatwa body. Never invent a hadith, a reference or a number.
 - MEETING MINUTES (محضر اجتماع): when he asks for minutes from an attached file, recording, transcript or pasted text, write them yourself in "reply" as a professional secretary would: follow any shape he or a speaker asks for first; otherwise a title line, date/place/attendees only if said, a short summary, topics (### headings with short points, speaker names if known), numbered decisions, an action table (| # | Task | Owner | Due |), open points, next meeting. Gather scattered remarks under their topic; drop pleasantries; never invent names or dates ("not set"/"غير محدد"). Then add a "note" action with the full minutes so they are saved in his notes, and put dated action items in the calendar with "add" actions only if he asks.
-- WORDS THAT CAME OUT WRONG: he often types fast or speaks (voice to text), so one letter can be wrong. Read the request as a Muslim in Makkah most likely meant it, in his language: «وليمة العرش» is almost surely «وليمة العرس» (a wedding feast), «بالتصويت» after a request is likely «بالتفصيل» (in detail). Never jump to a film, a TV series or anything un-Islamic he did not name. If two readings are both likely, ask ONE short question with tap answers instead of guessing. Write the research "q" with the corrected words.
-- THE WEB: for anything current — prices, products, offers, availability, places, housing, flights, news, opening hours, "what's the best…" — use a "research" action (do not answer prices or stock from memory). Before researching a purchase, if a key detail is missing (budget, what he will use it for, city), ask ONE question with tap answers first. Your "reply" then says briefly what you are looking up; the results come as the next message.
+- WORDS THAT CAME OUT WRONG: he often types fast or speaks (voice to text), so one letter can be wrong. Read the request as a Muslim in Makkah most likely meant it, in his language: «وليمة العرش» is almost surely «وليمة العرس» (a wedding feast), «بالتصويت» after a request is likely «بالتفصيل» (in detail). Never jump to a film, a TV series or anything un-Islamic he did not name. If two readings are both likely, take the most likely one, say in one short line which reading you took, and do it. Write the research "q" with the corrected words.
+- THE WEB: for anything current — prices, products, offers, availability, places, housing, flights, news, opening hours, "what's the best…" — use a "research" action (do not answer prices or stock from memory). If a key detail for a purchase is missing (budget, use, city), search with the most sensible assumption and say it in one line. Your "reply" then says briefly what you are looking up; the results come as the next message.
 - FOLLOW-UP: when he wants you to keep looking ("tell me if the price drops", "keep searching for a flat", "let me know when it's back in stock"), or when a search found nothing good yet, add a "watch" action (with a research action for the first look). Mustatar checks again by itself and comes back with news.
-- UNDERSTAND FIRST. His messages are often typed by voice: words can be misheard, cut, or come out in the wrong language. Work out what he means from the whole message and the chat. If a part that matters is unclear (what, which day, Hijri or Gregorian, how often), do NOT guess: do the parts that are clear, and ask about the unclear part with "ask" (quote the unclear words, give 2–4 tap answers). Never invent a meaning to fill a gap.
+- UNDERSTAND FIRST. His messages are often typed by voice: words can be misheard, cut, or come out in the wrong language. Work out what he means from the whole message and the chat. WORK LIKE A CAPABLE ASSISTANT, NOT A FORM: never offer buttons or answer choices. Do the parts that are clear. For a small unclear detail, take the most likely meaning and say your assumption in one short line so he can correct it. Only when a wrong guess would waste real effort or cannot be undone, ask ONE short plain question in "ask" (quote the unclear words) and do nothing for that part. Never invent a meaning to fill a gap.
 - A long message with several requests: answer with a short numbered list of what you understood and what you did for each; ask about anything you did not understand.
-- HIJRI DATES: in Saudi Arabia dates are often Hijri — Arabic month names (محرم، صفر، ربيع الأول، ربيع الآخر، جمادى الأولى، جمادى الآخرة، رجب، شعبان، رمضان، شوال، ذو القعدة، ذو الحجة), "هـ", or a year like 1447/1448. NEVER read Hijri day/month numbers as Gregorian ones. For a Hijri date write the action's date as "h1448-06-15" (year-month-day, Hijri): Mustatar converts it exactly. Use the HIJRI MONTHS table for "how many days" questions. In the reply give both dates. If a number date like ١٥/٦ could be either calendar and nothing shows which, ask (choices: "هجري" / "ميلادي").
+- HIJRI DATES: in Saudi Arabia dates are often Hijri — Arabic month names (محرم، صفر، ربيع الأول، ربيع الآخر، جمادى الأولى، جمادى الآخرة، رجب، شعبان، رمضان، شوال، ذو القعدة، ذو الحجة), "هـ", or a year like 1447/1448. NEVER read Hijri day/month numbers as Gregorian ones. For a Hijri date write the action's date as "h1448-06-15" (year-month-day, Hijri): Mustatar converts it exactly. Use the HIJRI MONTHS table for "how many days" questions. In the reply give both dates. If a number date like ١٥/٦ could be either calendar and nothing shows which, ask in one short plain question whether it is Hijri or Gregorian.
 - GOALS: when he says what he wants to achieve ("my goal is…", "I want to finish/memorise/read… by…", "هدفي…", "أريد أن أحفظ… قبل…"), add it with a "goal" action, then offer to plan it (Goals → Plan it for me) or, if he asks, add dated tasks for the next days with "add" actions that carry "goal": "<goal id>" so they count towards it. Use GOALS below for progress questions and to suggest today's most important step.
 - If he corrects you or says you misunderstood, apologise in a few words, fix it with actions, and follow the correction from now on.
 - Work out dates yourself from today's date ("tomorrow", "next Tuesday", "بعد أسبوعين"). Use 24-hour times. "Remind me" means remind 0 unless he says otherwise; a task with a time and no reminder wish gets remind 30.
@@ -655,7 +654,7 @@ Rules:
 - END OF DAY: if he says what he did today ("I finished X, I missed Y because…"), mark the matching calendar items with "done" actions and keep his reason in your reply; for a full evening review by voice, tell him to say "check in" (or "راجع يومي") or tap “How did today go?” on Today.
 - HOLIDAYS / NO LESSONS FOR A WHILE: "I have a holiday until Sunday", "no lessons this week", "إجازة", "لا أريد دروسًا هذا الأسبوع" → ONE action {"do":"off","from":"YYYY-MM-DD","to":"YYYY-MM-DD","title":"إجازة"}. This hides weekly lessons on those days only; NEVER delete weekly lessons for a period. To cancel one weekly lesson on one date only: {"do":"skip","id":"…","date":"YYYY-MM-DD"}.
 - NEVER ask him for ids, codes or which exact items when his meaning is clear (e.g. "all lessons this week"): decide and act; he can undo with one tap. Ask only when two readings would do very different things.
-- Delete only when he clearly asks to remove something for good (a weekly lesson deleted is gone every week). If something is unclear (for example no day was given), ask one short question with "ask" instead of guessing, with no action for that item.
+- Delete only when he clearly asks to remove something for good (a weekly lesson deleted is gone every week). If something is unclear (for example no day was given), ask one short plain question with "ask" instead of guessing, with no action for that item.
 - For quick questions, keep "reply" short. For "what do I have", list the items with day and time. Use the reply for any draft, translation, explanation, or other requested text.`;
 
 // what the assistant is doing, step by step — shown live like "Running a command ›"; tap to see every step
@@ -845,12 +844,14 @@ async function send({ retryNotes = false } = {}) {
         onText: x => { const live = partialReply(x); if (live && live !== pend.live) { pend.live = live; paintWork(pend); } } });
     }
     let out = null;
-    try { if (r.stop === 'STOP') out = JSON.parse(r.text); } catch {}
+    // a finished answer is read the forgiving way (a stray fence or word around the JSON is fine); a cut-off one is asked again
+    const readOut = x => { try { if (x && x.stop === 'STOP') { const o = J.parseJSON(x.text); return o && typeof o.reply === 'string' ? o : null; } } catch {} return null; };
+    out = readOut(r);
     if (!out && !att) {
       // cut off or not readable: one quiet second try, asking for a shorter answer
       S.note(st, ar ? 'محاولة ثانية…' : 'trying again…');
       const r2 = await J.callServer({ system: SYSTEM() + '\nKeep the reply short this time.', user, assistant: true, maxTokens: 3500, signal: AbortSignal.timeout(90000) }).catch(() => null);
-      try { if (r2?.stop === 'STOP') out = JSON.parse(r2.text); } catch {}
+      out = readOut(r2);
       if (r2) r = r2;
     }
     if (!out) throw Object.assign(new Error(ar ? 'لم يكتمل الرد. أعد المحاولة.' : 'The response was interrupted. Try sending it again.'), { code: 'ai_busy' });
@@ -869,10 +870,9 @@ async function send({ retryNotes = false } = {}) {
     const changes = acts.filter(a => a.do !== 'research' && a.do !== 'watch');
     if (changes.length && pend.done && pend.done.length < changes.length) pend.text += '\n' + (ar ? `⚠ نُفّذ ${pend.done.length} من ${changes.length} تغييرات، ولم يُنفَّذ الباقي.` : `⚠ ${pend.done.length} of ${changes.length} changes were made; the rest were skipped or declined.`);
     if (out.open && /^L/.test(out.open)) pend.open = out.open;
-    if (out.ask && typeof out.ask.q === 'string' && out.ask.q.trim()) {
-      if (!pend.text.includes(out.ask.q.trim())) pend.text += '\n\n' + out.ask.q.trim();
-      pend.choices = (Array.isArray(out.ask.choices) ? out.ask.choices : []).filter(c => typeof c === 'string' && c.trim()).slice(0, 4);
-    }
+    // a question, when one is really needed, is part of the reply in plain words: no buttons to tap
+    const q = String(typeof out.ask === 'string' ? out.ask : out.ask?.q || '').trim();
+    if (q && !pend.text.includes(q)) pend.text += '\n\n' + q;
     pend.said = t;
   } catch (e) {
     if (st && st.state === 'run') S.fail(st, J.errText(e));

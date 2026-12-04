@@ -1,4 +1,4 @@
-# The assistant: Hijri dates are converted exactly, it asks with tap answers when unsure, replies to a chosen message,
+# The assistant: Hijri dates are converted exactly, it asks in plain words (never tap buttons) when unsure, replies to a chosen message,
 # copies, and learns from 👎 (the reason goes into what it is told next time). Prayer reminders before each prayer.
 import asyncio, sys, json
 from playwright.async_api import async_playwright
@@ -27,13 +27,14 @@ async def main():
         check(ev and ev['date'] == want, f"a Hijri date from the assistant lands on the right day ({hd} → {ev and ev['date']} / {want})")
         ctx = (await pg.evaluate("window.__sent"))[-1]
         check("HIJRI MONTHS (Umm al-Qura, exact)" in ctx and "starts" in ctx, "the assistant is given the Hijri month table")
-        # 3. it asks with tap answers when unsure
+        # 3. when it must ask, the question is plain words in the reply: no buttons, even if an old-style answer offers choices
         await pg.evaluate("window.__next = () => ({ stop: 'STOP', text: JSON.stringify({ reply: 'تقصد ١٥/٦', actions: [], ask: { q: 'هل التاريخ هجري أم ميلادي؟', choices: ['هجري', 'ميلادي'] } }) }); 1")
         await pg.fill('#as-text', 'ضع موعدًا يوم ١٥/٦'); await pg.click('#as-send'); await pg.wait_for_timeout(800)
-        check(await pg.locator('[data-choice]').count() == 2, "a question comes with tap answers")
-        await pg.evaluate("window.__next = () => ({ stop: 'STOP', text: JSON.stringify({ reply: 'حسنًا', actions: [] }) }); 1")
-        await pg.click('[data-choice]:has-text("هجري")'); await pg.wait_for_timeout(800)
-        check((await pg.evaluate("window.__sent"))[-1].endswith('The student now says: هجري'), "tapping an answer sends it")
+        last = await pg.locator('.msg.ai').last.inner_text()
+        check(await pg.locator('[data-choice]').count() == 0 and 'هل التاريخ هجري أم ميلادي؟' in last, "a needed question is asked in plain words, with no tap buttons")
+        await pg.evaluate("window.__next = () => ({ stop: 'STOP', text: '```json\\n' + JSON.stringify({ reply: 'حسنًا', actions: [], ask: '' }) + '\\n```' }); 1")
+        await pg.fill('#as-text', 'هجري'); await pg.click('#as-send'); await pg.wait_for_timeout(800)
+        check('حسنًا' in (await pg.locator('.msg.ai').last.inner_text()) and '```' not in (await pg.locator('.msg.ai').last.inner_text()), "an answer wrapped in a code fence is still read")
         # 4. reply to a chosen message
         await pg.locator('.as-tools-row.ai [data-t="reply"]').first.click()
         check(await pg.locator('#as-replyto').count() == 1, "Reply shows the message being answered above the box")

@@ -1190,12 +1190,13 @@ window.JundStudio = {
   load(f) { if (!built) build(); loadFonts(); loadMedia(f); },
   addText(t) { if (!built) build(); loadFonts(); addLayer({ text: t, font: 'naskh', look: 'classic', size: 0.06 }); },
   // a verse from the Quran page: the verse, its meaning under it, and where it is from — ready to share
-  verse({ text, sub = '', ref = '' }) {
+  // plain: a saying of the Companions or scholars (no Quran brackets, a book script instead of the Mushaf script)
+  verse({ text, sub = '', ref = '', plain = false }) {
     if (!built) build();
     if (layers.length) snap();
     if (bg.kind === 'color') bg = { kind: 'color', key: 'navy' };
     layers = [];
-    const n = Array.from(text).length, base = { id: newId(), text: `﴿${text}﴾`, look: 'classic', font: 'quran', color: '#ffffff', size: n < 45 ? 0.1 : n < 100 ? 0.08 : n < 200 ? 0.066 : 0.056, align: 'center', x: 0.5, y: 0.42, wrap: 0.84, rot: 0 };
+    const n = Array.from(text).length, base = { id: newId(), text: plain ? text : `﴿${text}﴾`, look: 'classic', font: plain ? 'naskh' : 'quran', color: '#ffffff', size: n < 45 ? 0.1 : n < 100 ? 0.08 : n < 200 ? 0.066 : 0.056, align: 'center', x: 0.5, y: 0.42, wrap: 0.84, rot: 0 };
     layers.push(base);
     if (sub) layers.push({ id: newId(), of: base.id, text: sub, look: 'classic', font: /[A-Za-zÀ-ž]/.test(sub) ? 'elegant' : 'modern', color: '#ffffff', size: 0.042, align: 'center', x: 0.5, y: 0.6, wrap: 0.84, rot: 0 });
     const tag = ref ? { id: newId(), text: ref, look: 'classic', font: 'naskh', color: '#F0B357', size: 0.034, align: 'center', x: 0.5, y: 0.9, wrap: 0.84, rot: 0 } : null;
@@ -1205,7 +1206,7 @@ window.JundStudio = {
     if (tag) { tag.y = Math.min(0.95 - hOf(tag) / 2, bottom() + 0.035 + hOf(tag) / 2); layers.push(tag); }
     sel = null; sync(); draw();
     loadFonts(); document.fonts?.load?.('40px "Mustatar Quran"', 'بسم').then(() => draw()).catch(() => {});
-    status(L('✓ The verse is ready. Change the background or the look, then share.', '✓ الآية جاهزة. غيّر الخلفية أو الشكل إن شئت، ثم شارك.'));
+    status(plain ? L('✓ Ready. Change the background or the look, then share.', '✓ جاهزة. غيّر الخلفية أو الشكل إن شئت، ثم شارك.') : L('✓ The verse is ready. Change the background or the look, then share.', '✓ الآية جاهزة. غيّر الخلفية أو الشكل إن شئت، ثم شارك.'));
   },
   video: () => bg.video || null,   // the video on screen (the play button and tests use it)
   subs: () => subs,

@@ -83,10 +83,10 @@ async def run(b, lang):
     check(k == 2, f"[{lang}] the next steps become tasks, one a day ({k})")
     await pg.evaluate("document.querySelector('#hb-coach').scrollIntoView()"); await pg.wait_for_timeout(200)
     await pg.screenshot(path=f"{OUT}/hb_coach_{lang}.png", full_page=True)
-    # the menu
-    await pg.evaluate("window.JundDrawer?.open?.()"); await pg.wait_for_timeout(300)
-    has = await pg.evaluate("!!document.querySelector('.dr-main [data-hub=plan]') && JundHub.HUBS.plan.parts.some(p => p.k === 'habits')")
-    check(has, f"[{lang}] the menu has My plan, with the habit tracker & coach inside")
+    # the Plan tab leads to My plan, with the habit tracker & coach inside
+    await pg.evaluate("document.querySelector('.tabbar [data-nav=calendar]').click()"); await pg.wait_for_timeout(400)
+    has = await pg.evaluate("!!document.querySelector('#plan-line') && JundHub.HUBS.plan.parts.some(p => p.k === 'habits')")
+    check(has, f"[{lang}] the Plan tab has My plan, with the habit tracker & coach inside")
     check(not errs, f"[{lang}] no page errors {errs[:2]}")
     await c.close()
 

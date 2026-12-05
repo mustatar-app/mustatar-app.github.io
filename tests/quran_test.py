@@ -22,15 +22,12 @@ async def main():
 
         # Discover Islam outside; the Quran inside My worship
         await pg.evaluate("JN.show('me')"); await pg.wait_for_timeout(300)
-        check(await pg.locator('#screen-me #me-islam').count() == 1, "Discover Islam has its own place on the Me page")
-        await pg.click('#screen-me [data-hub=worship]'); await pg.wait_for_timeout(300)
+        await pg.click('.tabbar [data-nav=worship]'); await pg.wait_for_timeout(300)
         rows = await pg.evaluate("[...document.querySelectorAll('#screen-hub .hub-row b')].map(b => b.innerText)")
-        check(rows[0] == 'القرآن الكريم' and 'القرآن مع المعاني' not in rows and 'تعرّف على الإسلام' not in rows and 'الأذكار' in rows and 'القبلة' in rows, f"My worship: the Mushaf and the Quran with meanings first, then adhkar, tasbeeh, Qibla; Discover Islam moved out ({rows})")
-        await pg.evaluate("JN.show('me')"); await pg.click('#me-islam'); await pg.wait_for_timeout(400)
-        check(await pg.evaluate("!document.querySelector('#screen-islam').hidden && !document.querySelector('.hub-strip')"), "Discover Islam opens straight from Me")
-        await pg.evaluate("JundDrawer.open()"); await pg.wait_for_timeout(300)
-        check(await pg.locator('.dr-main [data-islam]').count() == 1, "…and from the side menu")
-        await pg.evaluate("document.querySelector('.dr-x').click()"); await pg.wait_for_timeout(200)
+        check(rows[0] == 'القرآن الكريم' and 'القرآن مع المعاني' not in rows and 'الأذكار' in rows and 'القبلة' in rows and rows[-1] == 'تعرّف على الإسلام', f"Worship: one Quran entry first, then adhkar, tasbeeh, Qibla…, and Discover Islam ({rows})")
+        await pg.click('#screen-hub .hub-row[data-k=islam]'); await pg.wait_for_timeout(400)
+        check(await pg.evaluate("!document.querySelector('#screen-islam').hidden"), "Discover Islam opens from the Worship tab")
+        check(await pg.evaluate("document.querySelector('.tabbar .on')?.dataset.nav") == 'worship', "…with the Worship tab lit")
 
         # the list
         await pg.evaluate("JundQuran.open()"); await pg.wait_for_timeout(1500)

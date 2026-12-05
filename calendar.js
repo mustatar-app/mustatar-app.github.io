@@ -365,6 +365,7 @@ function openDialog(e, day, preset = {}) {
   $('#ev-nodate').checked = !v.date && !!e; $('#ev-end').value = v.time && v.mins ? endOf(v) : '';
   $('#ev-type').value = v.type || 'task'; $('#ev-repeat').value = v.repeat || 'none';
   $('#ev-remind').value = String(v.remind ?? -1); $('#ev-notes').value = v.notes || '';
+  $('#ev-alarm').checked = v.alarm ?? store.get('remindAlarm', false);
   $('#ev-who').value = v.who || ''; $('#ev-project').value = v.project || '';
   $('#ev-projects').innerHTML = [...new Set(events.map(x => x.project).filter(Boolean))].map(p => `<option value="${esc(p)}">`).join('');
   $('#ev-delete').hidden = !e; delete $('#ev-delete').dataset.sure; $('#ev-delete').textContent = e?.repeat === 'weekly' ? 'Delete every week' : 'Delete';
@@ -392,7 +393,7 @@ $('#ev-form').onsubmit = ev => {
   const time = nodate ? '' : $('#ev-time').value, end = $('#ev-end').value;
   const mins = !['task', 'homework'].includes(ty) && time && end ? (() => { const a = time.split(':').map(Number), b = end.split(':').map(Number); const n = (b[0] * 60 + b[1]) - (a[0] * 60 + a[1]); return n > 0 ? n : 0; })() : 0;
   const v = { title, date, time, mins: mins || undefined, type: ty, repeat: nodate ? 'none' : $('#ev-repeat').value,
-    remind: Number($('#ev-remind').value), notes: $('#ev-notes').value.trim(), updated: Date.now(),
+    remind: Number($('#ev-remind').value), alarm: $('#ev-alarm').checked && Number($('#ev-remind').value) >= 0, notes: $('#ev-notes').value.trim(), updated: Date.now(),
     who: $('#ev-who').value.trim(), project: $('#ev-project').value.trim() };
   if (editing) Object.assign(editing, v); else events.push({ id: newId(), created: Date.now(), ...v });
   save(); $('#ev-dialog').close();
@@ -509,6 +510,7 @@ function reminderList() {
   for (const x of window.JundAlarm?.upcoming?.() || []) out.push({ at: x.at, title: x.title, body: x.body, tag: x.id });
   for (const x of window.JundPhone?.prayerAlarms?.() || []) out.push({ at: x.at, title: x.title, body: x.body, tag: x.id });   // before and at prayer times
   for (const x of window.JundAdhkar?.alarms?.() || []) out.push({ at: x.at, title: x.title, body: x.body, tag: x.id });   // morning and evening adhkar
+  for (const x of window.JundJobs?.alarms?.() || []) out.push({ at: x.at, title: x.title, body: x.body, tag: x.id });   // recordings being heard on the server
   for (const h of window.JundFeatures?.habitReminders?.() || []) for (let i = 0; i <= 7; i++) {
     const date = addDays(today(), i), at = new Date(`${date}T${h.time}`).getTime();
     if (at >= Date.now() - 60e3 && !h.skip.includes(date)) out.push({ at, title: h.title, body: h.body, tag: `${h.id}|${date}` });
@@ -517,7 +519,7 @@ function reminderList() {
 }
 function nativeReminders() {
   const items = events.filter(e => e.remind >= 0 && (e.repeat === 'weekly' || (!e.done && e.date >= addDays(today(), -1))))
-    .map(e => ({ id: e.id, title: e.title, body: TYPES[e.type] || L('Task', 'مهمة'), date: e.date,
+    .map(e => ({ id: e.id, title: e.title, body: TYPES[e.type] || L('Task', 'مهمة'), date: e.date, ...(e.alarm ? { alarm: true, o: store.get('alarmDefaults', {}) || {} } : {}),
       time: e.time || '08:00', lead: e.time ? e.remind : 0, every: e.repeat === 'weekly' ? 7 : 0,
       skip: [...(e.skip || []), ...Object.keys(e.doneDates || {}).filter(d => e.doneDates[d]), ...(['class', 'meeting'].includes(e.type || 'task') ? daysOff().flatMap(o => { const out = []; for (let d = o.from; d <= o.to && out.length < 120; d = addDays(d, 1)) out.push(d); return out; }) : [])].filter(d => d >= addDays(today(), -1)) }));
   items.push(...(window.JundFeatures?.habitReminders?.() || []));
@@ -527,7 +529,8 @@ function nativeReminders() {
   items.push(...(window.JundBrief?.alarms?.() || []));   // a short brief before lessons and meetings
   items.push(...(window.JundCheckin?.alarms?.() || []));   // the evening check-in
   items.push(...(window.JundPhone?.prayerAlarms?.() || []));
-  items.push(...(window.JundAdhkar?.alarms?.() || []));   // adhkar after Fajr and Asr, and before sleep   // before each prayer (sound) and at the time (vibration or sound)
+  items.push(...(window.JundAdhkar?.alarms?.() || []));
+  items.push(...(window.JundJobs?.alarms?.() || []));   // recordings being heard on the server: when each should be ready   // adhkar after Fajr and Asr, and before sleep   // before each prayer (sound) and at the time (vibration or sound)
   return items;
 }
 function nativeMessage(action, details = {}) { android.postMessage(JSON.stringify({ action, ...details })); }
@@ -610,6 +613,7 @@ setTimeout(() => { if (store.get('welcomed') || store.get('opened')) iosNudge();
 function notifStatus() {
   if (android) {
     const s = $('#notif-status');
+  { const ra = $('#remind-alarm'); if (ra) { ra.checked = !!store.get('remindAlarm', false); ra.onchange = () => store.set('remindAlarm', ra.checked); } }
     $('#notif-allow').hidden = !!(nativeStatus?.notifications && nativeStatus?.exact);
     $('#notif-test').hidden = !nativeStatus?.notifications;
     s.textContent = !nativeStatus?.notifications ? L('Allow Android notifications for reminders when the app is closed.', 'اسمح بإشعارات أندرويد لتصل التذكيرات والتطبيق مغلق.')

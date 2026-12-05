@@ -94,3 +94,6 @@ jobs:
              --var GROQ_API_KEY:gsk_test --var GROQ_BASE:http://127.0.0.1:8799 > /tmp/server-ai.log 2>&1 &)
           for i in $(seq 1 60); do curl -s -o /dev/null http://127.0.0.1:8788/ && break; sleep 2; done
           python3 tests/server_ai_test.py check http://127.0.0.1:8788 || { tail -40 /tmp/server-ai.log; exit 1; }
+          (python3 -m http.server 8765 > /dev/null 2>&1 &) || true
+          python3 tests/jobs_test.py http://localhost:8765/ http://127.0.0.1:8788 || { tail -40 /tmp/server-ai.log; exit 1; }
+          python3 tests/jobs_app_test.py http://localhost:8765/ http://127.0.0.1:8788 || { tail -40 /tmp/server-ai.log; exit 1; }

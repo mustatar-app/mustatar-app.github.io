@@ -17,6 +17,7 @@
 //   POST /space/delete-all              → "delete my data": the space and the account, for good
 
 import { DurableObject } from 'cloudflare:workers';
+import * as AI from './engine.js';
 import {
   generateRegistrationOptions, verifyRegistrationResponse,
   generateAuthenticationOptions, verifyAuthenticationResponse,
@@ -28,6 +29,8 @@ const MAX_ITEM = 1_000_000;            // bytes of one item (one note, one task�
 const MAX_PUSH = 500;                  // items per request
 const PAGE = 500;                      // items per pull page
 const SPACE_LIMIT = 100 * 1024 * 1024; // free plan: 100 MB of text per person
+const JOB_PENDING_MAX = 200 * 1024 * 1024;   // sound waiting to be heard, per person (each piece is deleted once heard)
+const JOB_CHUNK = 1_000_000;                   // one uploaded part of a piece (a database row holds up to 2 MB)
 const KINDS = /^[a-z][a-z0-9_-]{0,31}$/;
 // passkeys made inside the Android app carry the app's identity instead of a web address
 const ANDROID_ORIGINS = ['android:apk-key-hash:nJ8TYGIV2h5a7op5cG45zI-U5HOGovC0_fmoOEWoq4g'];
@@ -51,6 +54,13 @@ export class UserSpace extends DurableObject {
       updated INTEGER NOT NULL, deleted INTEGER NOT NULL DEFAULT 0, seq INTEGER NOT NULL, size INTEGER NOT NULL)`);
     this.sql.exec('CREATE INDEX IF NOT EXISTS items_seq ON items(seq)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT NOT NULL)');
+    // recordings heard on the server, so the work goes on when the app is closed (see "jobs" below)
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS jobs (id TEXT PRIMARY KEY, created INTEGER NOT NULL, state TEXT NOT NULL, n INTEGER NOT NULL,
+      done INTEGER NOT NULL DEFAULT 0, title TEXT NOT NULL, meta TEXT NOT NULL, err TEXT NOT NULL DEFAULT '', wait INTEGER NOT NULL DEFAULT 0,
+      tries INTEGER NOT NULL DEFAULT 0, finished INTEGER NOT NULL DEFAULT 0)`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS jpieces (job TEXT NOT NULL, idx INTEGER NOT NULL, part INTEGER NOT NULL, parts INTEGER NOT NULL,
+      mime TEXT NOT NULL, s REAL NOT NULL, e REAL NOT NULL, bytes BLOB NOT NULL, PRIMARY KEY (job, idx, part))`);
+    this.sql.exec('CREATE TABLE IF NOT EXISTS jtext (job TEXT NOT NULL, idx INTEGER NOT NULL, s REAL NOT NULL, e REAL NOT NULL, t TEXT NOT NULL, PRIMARY KEY (job, idx))');
   }
   meta(k, v) {
     if (v === undefined) return this.sql.exec('SELECT v FROM meta WHERE k = ?', k).toArray()[0]?.v;
@@ -90,6 +100,106 @@ export class UserSpace extends DurableObject {
     return { items, seq: items.length ? rows[items.length - 1].seq : since, more };
   }
   usage(limit = SPACE_LIMIT) { if (this.closed()) return { closed: true }; const u = this.used(); return { bytes: u.n, items: u.c, limit }; }
+  /* ---------- jobs: a recording heard on the server, piece by piece, even when the app is closed ----------
+     The phone cuts the sound into one-minute pieces and uploads them (each in parts of at most ~1 MB); the server's
+     alarm then hears a few pieces at each wake-up, waits in line when the free AI is full, saves each piece's words as
+     soon as they are heard and deletes its sound. When all are heard, the person's phone is told (Web Push). */
+  jobCreate({ id, title, n, meta }) {
+    if (this.closed()) return { closed: true };
+    const pending = this.sql.exec('SELECT COALESCE(SUM(LENGTH(bytes)), 0) AS b FROM jpieces').toArray()[0].b;
+    if (pending > JOB_PENDING_MAX) return { ok: false, error: 'queue full' };
+    this.sql.exec('INSERT INTO jobs (id, created, state, n, title, meta) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING',
+      id, Date.now(), 'upload', n, title, JSON.stringify(meta || {}));
+    // old finished jobs and their words go after 3 days; unfinished uploads after 2
+    const old = Date.now() - 3 * 86400_000;
+    for (const r of this.sql.exec("SELECT id FROM jobs WHERE (state IN ('done', 'error') AND finished < ?) OR (state = 'upload' AND created < ?)", old, Date.now() - 2 * 86400_000).toArray()) this.jobDelete(r.id);
+    return { ok: true, id };
+  }
+  jobPiece(id, { idx, part, parts, mime, s, e }, bytes) {
+    const j = this.sql.exec('SELECT state, n FROM jobs WHERE id = ?', id).toArray()[0];
+    if (!j) return { ok: false, error: 'no job' };
+    if (!(idx >= 0 && idx < j.n && part >= 0 && part < parts && parts <= 40)) return { ok: false, error: 'bad piece' };
+    if (this.sql.exec('SELECT 1 FROM jtext WHERE job = ? AND idx = ?', id, idx).toArray().length) return { ok: true, had: true };   // heard already
+    this.sql.exec(`INSERT INTO jpieces (job, idx, part, parts, mime, s, e, bytes) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(job, idx, part) DO UPDATE SET bytes = excluded.bytes, parts = excluded.parts, mime = excluded.mime`, id, idx, part, parts, mime, s, e, bytes);
+    return { ok: true };
+  }
+  // which pieces the server already has (whole), so an interrupted upload carries on instead of starting again
+  jobHave(id) {
+    const rows = this.sql.exec('SELECT idx, COUNT(*) AS got, MAX(parts) AS parts FROM jpieces WHERE job = ? GROUP BY idx', id).toArray();
+    return [...rows.filter(r => r.got === r.parts).map(r => r.idx), ...this.sql.exec('SELECT idx FROM jtext WHERE job = ?', id).toArray().map(r => r.idx)];
+  }
+  async jobStart(id) {
+    const j = this.sql.exec('SELECT state FROM jobs WHERE id = ?', id).toArray()[0];
+    if (!j) return { ok: false, error: 'no job' };
+    if (j.state === 'upload' || j.state === 'error') this.sql.exec("UPDATE jobs SET state = 'run', err = '', wait = 0, tries = 0 WHERE id = ?", id);
+    const now = Date.now(), at = await this.ctx.storage.getAlarm();
+    if (!at || at > now + 2000) await this.ctx.storage.setAlarm(now + 500);
+    return { ok: true };
+  }
+  jobGet(id, withText = false) {
+    const j = this.sql.exec('SELECT * FROM jobs WHERE id = ?', id).toArray()[0];
+    if (!j) return { ok: false, error: 'no job' };
+    // a rough time to wait: what is left at about 4 pieces a minute (the free AI's pace), or the line it waits in
+    const left = j.n - j.done, eta = j.state === 'done' ? 0 : Math.max(j.wait - Date.now(), 0) + left * 15_000;
+    const out = { ok: true, id: j.id, state: j.state, n: j.n, done: j.done, title: j.title, err: j.err, eta, created: j.created, finished: j.finished };
+    if (withText && j.state === 'done') out.pieces = this.sql.exec('SELECT idx, s, e, t FROM jtext WHERE job = ? ORDER BY idx', id).toArray();
+    return out;
+  }
+  jobList() { return this.sql.exec('SELECT id FROM jobs ORDER BY created DESC LIMIT 20').toArray().map(r => this.jobGet(r.id)); }
+  jobDelete(id) { this.sql.exec('DELETE FROM jpieces WHERE job = ?', id); this.sql.exec('DELETE FROM jtext WHERE job = ?', id); this.sql.exec('DELETE FROM jobs WHERE id = ?', id); return { ok: true }; }
+  // the work itself: a few pieces at each wake-up (the batch size can be turned down without changing anything else)
+  async alarm() {
+    const t0 = Date.now(), batch = Math.max(1, Math.min(20, Number(this.env.JOB_BATCH) || 4));
+    const j = this.sql.exec("SELECT * FROM jobs WHERE state = 'run' ORDER BY created LIMIT 1").toArray()[0];
+    if (!j) return;
+    if (j.wait > t0) return this.ctx.storage.setAlarm(j.wait);
+    const meta = JSON.parse(j.meta || '{}');
+    let heard = 0;
+    while (heard < batch && Date.now() - t0 < 25_000) {
+      const p = this.sql.exec('SELECT idx, parts, mime, s, e FROM jpieces WHERE job = ? AND idx NOT IN (SELECT idx FROM jtext WHERE job = ?) ORDER BY idx LIMIT 1', j.id, j.id).toArray()[0];
+      if (!p) break;
+      const chunks = this.sql.exec('SELECT bytes FROM jpieces WHERE job = ? AND idx = ? ORDER BY part', j.id, p.idx).toArray();
+      if (chunks.length < p.parts) break;   // still uploading this piece
+      const size = chunks.reduce((n, c) => n + c.bytes.byteLength, 0), audio = new Uint8Array(size);
+      let off = 0; for (const c of chunks) { audio.set(new Uint8Array(c.bytes), off); off += c.bytes.byteLength; }
+      const r = await AI.hear(this.env, this.ctx, { audio: audio.buffer, mime: p.mime, langs: meta.langs || ['ar', 'en'], words: meta.words || '' });
+      if (!r.ok) {
+        const why = await r.fail({}).json().catch(() => ({}));
+        const wait = why.code === 'rate' ? (Number(why.retryAfter) || 30) * 1000 : why.code === 'quota' ? Math.min((Number(why.retryAfter) || 3600) * 1000, 6 * 3600_000) : Math.min(60_000 * 2 ** j.tries, 15 * 60_000);
+        const tries = why.code === 'rate' || why.code === 'quota' ? j.tries : j.tries + 1;
+        if (tries > 8) { this.sql.exec("UPDATE jobs SET state = 'error', err = ?, finished = ? WHERE id = ?", 'The AI could not hear part ' + (p.idx + 1) + '. Try again later.', Date.now(), j.id); return this.next(); }
+        this.sql.exec('UPDATE jobs SET wait = ?, tries = ?, err = ? WHERE id = ?', Date.now() + wait, tries, why.code === 'quota' ? 'quota' : why.code === 'rate' ? 'busy' : '', j.id);
+        return this.ctx.storage.setAlarm(Date.now() + wait);
+      }
+      this.sql.exec('INSERT INTO jtext (job, idx, s, e, t) VALUES (?, ?, ?, ?, ?) ON CONFLICT(job, idx) DO UPDATE SET t = excluded.t', j.id, p.idx, p.s, p.e, String(r.text || '').trim());
+      this.sql.exec('DELETE FROM jpieces WHERE job = ? AND idx = ?', j.id, p.idx);
+      const done = this.sql.exec('SELECT COUNT(*) AS c FROM jtext WHERE job = ?', j.id).toArray()[0].c;
+      this.sql.exec("UPDATE jobs SET done = ?, tries = 0, err = '' WHERE id = ?", done, j.id);
+      heard++;
+    }
+    const done = this.sql.exec('SELECT COUNT(*) AS c FROM jtext WHERE job = ?', j.id).toArray()[0].c;
+    if (done >= j.n) {
+      this.sql.exec("UPDATE jobs SET state = 'done', done = ?, finished = ? WHERE id = ?", done, Date.now(), j.id);
+      await this.tell(meta.push, j);
+      return this.next();
+    }
+    // pieces still uploading: look again in a little while; otherwise carry straight on
+    return this.ctx.storage.setAlarm(Date.now() + (heard ? 1000 : 20_000));
+  }
+  async next() { if (this.sql.exec("SELECT 1 FROM jobs WHERE state = 'run'").toArray().length) await this.ctx.storage.setAlarm(Date.now() + 1000); }
+  // "your recording is ready": a reminder due now, which the server's minute check sends as a notification
+  async tell(pushId, j) {
+    if (!pushId || !/^[a-f0-9]{16,64}$/.test(pushId) || !this.env.PUSH) return;
+    try {
+      const rec = await this.env.PUSH.get('s:' + pushId, 'json'); if (!rec) return;
+      const meta = JSON.parse(j.meta || '{}'), ar = meta.ui === 'ar';
+      rec.reminders = [...(rec.reminders || []).filter(x => x.tag !== 'job-' + j.id),
+        { id: 'job-' + j.id, tag: 'job-' + j.id, at: Date.now(), title: ar ? '✓ فُرّغ تسجيلك' : '✓ Your recording is transcribed',
+          body: (ar ? 'افتح مستطر لتُكتب الملاحظات: ' : 'Open Mustatar to make the notes: ') + j.title, url: '?job=' + j.id }];
+      await this.env.PUSH.put('s:' + pushId, JSON.stringify(rec));
+    } catch {}
+  }
   async wipe() { // everything is erased; the empty space stays closed so old sign-ins cannot reopen it
     await this.ctx.storage.deleteAll();
     this.setup();
@@ -262,6 +372,40 @@ export async function aiGate(req, env, kind) {
   if (!r.ok) return { ok: false, status: 429, code: 'limit', error: user ? 'You have used today’s allowance for this. It comes back tomorrow.' : 'Today’s free allowance without an account is used up. Sign in (free) for more, or try tomorrow.' };
   return { ok: true, user };
 }
+/* ---------------- recordings heard on the server (signed-in people) ---------------- */
+export async function jobRoutes(req, env, h, path, url, json) {
+  const user = await sessionUser(req, env);
+  if (!user) return json({ error: 'Please sign in to keep working with the app closed.', code: 'signin' }, 401, h);
+  const sp = space(env, user), m = /^\/jobs\/([A-Za-z0-9_-]{8,40})(\/[a-z]+)?$/.exec(path), id = m?.[1], act = m?.[2] || '';
+  if (path === '/jobs' && req.method === 'GET') return json({ jobs: await sp.jobList() }, 200, h);
+  if (path === '/jobs' && req.method === 'POST') {
+    const b = await req.json().catch(() => ({}));
+    const n = Math.floor(Number(b.n) || 0);
+    if (!(n >= 1 && n <= 600)) return json({ error: 'bad job', code: 'bad' }, 400, h);
+    const meta = { langs: String(b.langs || 'ar,en').split(/[\s,]+/).map(AI.langCode).filter(Boolean).slice(0, 6), words: String(b.words || '').replace(/[\u0000-\u001f]/g, ' ').slice(0, 400),
+      push: /^[a-f0-9]{16,64}$/.test(String(b.push || '')) ? String(b.push) : '', ui: b.ui === 'ar' ? 'ar' : 'en' };
+    const r = await sp.jobCreate({ id: randomId(12), title: String(b.title || 'Recording').slice(0, 120), n, meta });
+    return json(r, r.ok ? 200 : 507, h);
+  }
+  if (!id) return json({ error: 'not found' }, 404, h);
+  if (act === '/piece' && req.method === 'PUT') {
+    const q = k => Number(url.searchParams.get(k));
+    const info = { idx: Math.floor(q('idx')), part: Math.floor(q('part') || 0), parts: Math.floor(q('parts') || 1), s: q('s') || 0, e: q('e') || 0,
+      mime: (url.searchParams.get('mime') || '').split(';')[0].trim() };
+    if (!/^(audio|video)\/[\w.+-]+$/.test(info.mime)) return json({ error: 'not audio', code: 'type' }, 415, h);
+    const bytes = await req.arrayBuffer();
+    if (!bytes.byteLength || bytes.byteLength > JOB_CHUNK + 64) return json({ error: 'part too big', code: 'toolong' }, 413, h);
+    if (info.part === 0) { const g = await aiGate(req, env, 'hear'); if (!g.ok) return json({ error: g.error, code: g.code }, g.status, h); }
+    const r = await sp.jobPiece(id, info, bytes);
+    return json(r, r.ok ? 200 : 400, h);
+  }
+  if (act === '/have' && req.method === 'GET') return json({ have: await sp.jobHave(id) }, 200, h);
+  if (act === '/start' && req.method === 'POST') return json(await sp.jobStart(id), 200, h);
+  if (!act && req.method === 'GET') { const r = await sp.jobGet(id, url.searchParams.get('text') === '1'); return json(r, r.ok ? 200 : 404, h); }
+  if (!act && req.method === 'DELETE') return json(await sp.jobDelete(id), 200, h);
+  return json({ error: 'not found' }, 404, h);
+}
+
 // Claude costs money: only for signed-in people, within their own small daily allowance and the whole app's.
 // The server decides this, never the app: without it the free models answer.
 export async function claudeAllowed(env, user) {

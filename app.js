@@ -844,8 +844,122 @@ async function hearFile(item, signal, onStatus) {
   item.heardKey = key;
   return timeline.map(x => x.t).filter(Boolean).join('\n\n');
 }
+/* ---------- heard on the server: the work goes on when the app is closed (signed in; the server says it can) ----------
+   The phone cuts the sound and uploads the pieces (an interrupted upload carries on), then the server hears them by
+   itself. While the app is open it shows the progress; closed, the server finishes and the phone is told when ready. */
+let srvInfo = null;
+async function serverCan(what) {
+  if (!srvInfo) { try { srvInfo = await (await fetch(await getServer() + '/', { cache: 'no-store' })).json(); } catch { srvInfo = {}; } }
+  return !!srvInfo[what];
+}
+async function jobCall(method, path, body, raw) {
+  const init = { method, headers: { authorization: 'Bearer ' + store.get('mstToken', '') } };
+  if (raw) { init.body = raw; init.headers['content-type'] = raw.type || 'application/octet-stream'; }
+  else if (body !== undefined) { init.body = JSON.stringify(body); init.headers['content-type'] = 'application/json'; }
+  const r = await serverFetch(path, init);
+  return r.json();
+}
+const srvJobs = () => store.get('srvJobs', {}) || {};
+function setSrvJob(key, v) { const m = srvJobs(); if (v) m[key] = v; else delete m[key]; store.set('srvJobs', m); }
+const useServerJob = async p => !!(p.file && !p.yt && !p.images && space.on() && navigator.onLine && heardKey(p) && await serverCan('jobs'));
+async function hearOnServer(item, signal, onStatus) {
+  const AR = window.ZadLang === 'ar';
+  window.JundPlan?.check('rec');
+  onStatus('Taking out the sound…');
+  const prep = await window.JundMedia.prepare(item.file, f => onStatus('Taking out the sound… ' + ar(Math.round(f * 100)) + '%'), signal, { pieceSec: PIECE_SEC });
+  item.audio = prep.audio || null;
+  const n = prep.pieces.length, key = heardKey(item);
+  let job = srvJobs()[key], st = null;
+  try {
+  if (job) { st = await jobCall('GET', '/jobs/' + job.id).catch(() => null); if (!st?.ok || st.n !== n) job = null; }
+  if (!job) {
+    const r = await jobCall('POST', '/jobs', { title: item.unit || 'Recording', n, langs: speechLangs(), words: myWords().slice(0, 400), push: store.get('pushId', ''), ui: AR ? 'ar' : 'en' });
+    if (!r.ok || !r.id) throw Object.assign(new Error(r.error || 'The server could not take this recording.'), { code: 'job', early: true });
+    job = { id: r.id, n, title: item.unit || '', txid: item.txid || '', at: Date.now() }; setSrvJob(key, job); st = null;
+  }
+  item.jobId = job.id;
+  // upload what the server does not have yet (in parts of at most ~900 KB)
+  if (!st || st.state === 'upload') {
+    const have = new Set(((await jobCall('GET', `/jobs/${job.id}/have`)) || {}).have || []);
+    for (let i = 0; i < n; i++) {
+      if (have.has(i)) continue;
+      const pc = prep.pieces[i], blob = pc.blob, parts = Math.max(1, Math.ceil(blob.size / 900_000));
+      for (let k = 0; k < parts; k++) {
+        onStatus(AR ? `يرفع الجزء ${ar(i + 1)} من ${ar(n)}…` : `Uploading part ${ar(i + 1)} of ${ar(n)}…`);
+        const q = `idx=${i}&part=${k}&parts=${parts}&mime=${encodeURIComponent(pc.mime)}&s=${Math.round(pc.start ?? i * PIECE_SEC)}&e=${Math.round(pc.end ?? (i + 1) * PIECE_SEC)}`;
+        const r = await jobCall('PUT', `/jobs/${job.id}/piece?${q}`, undefined, blob.slice(k * 900_000, (k + 1) * 900_000, pc.mime));
+        if (!r.ok) throw Object.assign(new Error(r.error || 'Upload failed.'), { code: 'job', early: true });
+        if (signal?.aborted) throw signal.reason;
+      }
+    }
+  }
+  if (!st || st.state !== 'done') {
+    await jobCall('POST', `/jobs/${job.id}/start`, {});
+    // a reminder on the phone when it should be ready (the Android app has no web notifications; this one rings closed)
+    const now = await jobCall('GET', '/jobs/' + job.id).catch(() => null);
+    setSrvJob(key, { ...job, due: Date.now() + (now?.eta || n * 15_000) + 90_000 }); window.JundCal?.pushSync?.();
+  }
+  } catch (e) { if (!signal?.aborted) e.early = true; throw e; }   // not on the server yet: the phone can still do it
+  window.JundCal?.toast?.(AR ? '✓ رُفع التسجيل. يُفرَّغ الآن على الخادم — يمكنك إغلاق التطبيق، ونخبرك حين يجهز.' : '✓ Uploaded. It is being transcribed on the server — you can close the app; you will be told when it is ready.', 7000);
+  // while the app is open: show the progress
+  for (;;) {
+    st = await jobCall('GET', '/jobs/' + job.id).catch(() => null);
+    if (st?.state === 'done') break;
+    if (st?.state === 'error') throw Object.assign(new Error(st.err || 'The server could not hear this recording.'), { code: 'job' });
+    const wait = st?.err === 'quota' ? (AR ? ' — انتهت حصة اليوم المجانية، يكمل غدًا تلقائيًا' : ' — today’s free allowance is used up; it carries on tomorrow by itself')
+      : st?.err === 'busy' ? (AR ? ' — الخدمة مشغولة، في الانتظار' : ' — the service is busy, waiting in line') : '';
+    onStatus((AR ? `يُفرَّغ على الخادم: ${ar(st?.done || 0)} من ${ar(n)} (يمكنك إغلاق التطبيق)` : `Transcribing on the server: ${ar(st?.done || 0)} of ${ar(n)} (you can close the app)`) + wait);
+    await sleep(4000, signal);
+  }
+  setSrvJob(key, { ...srvJobs()[key], due: 0 }); window.JundCal?.pushSync?.();
+  return takeServerJob(item, key, job.id, prep.duration);
+}
+// recordings still being heard on the server: a reminder at the time each should be ready
+window.JundJobs = {
+  alarms: () => Object.values(srvJobs()).filter(j => j.due && j.due > Date.now()).map(j => ({ id: 'job-' + j.id, at: j.due,
+    title: window.ZadLang === 'ar' ? '✓ تسجيلك جاهز على الأغلب' : '✓ Your recording should be ready',
+    body: (window.ZadLang === 'ar' ? 'افتح مستطر لتُكتب الملاحظات: ' : 'Open Mustatar to make the notes: ') + (j.title || '') })),
+};
+// the server's words for a finished job become this item's text, with where each piece sits in the recording
+async function takeServerJob(item, key, id, duration = 0) {
+  const full = await jobCall('GET', `/jobs/${id}?text=1`);
+  const timeline = (full.pieces || []).map(x => ({ s: Math.round(x.s), e: Math.round(x.e), t: cleanHeard(x.t) }));
+  const total = duration || timeline.at(-1)?.e || 0;
+  if (timeline.length && total) timeline.at(-1).e = Math.max(timeline.at(-1).e, Math.round(total));
+  item.timeline = timeline;
+  item.heard = { total: Math.round(total || 0), speech: timeline.reduce((m, x) => m + (x.t ? x.e - x.s : 0), 0), pieces: timeline.length };
+  item.heardKey = key; item.jobId = id;
+  return timeline.map(x => x.t).filter(Boolean).join('\n\n');
+}
+// opening the app: a recording finished on the server while the app was closed becomes notes (or shows how far it got)
+async function resumeServerJobs() {
+  if (!space.on()) return;
+  const m = srvJobs(), AR = window.ZadLang === 'ar';
+  for (const [key, job] of Object.entries(m)) {
+    if (pending.some(p => p.jobId === job.id || heardKey(p) === key)) continue;
+    const st = await jobCall('GET', '/jobs/' + job.id).catch(e => (e.status === 404 ? { gone: true } : null));
+    if (!st) continue;
+    if (st.gone || (!st.ok && st.error === 'no job')) { setSrvJob(key, null); continue; }
+    if (st.state === 'done') {
+      const item = { unit: job.title || (AR ? 'تسجيل' : 'Recording'), media: true, txid: job.txid || '', jobId: job.id };
+      item.text = await takeServerJob(item, key, job.id).catch(() => '');
+      if (!item.text) continue;
+      item.status = AR ? '✓ فُرّغ على الخادم' : '✓ Transcribed on the server';
+      if (job.due) { setSrvJob(key, { ...job, due: 0 }); window.JundCal?.pushSync?.(); }
+      pending.push(item); renderPending();
+      window.JundCal?.toast?.(AR ? `✓ «${item.unit}» فُرّغ. تُكتب الملاحظات الآن.` : `✓ “${item.unit}” is transcribed. Making the notes now.`, 6000);
+      show('new');
+      if (store.get('autoMake', true) && !hearing()) setTimeout(() => $('#make')?.click(), 600);
+    } else if (st.state === 'run') {
+      window.JundCal?.toast?.(AR ? `⏳ «${job.title}» يُفرَّغ على الخادم: ${ar(st.done)} من ${ar(st.n)}.` : `⏳ “${job.title}” is being transcribed on the server: ${ar(st.done)} of ${ar(st.n)}.`, 6000);
+      setTimeout(resumeServerJobs, 60_000);
+    }
+  }
+}
+setTimeout(() => resumeServerJobs().catch(() => {}), 2500);
 // once the notes are saved, the saved pieces are no longer needed; old leftovers (30 days) go too
 async function forgetHeard(key) {
+  if (key && srvJobs()[key]) { const id = srvJobs()[key].id; setSrvJob(key, null); jobCall('DELETE', '/jobs/' + id).catch(() => {}); }
   if (key) await heardStore.del(key);
   try {
     for (const k of await heardStore.keys()) { const v = await heardStore.get(k); if (v && Date.now() - (v.at || 0) > 30 * 864e5) await heardStore.del(k); }
@@ -1397,7 +1511,13 @@ async function hearAll() {
       p.busy = true; window.JundRecs?.started(p);
       const st = s => { p.status = '⏳ ' + s; const li = $$('#pending li')[pending.indexOf(p)]; const el = li && $('.st', li); if (el) el.textContent = p.status; else renderPending(); };
       try {
-        const text = p.yt ? await hearYouTube(p, hearCtl.signal, st) : await hearFile(p, hearCtl.signal, st);
+        let text;
+        if (p.yt) text = await hearYouTube(p, hearCtl.signal, st);
+        else if (await useServerJob(p)) {
+          // on the server (goes on when the app is closed); if the server cannot take it at all, the phone does it as before
+          try { text = await hearOnServer(p, hearCtl.signal, st); }
+          catch (e) { if (hearCtl.signal.aborted || !e.early) throw e; text = await hearFile(p, hearCtl.signal, st); }
+        } else text = await hearFile(p, hearCtl.signal, st);
         if (!text) { p.bad = true; p.status = '✗ No speech was heard in this file.'; }
         else {
           const AR = window.ZadLang === 'ar';

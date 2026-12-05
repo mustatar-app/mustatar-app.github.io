@@ -10,7 +10,7 @@
 //   POST /ask-file    a question about one attached file (inline JSON or binary multipart)
 //   POST /ask-voice   a short spoken question (+ the file being discussed) → what was heard and the answer
 
-import { UserSpace, Accounts, accountRoutes, aiGate, claudeAllowed } from './space.js';
+import { UserSpace, Accounts, accountRoutes, aiGate, claudeAllowed, jobRoutes } from './space.js';
 import { SharedNote, shareRoutes } from './share.js';
 import { linkRoute } from './link.js';
 import * as AI from './engine.js';
@@ -558,7 +558,7 @@ export default {
     const direct = req.headers.get('x-mst-stream') === 'openai';
     if (req.method === 'OPTIONS') return new Response(null, { headers: h });
     if (req.method === 'GET' && path === '/') return json({
-      ok: true, app: 'mustatar', version: 17, link: true, key: AI.ready(env), push: !!env.PUSH, share: !!env.SHARES,
+      ok: true, app: 'mustatar', version: 18, link: true, jobs: true, key: AI.ready(env), push: !!env.PUSH, share: !!env.SHARES,
       engine: { hear: [...(AI.groqKey(env) ? AI.MODELS.groqHear.map(m => 'groq/' + m) : []), ...(env.AI ? ['cloudflare/' + AI.MODELS.cfHear] : [])],
         write: [...(env.AI ? ['cloudflare/' + AI.MODELS.cfText] : []), ...(AI.groqKey(env) ? AI.MODELS.groqText.map(m => 'groq/' + m) : [])],
         youtube: !!env.GEMINI_API_KEY },
@@ -569,6 +569,9 @@ export default {
     if (path === '/widget' || path.startsWith('/widget/')) return widgetRoutes(req, env, h, path, url);
     if (req.method === 'GET' && /^\/ics\/[a-f0-9]{16,64}\.ics$/.test(path)) return icsFeed(env, path.slice(5, -4));
     if (origin && h['Access-Control-Allow-Origin'] !== origin) return json({ error: 'forbidden' }, 403, h);
+
+    /* ----- recordings heard on the server, so the work goes on when the app is closed (space.js jobRoutes) ----- */
+    if (path === '/jobs' || path.startsWith('/jobs/')) return jobRoutes(req, env, h, path, url, json);
 
     /* ----- the AI: every use is counted against a fair daily allowance (per person, or per phone and internet address
        without an account), so nobody can use up everyone's free AI; Claude only for signed-in people (decided here) ----- */

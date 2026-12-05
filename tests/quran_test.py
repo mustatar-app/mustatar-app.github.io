@@ -12,7 +12,7 @@ async def main():
         b = await p.chromium.launch()
         c = await b.new_context(service_workers="block", viewport={"width": 390, "height": 844},
                                 geolocation={"latitude": 21.4050, "longitude": 39.8880, "accuracy": 15}, permissions=["geolocation"])
-        await c.add_init_script("if (!sessionStorage.x) { sessionStorage.x = 1; localStorage.clear(); localStorage.setItem('jn_uiLang', JSON.stringify('ar')); localStorage.setItem('jn_welcomed','true'); localStorage.setItem('jn_opened','true'); }")
+        await c.add_init_script("if (!sessionStorage.x) { sessionStorage.x = 1; localStorage.clear(); localStorage.setItem('jn_uiLang', JSON.stringify('ar')); localStorage.setItem('jn_welcomed','true'); localStorage.setItem('jn_opened','true'); localStorage.setItem('jn_quranSet', JSON.stringify({ pages: false })); }")
         played = []
         async def audio(route):
             played.append(route.request.url); await route.fulfill(status=200, body=SIL, headers={"content-type": "audio/mpeg", "access-control-allow-origin": "*"})

@@ -2925,3 +2925,23 @@ body.chat-hidden #screen-assistant:not([hidden]) .as-show { display: grid; place
 .as-hide { opacity: .75; }
 body.nav2 .as-dock { bottom: calc(76px + env(safe-area-inset-bottom, 0px)) !important; }
 body.nav2.on-home .toast { bottom: calc(170px + env(safe-area-inset-bottom, 0px)); }
+
+/* ---------- the printed Mushaf, page by page (King Fahd Complex script), turned right to left ---------- */
+body.q-pages { overflow: hidden; }
+.mp-wrap { display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; height: calc(100dvh - 120px); outline: none; width: 100vw; margin-inline: calc(50% - 50vw); }
+.mp-wrap::-webkit-scrollbar { display: none; }
+.mp-pg { flex: 0 0 100vw; height: 100%; scroll-snap-align: center; scroll-snap-stop: always; display: flex; align-items: stretch; justify-content: center; padding: 4px 8px 10px; box-sizing: border-box; }
+.mp-in { width: min(100%, 560px); display: flex; flex-direction: column; background: #FFFDF5; color: #141414; border: 1px solid color-mix(in srgb, var(--q-s) 40%, #d8cfb8); border-radius: 8px; box-shadow: 0 6px 22px rgb(0 0 0 / .12), inset 0 0 0 3px #FFFDF5, inset 0 0 0 4px color-mix(in srgb, var(--q-s) 30%, transparent); padding: 8px 14px 4px; box-sizing: border-box; }
+:root[data-ink="night"] .mp-in, :root[data-theme="dark"] .mp-in { background: #15161A; color: #ECE6D6; border-color: #3a3428; box-shadow: 0 6px 22px rgb(0 0 0 / .4), inset 0 0 0 3px #15161A, inset 0 0 0 4px #3a3428; }
+.mp-top { display: flex; justify-content: space-between; direction: rtl; font-size: .72rem; color: color-mix(in srgb, currentColor 55%, transparent); padding: 0 2px 4px; border-bottom: 1px solid color-mix(in srgb, var(--q-s) 30%, transparent); font-family: 'Amiri', serif; }
+.mp-lines { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: space-between; padding: 6px 0 4px; }
+.mp-lines.mp-open { justify-content: center; gap: .55em; padding-inline: 9%; }
+.mp-ln { display: flex; justify-content: space-between; align-items: center; white-space: nowrap; line-height: 1.45; direction: rtl; }
+.mp-ln.mp-c { justify-content: center; gap: .16em; }
+.mp-h, .mp-b { justify-content: center; }
+.mp-h { color: color-mix(in srgb, var(--q-s) 75%, currentColor); font-size: 1.12em; }
+.mp-ln span { cursor: pointer; border-radius: 4px; }
+.mp-ln .mp-q { color: var(--q-s); }
+.mp-foot { text-align: center; font-size: .74rem; color: color-mix(in srgb, currentColor 55%, transparent); padding-top: 2px; }
+.mp-rib { width: 0; display: inline-block; position: relative; }
+.mp-rib svg { position: absolute; top: -.9em; inset-inline-start: -.35em; }

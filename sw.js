@@ -1,5 +1,5 @@
 // Keeps the app opening without internet, and receives transcripts shared from other apps.
-const CACHE = 'jn-app-v146';
+const CACHE = 'jn-app-v148';
 const FILES = ['./', 'style.css', 'app.js', 'scan-ocr.js', 'prompt.js', 'subjects.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'quran.js', 'data/quran.json', 'vendor/pdfjs/pdf.min.mjs', 'vendor/pdfjs/pdf.worker.min.mjs', 'media.js', 'vendor/mp4box.all.min.js', 'calendar.js', 'studio.js', 'assistant.js', 'features.js', 'study.js', 'reminders.js', 'recorder.js', 'rec-worker.js', 'vendor/lame.min.js', 'i18n.js', 'native.js', 'voice.js', 'report.js', 'welcome.js', 'attach.js', 'drawer.js', 'dictate.js', 'mark.js', 'ical.js', 'busy.js', 'inbox.js', 'thumbs.js', 'recordings.js', 'pending.js', 'plan.js', 'nav.js', 'keep.js', 'import.js', 'proof.js', 'countdown.js', 'brief.js', 'habits.js', 'goals.js', 'adhkar.js', 'rescue.js', 'islam.js', 'hubs.js', 'qibla.js', 'vendor/geomag.js', 'mushaf.js', 'daily.js', 'picker.js', 'vendor/fonts/amiri-quran.woff2', 'data/q/meta.json', 'hisn.json', 'checkin.js', 'search.js', 'alarm.js', 'drive.js', 'bg.js', 'phone.js', 'mp4fix.js', 'icon-maskable-512.png'];
 
 self.addEventListener('install', e => {
@@ -33,6 +33,11 @@ self.addEventListener('fetch', e => {
     return;
   }
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
+  // the printed Mushaf's fonts and pages never change: kept in their own store (not emptied by app updates), read from it first
+  if (url.pathname.includes('/mushaf/fonts/') || url.pathname.endsWith('/data/mushaf.json')) {
+    e.respondWith(caches.open('jn-mushaf-1').then(c => c.match(e.request).then(hit => hit || fetch(e.request).then(r => { if (r.ok) c.put(e.request, r.clone()); return r; }))));
+    return;
+  }
   // Network first so updates arrive; cache when offline
   e.respondWith(
     fetch(e.request, { cache: 'no-cache' }).then(r => {

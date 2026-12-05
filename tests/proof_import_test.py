@@ -124,7 +124,7 @@ async def main():
         c = await ctx(b); pg = await c.new_page(); calls = []
         async def srv(route):
             req = route.request
-            cors = {"access-control-allow-origin": "*", "access-control-allow-headers": "content-type, x-mst-stream, authorization"}
+            cors = {"access-control-allow-origin": "*", "access-control-allow-headers": "content-type, x-mst-stream, authorization, x-mst-device"}
             if req.method == "OPTIONS": return await route.fulfill(status=204, headers=cors)
             if "/transcribe" in req.url:
                 said = SAID[len(calls) % len(SAID)]; calls.append(req.url)

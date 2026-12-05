@@ -13,7 +13,7 @@ if not os.path.exists(MP3):
 
 async def srv(route):
     req = route.request
-    cors = {"access-control-allow-origin": "*", "access-control-allow-headers": "content-type, x-mst-stream, authorization", "access-control-expose-headers": "x-link-name, x-link-type, content-length"}
+    cors = {"access-control-allow-origin": "*", "access-control-allow-headers": "content-type, x-mst-stream, authorization, x-mst-device", "access-control-expose-headers": "x-link-name, x-link-type, content-length"}
     if req.method == "OPTIONS": return await route.fulfill(status=204, headers=cors)
     if req.method == "GET": return await route.fulfill(status=200, headers={**cors, "content-type": "application/json"}, body='{"ok":true,"app":"mustatar","key":true,"link":true}')
     if req.url.endswith("/link"):

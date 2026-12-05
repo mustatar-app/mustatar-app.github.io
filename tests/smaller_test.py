@@ -14,7 +14,7 @@ LECTURE = " ".join(f"Point {i}: the teacher explained rule number {i} and gave t
 
 async def server(route):
     req = route.request
-    cors = {"access-control-allow-origin": BASE.rstrip("/"), "access-control-allow-headers": "content-type, x-mst-stream, authorization"}
+    cors = {"access-control-allow-origin": BASE.rstrip("/"), "access-control-allow-headers": "content-type, x-mst-stream, authorization, x-mst-device"}
     if req.method == "POST" and "/write" in req.url:
         b = json.loads(req.post_data or "{}")
         size = len(json.dumps(b.get("messages") or b.get("user") or b.get("contents") or "", ensure_ascii=False))

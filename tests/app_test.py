@@ -29,7 +29,7 @@ TRANSCRIPT = ("Today's meeting. We decided to launch on Friday and to invite the
 SENT = []   # every AI request the app sent (to check what it asked for)
 async def fake_server(route):
     req = route.request
-    cors = {"access-control-allow-origin": BASE.rstrip("/"), "access-control-allow-headers": "content-type, x-mst-stream, authorization"}
+    cors = {"access-control-allow-origin": BASE.rstrip("/"), "access-control-allow-headers": "content-type, x-mst-stream, authorization, x-mst-device"}
     if req.method == "OPTIONS":
         return await route.fulfill(status=204, headers=cors)
     if req.method == "GET":

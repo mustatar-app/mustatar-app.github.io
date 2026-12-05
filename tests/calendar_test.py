@@ -63,6 +63,11 @@ async def run(b, lang):
     await pg.fill("#ev-date", d(1)); await pg.fill("#ev-time", "20:00"); await pg.fill("#ev-end", "21:30"); await pg.click("#ev-save"); await pg.wait_for_timeout(300)
     mins = await pg.evaluate("JundCal.events().find(e => e.title === 'Tafsir').mins")
     check(end_shown and mins == 90, f"[{lang}] a class has a start and an end ({mins} min)")
+    # a reminder that rings like an alarm (the Android app rings it until stopped)
+    await pg.click("#ev-add"); await pg.fill("#ev-title", "Exam revision"); await pg.fill("#ev-date", d(2)); await pg.fill("#ev-time", "07:00")
+    await pg.select_option("#ev-remind", "10"); await pg.check("#ev-alarm"); await pg.click("#ev-save"); await pg.wait_for_timeout(300)
+    al = await pg.evaluate("JundCal.events().find(e => e.title === 'Exam revision').alarm")
+    check(al is True, f"[{lang}] a reminder can ring like an alarm")
     check(not errs, f"[{lang}] no page errors {errs[:2]}")
     await c.close()
 

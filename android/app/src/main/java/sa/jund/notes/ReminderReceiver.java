@@ -98,8 +98,14 @@ public class ReminderReceiver extends BroadcastReceiver {
                 long due = nextDue(item, now - GRACE, previous);
                 if (deliver && due <= now) {
                     // a prayer time that came while the phone was off long ago is not worth a buzz
-                    if (!"prayer".equals(item.optString("kind")) || now - due < 20 * 60_000L)
-                        notify(context, id, title, item.optString("body"), item.optString("kind"), item.optString("view"));
+                    if (!"prayer".equals(item.optString("kind")) || now - due < 20 * 60_000L) {
+                        // a reminder chosen to "ring like an alarm": the alarm rings (its own sound, until stopped), not one short sound
+                        if (item.optBoolean("alarm") && now - due < 30 * 60_000L) {
+                            JSONObject o = item.optJSONObject("o");
+                            String body = item.optString("body");
+                            AlarmClock.ring(context, body.isEmpty() ? title : title + " · " + body, o == null ? new JSONObject() : o);
+                        } else notify(context, id, title, item.optString("body"), item.optString("kind"), item.optString("view"));
+                    }
                     prefs.edit().putLong(key, due).apply();
                     due = nextDue(item, now - GRACE, due);
                 }

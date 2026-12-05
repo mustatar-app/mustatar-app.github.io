@@ -11,7 +11,7 @@ SENT = []
 def fake():
     async def srv(route):
         req = route.request
-        cors = {"access-control-allow-origin": "*", "access-control-allow-headers": "content-type, x-mst-stream, authorization"}
+        cors = {"access-control-allow-origin": "*", "access-control-allow-headers": "content-type, x-mst-stream, authorization, x-mst-device"}
         if req.method == "OPTIONS": return await route.fulfill(status=204, headers=cors)
         if req.method == "GET": return await route.fulfill(status=200, headers={**cors, "content-type": "application/json"}, body='{"ok":true,"app":"mustatar","key":true}')
         if "/transcribe" in req.url: out = "اشتر الخبز بعد المغرب"

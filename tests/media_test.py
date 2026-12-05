@@ -74,7 +74,7 @@ async def main():
             def make_srv(said, calls):
               async def srv(route):
                   req = route.request
-                  cors = {"access-control-allow-origin": "*", "access-control-allow-headers": "content-type, x-mst-stream, authorization"}
+                  cors = {"access-control-allow-origin": "*", "access-control-allow-headers": "content-type, x-mst-stream, authorization, x-mst-device"}
                   if req.method == "OPTIONS": return await route.fulfill(status=204, headers=cors)
                   if "/transcribe" in req.url:
                       calls.append(req.url)

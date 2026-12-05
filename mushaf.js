@@ -21,7 +21,7 @@ const TR = [
   ['ml', 'മലയാളം', 'Abdul Hameed Madani, Kunhi Mohammed'], ['ta', 'தமிழ்', 'Abdulhameed Baqavi'], ['bn', 'বাংলা', 'Abu Bakr Zakaria'],
   ['id', 'Indonesia', 'Kementerian Agama'], ['ms', 'Melayu', 'Abdullah Basmeih'], ['tr', 'Türkçe', 'Diyanet İşleri'],
   ['fa', 'فارسی', 'IslamHouse'], ['fr', 'Français', 'Muhammad Hamidullah'], ['es', 'Español', 'Isa García'],
-  ['de', 'Deutsch', 'Bubenheim & Elyas'], ['ru', 'Русский', 'Elmir Kuliev'], ['zh', '中文', 'Muhammad Makin'],
+  ['pt', 'Português', 'Helmi Nasr'], ['de', 'Deutsch', 'Bubenheim & Elyas'], ['ru', 'Русский', 'Elmir Kuliev'], ['zh', '中文', 'Muhammad Makin'],
   ['sw', 'Kiswahili', 'Ali Muhsin Al-Barwani'], ['ha', 'Hausa', 'Abubakar Gumi'], ['bs', 'Bosanski', 'Muhamed Mehanović'],
   ['sv', 'Svenska', 'Knut Bernström'],
 ];

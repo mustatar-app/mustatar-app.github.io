@@ -135,7 +135,7 @@ const todayKey = () => new Date().toISOString().slice(0, 10);
 // the reader's language: 'ar' = Arabic only (verses get al-Muyassar), otherwise a translation code (English by default)
 const lang = () => store.get('readLang', null) || (store.get('quranSet', {})?.tr) || 'en';
 const LANGS = () => [['ar', L('Arabic only (with al-Muyassar)', 'العربية فقط (مع التفسير الميسّر)')], ['en', 'English'], ['ur', 'اردو'], ['ur-la', 'Roman Urdu'], ['hi', 'हिन्दी'],
-  ['ml', 'മലയാളം'], ['ta', 'தமிழ்'], ['bn', 'বাংলা'], ['id', 'Indonesia'], ['ms', 'Melayu'], ['tr', 'Türkçe'], ['fa', 'فارسی'], ['fr', 'Français'], ['es', 'Español'],
+  ['ml', 'മലയാളം'], ['ta', 'தமிழ்'], ['bn', 'বাংলা'], ['id', 'Indonesia'], ['ms', 'Melayu'], ['tr', 'Türkçe'], ['fa', 'فارسی'], ['fr', 'Français'], ['es', 'Español'], ['pt', 'Português'],
   ['de', 'Deutsch'], ['ru', 'Русский'], ['zh', '中文'], ['sw', 'Kiswahili'], ['ha', 'Hausa'], ['bs', 'Bosanski'], ['sv', 'Svenska']];
 const langName = c => (LANGS().find(x => x[0] === c) || [c, c])[1];
 function setLang(c) {

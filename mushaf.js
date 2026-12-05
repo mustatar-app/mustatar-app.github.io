@@ -456,12 +456,13 @@ async function paintPages() {
   wrap.onclick = e => { const w = e.target.closest('[data-v]'); if (!w || getSelection()?.toString()) return; const [vs, va] = w.dataset.v.split(':').map(Number); verseSheet(vs, va); };
   wrap.onkeydown = e => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); goPage(pageNow + (e.key === 'ArrowLeft' ? 1 : -1)); } };
   pageObs?.disconnect();
-  pageObs = new IntersectionObserver(es => es.forEach(en => { if (en.isIntersecting && en.intersectionRatio > 0.6) pageShown(+en.target.dataset.p); }), { root: wrap, threshold: [0.6] });
-  $$('.mp-pg', wrap).forEach(x => pageObs.observe(x));
   pageNow = 0;
   fitWrap();
   await fillPage(start);
   goPage(start, true);
+  // watching which page is in view starts only now, so the pages before the one opened are not read for nothing
+  pageObs = new IntersectionObserver(es => es.forEach(en => { if (en.isIntersecting && en.intersectionRatio > 0.6) pageShown(+en.target.dataset.p); }), { root: wrap, threshold: [0.6] });
+  requestAnimationFrame(() => $$('.mp-pg', wrap).forEach(x => pageObs.observe(x)));
   if (cur.a && cur.a > 1 && cur.flash !== false) flashVerse(cur.s, cur.a);
   wrap.focus({ preventScroll: true });
 }

@@ -151,7 +151,12 @@ const meaningOf = (it, c) => c === 'ar' ? '' : c === 'ur' ? it.ur : c === 'ur-la
 
 async function item(k) {
   const x = ALL[((k % ALL.length) + ALL.length) % ALL.length], c = lang();
-  if (x.s) return { kind: 'saying', theme: x.s.t, ar: x.s.ar, by: x.s.by, src: x.s.src, mean: meaningOf(x.s, c), meanDir: c === 'ur' ? 'rtl' : 'auto', fallback: !['ar', 'en', 'ur', 'ur-la', 'hi'].includes(c) };
+  if (x.s) {
+    let mean = meaningOf(x.s, c), fallback = !['ar', 'en', 'ur', 'ur-la', 'hi'].includes(c);
+    // the other languages' meanings come from a small file, read only when needed (works offline once read)
+    if (fallback) { try { const m = (await get('data/sayings-tr.json'))[c]?.[SAYINGS.indexOf(x.s)]; if (m) { mean = m; fallback = false; } } catch {} }
+    return { kind: 'saying', theme: x.s.t, ar: x.s.ar, by: x.s.by, src: x.s.src, mean, meanDir: /^(ur|fa)$/.test(c) ? 'rtl' : 'auto', fallback };
+  }
   const [s, a, t] = x.v, q = await get('data/quran.json');
   const out = { kind: 'verse', theme: t, s, a, ar: fixT(q[s - 1][1][a - 1]), name: q[s - 1][0], src: `${q[s - 1][0]}: ${arN(a)}` };
   try {

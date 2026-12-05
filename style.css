@@ -2399,10 +2399,9 @@ body.sr-open { overflow: hidden; }
 /* ---------- Today, minimal: prayer times, then the chat, then the rest under it ---------- */
 #screen-assistant:not(.talking) .home-head { display: none !important; }
 #screen-assistant:not(.talking) { padding-bottom: 110px !important; }
-#screen-assistant:not(.talking) .as-dock { position: relative !important; inset: auto !important; bottom: auto !important; width: auto !important; margin: 4px 0 18px !important; padding: 0 !important; background: none !important; order: 0; z-index: 1; }
 #screen-assistant:not(.talking) .as-dock .quick { display: none !important; }
 #screen-assistant:not(.talking) .as-dock .as-input { border-radius: 22px; padding-top: 6px; box-shadow: 0 6px 24px rgb(0 0 0 / .18); }
-#screen-assistant:not(.talking) #as-text { min-height: 64px; font-size: 1.02rem; }
+#screen-assistant:not(.talking) #as-text { min-height: 44px; font-size: 1.02rem; }
 #screen-assistant.talking .hm-below { display: none !important; }
 #screen-assistant.talking #hm-pt { display: none !important; }
 .hm-below { display: flex; flex-direction: column; }
@@ -2916,3 +2915,13 @@ body.no-worship-tab { --tabs: 4; }
 .px .px-chatrow > span { display: flex; flex-direction: column; gap: 2px; }
 .px .px-chatrow small { display: block; color: var(--ink-2); font-size: .82rem; }
 .px .px-chatrow svg { flex: none; }
+
+/* ---------- Today: the chat stays fixed at the bottom (its own space), and can be hidden to a small button ---------- */
+#screen-assistant:not(.talking) { padding-bottom: 180px !important; }
+.as-show { display: none; }
+body.chat-hidden .as-dock { display: none !important; }
+body.chat-hidden #screen-assistant { padding-bottom: 100px !important; }
+body.chat-hidden #screen-assistant:not([hidden]) .as-show { display: grid; place-items: center; position: fixed; z-index: 30; inset-inline-end: 16px; bottom: calc(88px + env(safe-area-inset-bottom, 0px)); width: 54px; height: 54px; border-radius: 50%; border: 0; background: var(--accent, #1A6FD8); color: #fff; box-shadow: 0 8px 24px rgb(0 0 0 / .25); }
+.as-hide { opacity: .75; }
+body.nav2 .as-dock { bottom: calc(76px + env(safe-area-inset-bottom, 0px)) !important; }
+body.nav2.on-home .toast { bottom: calc(170px + env(safe-area-inset-bottom, 0px)); }

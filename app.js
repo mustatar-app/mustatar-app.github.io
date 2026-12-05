@@ -2234,7 +2234,7 @@ async function makeAttachmentNotes(files, onProgress, pageRanges = []) {
       let phase = 'read';
       try {
         status('Reading the source…');
-        let text, sourceScope = '';
+        let text, sourceScope = '', heard = null;
         if (isPdfFile(file)) {
           const doc = await openPdf(file);
           try {
@@ -2256,15 +2256,40 @@ async function makeAttachmentNotes(files, onProgress, pageRanges = []) {
         } else if (file.type.startsWith('text/') || /\.txt$/i.test(file.name)) {
           if (pageRanges.length) throw new Error(window.ZadLang === 'ar' ? 'تحديد الصفحات متاح لملفات PDF فقط.' : 'Page ranges are available for PDF files.');
           text = (await file.text()).trim();
+        } else if (window.JundMedia?.isMedia(file)) {
+          // a recording or video added in the chat: heard right here, piece by piece (kept if it stops; the server
+          // hears it when signed in, so it goes on with the app closed), then written as notes — no separate screen
+          if (pageRanges.length) throw new Error(window.ZadLang === 'ar' ? 'تحديد الصفحات متاح لملفات PDF فقط.' : 'Page ranges are available for PDF files.');
+          heard = { media: true, file, unit: file.name.replace(/\.[^.]+$/, ''), text: '' };
+          window.JundRecs?.started(heard);
+          try {
+            if (await useServerJob(heard)) {
+              try { text = await hearOnServer(heard, controller.signal, status); }
+              catch (e) { if (controller.signal.aborted || !e.early) throw e; text = await hearFile(heard, controller.signal, status); }
+            } else text = await hearFile(heard, controller.signal, status);
+          } catch (e) {
+            if (e.stoppedAt) e.message = errText(e) + (window.ZadLang === 'ar'
+              ? ` — توقّف عند الجزء ${ar(e.stoppedAt.at)} من ${ar(e.stoppedAt.of)}؛ ما قبله محفوظ. أرسل الطلب مرة أخرى ليكمل من هناك.`
+              : ` — stopped at part ${ar(e.stoppedAt.at)} of ${ar(e.stoppedAt.of)}; everything before it is saved. Send the request again to carry on from there.`);
+            window.JundRecs?.finished(heard, errText(e)); throw e;
+          }
+          window.JundRecs?.finished(heard, text ? '' : 'No speech');
+          if (!text) throw new Error(window.ZadLang === 'ar' ? 'لم يُسمع كلام في هذا الملف.' : 'No speech was heard in this file.');
+          if (store.get('autoCorrect', true) && navigator.onLine && text.split(/\s+/).length > 30) {
+            try { const fixed = await cleanText(text, controller.signal, (i, n) => status(n > 1 ? `Correcting the text… part ${i} of ${n}` : 'Correcting the text…')); if (fixed) text = fixed; }
+            catch (e) { if (controller.signal.aborted) throw e; }
+          }
         } else {
-          throw new Error('For recordings, videos or photos, use Menu → New notes → Choose files.');
+          throw new Error(window.ZadLang === 'ar' ? 'لا يمكن قراءة هذا النوع من الملفات.' : 'This kind of file can’t be read here.');
         }
         if (!text) throw new Error('No readable text was found in this file.');
         const lang = pickLang(text);
         const unit = file.name.replace(/\.[^.]+$/, '') + (sourceScope ? ` (${lang === 'ar' ? 'ص' : 'pp.'} ${sourceScope})` : '');
         const sub = window.guessSubject?.(unit + ' ' + text.slice(0, 4000)) || { id: 'other:General', name: 'General' };
         phase = 'write';
-        const lesson = await makeOne({ text, unit, sub, kind: 'book', lang, complete: true, sourceFile: file, sourceScope }, status);
+        const lesson = heard
+          ? await makeOne({ text, unit, sub, kind: 'transcript', lang, timeline: heard.timeline, heard: heard.heard, txid: heard.txid, heardKey: heard.heardKey }, status)
+          : await makeOne({ text, unit, sub, kind: 'book', lang, complete: true, sourceFile: file, sourceScope }, status);
         results.push({ file, lesson });
       } catch (error) { results.push({ file, error, phase }); }
     }

@@ -15,7 +15,9 @@ const CLIP = '<svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"
 
 const b64 = buf => { let s = ''; const u = new Uint8Array(buf); for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
 const mimeOf = f => /\.pdf$/i.test(f.name) ? 'application/pdf' : f.type || (/\.txt$/i.test(f.name) ? 'text/plain' : /\.(m4a|aac)$/i.test(f.name) ? 'audio/mp4' : /\.mp3$/i.test(f.name) ? 'audio/mpeg' : /\.(wav)$/i.test(f.name) ? 'audio/wav' : /\.(ogg|opus)$/i.test(f.name) ? 'audio/ogg' : 'application/octet-stream');
-const sizeLimit = mime => mime === 'application/pdf' ? MAX_PDF : MAX;
+// recordings and videos are heard piece by piece, so they can be long (hours); other files stay small
+const MAX_MEDIA = 2 * 1024 * 1024 * 1024;
+const sizeLimit = mime => mime === 'application/pdf' ? MAX_PDF : /^(audio|video)\//.test(mime) ? MAX_MEDIA : MAX;
 const icon = m => m.startsWith('image/') ? '🖼' : m === 'application/pdf' ? '📄' : m.startsWith('audio/') ? '🎧' : m.startsWith('video/') ? '🎬' : '📃';
 
 async function readScanBatch(scans, signal) {
@@ -123,7 +125,7 @@ function addHome(files) {
   homeSetup();
   for (const f of files) {
     if (!okFile(f) || f.size > sizeLimit(mimeOf(f)) || homeFiles.length >= 8) {
-      window.JundCal?.toast(L('Choose up to 8 files. PDFs can be up to 50 MB each and other files up to 15 MB each.', 'اختر حتى ٨ ملفات. الحد الأقصى لكل ملف PDF هو ٥٠ م.ب، ولكل ملف آخر ١٥ م.ب.')); continue;
+      window.JundCal?.toast(L('Choose up to 8 files. Recordings and videos can be long; PDFs up to 50 MB each, photos and other files up to 15 MB each.', 'اختر حتى ٨ ملفات. التسجيلات والفيديو يمكن أن تكون طويلة؛ ملف PDF حتى ٥٠ م.ب، والصور وغيرها حتى ١٥ م.ب.')); continue;
     }
     homeFiles.push(f);
   }

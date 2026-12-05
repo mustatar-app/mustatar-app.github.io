@@ -757,8 +757,9 @@ async function send({ retryNotes = false } = {}) {
   const files = retryNotes ? [] : window.JundAttach?.homeFiles() || [];
   const att = files[0];
   const input = retryNotes ? (AR_() ? 'أعد الملاحظات من الملف' : 'Retry study notes') : $('#as-text').value.trim();
+  const mediaOnly = att && files.every(f => /^(audio|video)\//.test(f.type) || /\.(m4a|aac|mp3|wav|ogg|opus|webm|mp4|mov|mkv|3gp|amr|flac)$/i.test(f.name));
   const t = att && /^[\p{P}\s]*$/u.test(input)
-    ? (AR_() ? 'ما محتوى المرفقات؟ لخّصها باختصار.' : 'What do the attachments contain? Summarise them briefly.')
+    ? (mediaOnly ? (AR_() ? 'اكتب الملاحظات من هذا التسجيل.' : 'Make notes from this recording.') : AR_() ? 'ما محتوى المرفقات؟ لخّصها باختصار.' : 'What do the attachments contain? Summarise them briefly.')
     : input;
   if (!t) return;
   // "check in", "review my day", "راجع يومي": the evening check-in opens (you answer by voice there)
@@ -782,7 +783,8 @@ async function send({ retryNotes = false } = {}) {
   let st;
   try {
     let pages = notePageSelection(t);
-    if (retryNotes || requestsNotes(t) || requestsNotes(pages.rest) || pages.only) {
+    // a recording or video added here always becomes notes (what he wrote with it shapes them: shorter, only the rules…)
+    if (retryNotes || mediaOnly || requestsNotes(t) || requestsNotes(pages.rest) || pages.only) {
       if (recentAttachment?.chatId !== chatId) {
         const previous = await J.noteRetry();
         if (previous?.chatId === chatId) recentAttachment = previous;
@@ -801,7 +803,8 @@ async function send({ retryNotes = false } = {}) {
       }
       recentAttachment.noteRequest = noteRequest;
       recentAttachment.retryFiles = sources;
-      await J.noteRetry({ chatId, files: sources, noteRequest });
+      // long recordings are already kept on the phone (Recordings); only small files are copied for a retry after closing
+      await J.noteRetry({ chatId, files: sources.filter(f => !/^(audio|video)\//.test(f.type) && f.size < 60e6), noteRequest });
       pend.retryNotes = true;
       store.set('chatId', chatId);
       store.set('assistantLog', log.slice(-60));
@@ -824,7 +827,7 @@ async function send({ retryNotes = false } = {}) {
           const stage = phase === 'read' ? (ar ? 'قراءة الملف' : 'Reading the file') : (ar ? 'كتابة الملاحظات' : 'Writing notes');
           return `✗ ${file.name} · ${stage} · ${J.errText(error)}`;
         }).join('\n');
-        pend.retryNotes = failed.some(({ error }) => ['ai_busy', 'ai_timeout', 'ai_format', 'rate', 'quota', 'offline', 'scanoffline', 'scan_page', 'notes_limit'].includes(error.code));
+        pend.retryNotes = failed.some(({ error }) => error.stoppedAt || ['incomplete', 'ai_busy', 'ai_timeout', 'ai_format', 'rate', 'quota', 'offline', 'scanoffline', 'scan_page', 'notes_limit'].includes(error.code));
         recentAttachment.retryFiles = failed.map(result => result.file);
         S.fail(st, ar ? 'تعذّر إكمال بعض الملفات' : 'Some files could not be completed');
       } else {
@@ -832,7 +835,7 @@ async function send({ retryNotes = false } = {}) {
         delete recentAttachment.retryFiles;
         S.ok(st, ar ? 'حُفظت في المكتبة' : 'Saved in the Library');
       }
-      await J.noteRetry(pend.retryNotes ? { chatId, files: recentAttachment.retryFiles, noteRequest } : null);
+      await J.noteRetry(pend.retryNotes ? { chatId, files: recentAttachment.retryFiles.filter(f => !/^(audio|video)\//.test(f.type) && f.size < 60e6), noteRequest } : null);
       return;
     }
     st = S.start(ar ? 'قراءة تقويمك وملاحظاتك' : 'Reading your calendar and notes');

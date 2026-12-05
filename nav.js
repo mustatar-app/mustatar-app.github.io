@@ -86,7 +86,8 @@ function buildSheet() {
   go('note', () => window.JundKeep?.newNote());
   // the file pickers must open in the same tap, so these do not wait for the sheet to close
   $('[data-k="attach"]', sheet).onclick = () => { closeSheet(); window.JundAttach?.chatPick?.(); };
-  $('[data-k="up"]', sheet).onclick = () => { J.show('new'); $('#file')?.click(); closeSheet(); };
+  // a file (recording, video, PDF, text) goes into the chat too, where he can add what he wants and send
+  $('[data-k="up"]', sheet).onclick = () => { closeSheet(); window.JundAttach?.chatPick ? window.JundAttach.chatPick() : (J.show('new'), $('#file')?.click()); };
   $('[data-k="scan"]', sheet).onclick = () => { $('#px-scan', sheet).click(); };
   $('#px-scan', sheet).onchange = e => { const f = [...e.target.files]; e.target.value = ''; closeSheet(); if (f.length) { J.show('new'); J.addFiles(f); } };
   go('yt', () => { J.show('new'); setTimeout(() => $('#yt')?.focus(), 60); });

@@ -167,6 +167,13 @@ async function finish(sid, secs) {
   await tx('chunks', 'readwrite', o => o.delete(IDBKeyRange.bound(sid + ':', sid + ':￿')));
   if (done.secs < 2) { toast('The recording was too short.'); return; }
   file._sid = sid; file._name = done.name;
+  // the recording goes into the chat and becomes notes there (no separate screen); the old screen only if the chat is missing
+  if (window.JundAttach?.addHome && document.querySelector('#as-send') && store.get('autoMake', true)) {
+    J.show('assistant'); window.JundAttach.clearHome?.(); window.JundAttach.addHome([file]);
+    setTimeout(() => document.querySelector('#as-send')?.click(), 150);
+    toast(window.ZadLang === 'ar' ? '✓ حُفظ التسجيل — تُكتب الملاحظات الآن في المحادثة' : '✓ Recording saved — making the notes in the chat now');
+    return;
+  }
   J.show('new'); await J.addFiles([file]);
   if (!$('#unit').value) $('#unit').value = done.name;
   toast('✓ Recording saved. Transcribing now…');

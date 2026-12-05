@@ -59,6 +59,8 @@ async function pushWidgets(force) {
 
 /* ---------- 2. prayer reminders: a few minutes before each prayer (with sound), and at the time itself ----------
    Works in the Android app and, through notifications, in a browser / home-screen app. */
+const MINS_AR = { 5: 'خمس دقائق', 10: 'عشر دقائق', 15: 'ربع ساعة', 20: 'عشرون دقيقة', 30: 'نصف ساعة' };
+const spoken = (n, m) => AR() ? `باقي على أذان ${FIVE_AR[n]} ${MINS_AR[m] || m + ' دقيقة'}` : `${m} minutes until the ${n} adhan`;
 const prayerOpts = () => {
   const o = { before: 10, at: store.get('prayerVibrate', true) ? 'vibrate' : 'off', ...(store.get('prayerAlert', {}) || {}) };
   return o;
@@ -76,7 +78,9 @@ function prayerAlarms() {
       if (o.before) {
         const b = at - o.before * 60e3;
         if (b >= now - 60e3) out.push({ id: `prb-${k}-${n}`, at: b, view: 'assistant',
-          title: AR() ? `🕌 صلاة ${FIVE_AR[n]} بعد ${ar(o.before)} دقائق` : `🕌 ${n} in ${o.before} minutes`, body: [hm, place].filter(Boolean).join(' · ') });
+          title: AR() ? `🕌 صلاة ${FIVE_AR[n]} بعد ${ar(o.before)} دقائق` : `🕌 ${n} in ${o.before} minutes`, body: [hm, place].filter(Boolean).join(' · '),
+          // said aloud too, if he chose it: «باقي على أذان العصر عشر دقائق»
+          ...(o.voice ? { say: spoken(n, o.before), lang: AR() ? 'ar' : 'en' } : {}) });
       }
       if (o.at !== 'off' && at >= now - 60e3)
         out.push({ id: `pray-${k}-${n}`, kind: o.at === 'sound' ? undefined : 'prayer', at, view: 'assistant',
@@ -92,15 +96,31 @@ function prayerSettings() {
   const box = document.createElement('div'); box.id = 'pr-alert'; box.className = 'pr-alert'; box.setAttribute('data-noi18n', '');
   const mins = [0, 5, 10, 15, 20, 30];
   box.innerHTML = `<label class="field"><span>${t('Remind me before each prayer', 'ذكّرني قبل كل صلاة')}</span><select id="pr-before">${mins.map(m => `<option value="${m}" ${m === o.before ? 'selected' : ''}>${m ? t(`${m} minutes before (with sound)`, `قبلها بـ ${m} دقائق (بصوت)`) : t('Off', 'إيقاف')}</option>`).join('')}</select></label>
+    <label class="check"><input type="checkbox" id="pr-voice" ${o.voice ? 'checked' : ''}> ${t('Say it aloud (“10 minutes until the Asr adhan”)', 'قلها بصوت («باقي على أذان العصر عشر دقائق»)')}</label>
     <label class="field"><span>${t('At the prayer time', 'عند دخول الوقت')}</span><select id="pr-at">
       <option value="vibrate" ${o.at === 'vibrate' ? 'selected' : ''}>${t('Gentle vibration, no sound', 'اهتزاز خفيف بلا صوت')}</option>
       <option value="sound" ${o.at === 'sound' ? 'selected' : ''}>${t('Notification with sound', 'إشعار بصوت')}</option>
       <option value="off" ${o.at === 'off' ? 'selected' : ''}>${t('Nothing', 'لا شيء')}</option></select></label>
     ${APP() ? '' : `<small class="muted">${t('In a browser these come as notifications — allow notifications in Settings.', 'في المتصفح تصل إشعارات — اسمح بالإشعارات من الإعدادات.')}</small>`}`;
   anchor.after(box);
-  const save = () => { store.set('prayerAlert', { before: Number($('#pr-before').value), at: $('#pr-at').value }); store.set('prayerVibrate', $('#pr-at').value !== 'off'); window.JundCal?.pushSync?.(); };
-  $('#pr-before').onchange = save; $('#pr-at').onchange = save;
+  const save = () => { store.set('prayerAlert', { before: Number($('#pr-before').value), at: $('#pr-at').value, voice: $('#pr-voice').checked }); store.set('prayerVibrate', $('#pr-at').value !== 'off'); window.JundCal?.pushSync?.(); speakPlan(); };
+  $('#pr-before').onchange = save; $('#pr-at').onchange = save; $('#pr-voice').onchange = () => { save(); if ($('#pr-voice').checked) sayNow(spoken('Asr', Number($('#pr-before').value) || 10)); };
 }
+// spoken notice while the app is open in a browser (the Android app says it itself, even when closed)
+function sayNow(text) {
+  try {
+    if (window.MustatarAndroid && N()?.speak) return N().speak(text, AR() ? 'ar' : 'en', 1);
+    const u = new SpeechSynthesisUtterance(text); u.lang = AR() ? 'ar-SA' : 'en-US'; speechSynthesis.cancel(); speechSynthesis.speak(u);
+  } catch {}
+}
+let speakTimer = null;
+function speakPlan() {
+  clearTimeout(speakTimer); if (window.MustatarAndroid) return;
+  const next = prayerAlarms().filter(x => x.say && x.at > Date.now()).sort((a, b) => a.at - b.at)[0];
+  if (!next || next.at - Date.now() > 6 * 3600e3) { speakTimer = setTimeout(speakPlan, 3600e3); return; }
+  speakTimer = setTimeout(() => { sayNow(next.say); setTimeout(speakPlan, 90e3); }, next.at - Date.now());
+}
+setTimeout(speakPlan, 3000);
 setTimeout(prayerSettings, 800);
 document.addEventListener('click', () => setTimeout(prayerSettings, 50), true);
 
@@ -450,5 +470,5 @@ async function watchCheck(dev) {
   try { const base = (await (await fetch('server.json', { cache: 'no-cache' })).json()).url; await N().ask({ action: 'watchSet', base, dev }, 4000); } catch {}
 }
 if (store.get('watchDev')) setTimeout(() => watchCheck(store.get('watchDev')), 4000);
-window.JundPhone = { watchCheck, folderScan, folderTake, prayerAlarms, pushWidgets, widgetData, calRefresh, fitRead, paintFitHome, previewWidgets: () => N()?.ask?.({ action: 'widgetPreview' }, 30000) };
+window.JundPhone = { watchCheck, folderScan, folderTake, prayerAlarms, spoken, sayNow, pushWidgets, widgetData, calRefresh, fitRead, paintFitHome, previewWidgets: () => N()?.ask?.({ action: 'widgetPreview' }, 30000) };
 })();

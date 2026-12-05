@@ -28,9 +28,9 @@ async def main():
             ok = lambda t: bool(t) and (any('a' <= ch.lower() <= 'z' for ch in t) if want == 'latin' else any('؀' <= ch <= 'ۿ' for ch in t) if want == 'arabic' else any('ऀ' <= ch <= 'ॿ' for ch in t))
             check(ok(v.get('mean')) and ok(s.get('mean')), f"{code}: the verse and the saying are both in that language")
         check(await pg.evaluate("JSON.parse(localStorage.getItem('jn_quranSet')).tr") == 'hi', "the same language is used for the Quran's meaning")
-        # the other 16 languages: every saying has its meaning there too (not English)
-        miss = await pg.evaluate("fetch('data/sayings-tr.json').then(r => r.json()).then(t => ['ml','ta','bn','id','ms','tr','fa','fr','es','de','ru','zh','sw','ha','bs','sv'].filter(c => !t[c] || t[c].length !== JundDaily.SAYINGS.length || t[c].some(x => !x)))")
-        check(miss == [], f"every saying has its meaning in the other 16 languages ({miss})")
+        # the other 17 languages: every saying has its meaning there too (not English)
+        miss = await pg.evaluate("fetch('data/sayings-tr.json').then(r => r.json()).then(t => ['ml','ta','bn','id','ms','tr','fa','fr','es','pt','de','ru','zh','sw','ha','bs','sv'].filter(c => !t[c] || t[c].length !== JundDaily.SAYINGS.length || t[c].some(x => !x)))")
+        check(miss == [], f"every saying has its meaning in the other 17 languages ({miss})")
         for code, probe in [('fr', 'Allah'), ('zh', '真主'), ('fa', 'خدا')]:
             await pg.evaluate("c => JundDaily.setLang(c)", code)
             sx = await pg.evaluate("k => JundDaily.item(k)", si)

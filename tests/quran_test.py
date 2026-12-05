@@ -12,7 +12,7 @@ async def main():
         b = await p.chromium.launch()
         c = await b.new_context(service_workers="block", viewport={"width": 390, "height": 844},
                                 geolocation={"latitude": 21.4050, "longitude": 39.8880, "accuracy": 15}, permissions=["geolocation"])
-        await c.add_init_script("if (!sessionStorage.x) { sessionStorage.x = 1; localStorage.clear(); localStorage.setItem('jn_uiLang', JSON.stringify('ar')); localStorage.setItem('jn_welcomed','true'); localStorage.setItem('jn_opened','true'); }")
+        await c.add_init_script("if (!sessionStorage.x) { sessionStorage.x = 1; localStorage.clear(); localStorage.setItem('jn_uiLang', JSON.stringify('ar')); localStorage.setItem('jn_welcomed','true'); localStorage.setItem('jn_opened','true'); localStorage.setItem('jn_quranSet', JSON.stringify({ pages: false })); }")
         played = []
         async def audio(route):
             played.append(route.request.url); await route.fulfill(status=200, body=SIL, headers={"content-type": "audio/mpeg", "access-control-allow-origin": "*"})
@@ -107,7 +107,7 @@ async def main():
         check(float(s1[:-2]) > float(s0[:-2]), f"A+ makes the Mushaf bigger ({s0} → {s1})")
         # a drop-down opens in Mustatar's own look, not the phone's grey list
         await pg.click('#q-set-tr'); await pg.wait_for_timeout(300)
-        check(await pg.locator('dialog.pk[open] .pk-o').count() == 20, "lists open in our own sheet")
+        check(await pg.locator('dialog.pk[open] .pk-o').count() == 21, "lists open in our own sheet (21 languages, Portuguese included)")
         await pg.click('dialog.pk .pk-o:has-text("Français")'); await pg.wait_for_timeout(1200)
         check(await pg.evaluate("JSON.parse(localStorage.getItem('jn_quranSet')).tr") == 'fr', "…and choosing in it works")
         await pg.evaluate("document.querySelector('dialog.q-sheet')?.close()"); await pg.wait_for_timeout(200)

@@ -72,6 +72,7 @@ jobs:
           python3 tests/hubs_adhkar_test.py http://localhost:8765/
           python3 tests/quran_test.py http://localhost:8765/
           python3 tests/quran_sync_test.py http://localhost:8765/
+          python3 tests/mushaf_pages_test.py http://localhost:8765/
           python3 tests/resume_test.py http://localhost:8765/
           python3 tests/chat_recording_test.py http://localhost:8765/
           python3 tests/daily_test.py http://localhost:8765/

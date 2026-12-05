@@ -21,7 +21,7 @@ const TR = [
   ['ml', 'മലയാളം', 'Abdul Hameed Madani, Kunhi Mohammed'], ['ta', 'தமிழ்', 'Abdulhameed Baqavi'], ['bn', 'বাংলা', 'Abu Bakr Zakaria'],
   ['id', 'Indonesia', 'Kementerian Agama'], ['ms', 'Melayu', 'Abdullah Basmeih'], ['tr', 'Türkçe', 'Diyanet İşleri'],
   ['fa', 'فارسی', 'IslamHouse'], ['fr', 'Français', 'Muhammad Hamidullah'], ['es', 'Español', 'Isa García'],
-  ['de', 'Deutsch', 'Bubenheim & Elyas'], ['ru', 'Русский', 'Elmir Kuliev'], ['zh', '中文', 'Muhammad Makin'],
+  ['pt', 'Português', 'Helmi Nasr'], ['de', 'Deutsch', 'Bubenheim & Elyas'], ['ru', 'Русский', 'Elmir Kuliev'], ['zh', '中文', 'Muhammad Makin'],
   ['sw', 'Kiswahili', 'Ali Muhsin Al-Barwani'], ['ha', 'Hausa', 'Abubakar Gumi'], ['bs', 'Bosanski', 'Muhamed Mehanović'],
   ['sv', 'Svenska', 'Knut Bernström'],
 ];
@@ -358,6 +358,9 @@ async function read(s, a) {
   paint();
 }
 async function paintRead() {
+  const st0 = set();
+  if (st0.mode === 'mushaf' && st0.pages !== false) return paintPages();
+  document.body.classList.remove('q-pages');
   settle();
   const sc = screen(), st = set(), { s } = cur, [ar, lat, mean, type, n] = M.s[s - 1], vs = T[s - 1][1], mk = marks();
   document.body.classList.add('q-reading');
@@ -406,7 +409,140 @@ async function paintRead() {
   else scrollTo(0, 0);
   where();
 }
+/* ---------- the printed Mushaf: page by page in the King Fahd Complex script (Madinah Mushaf 1441H, QCF4),
+   turned right to left like a real copy. Each page's font is read only when that page is reached, then kept. ---------- */
+const MP = () => get('data/mushaf.json');
+const fontsOn = new Map();
+const fontName = n => n ? 'QCF4_Hafs_' + String(n).padStart(2, '0') : 'QCF4_QBSML';
+function pageFont(n) {
+  const name = fontName(n);
+  if (!fontsOn.has(name)) {
+    const f = new FontFace(name, `url(mushaf/fonts/${name}.woff2)`, { display: 'block' });
+    document.fonts.add(f);
+    fontsOn.set(name, f.load().catch(() => { fontsOn.delete(name); }));
+  }
+  return fontsOn.get(name);
+}
+let pageOf = null;                      // "s:a" → the page where the verse begins
+async function versePage(s, a) {
+  if (!pageOf) {
+    const mp = await MP(); pageOf = new Map();
+    mp.pages.forEach(([, lines], i) => lines.forEach(l => { if (l[0] === 'h' || l[0] === 'b') return; for (let j = 0; j < l[1].length; j += 3) { const k = l[1][j] + ':' + l[1][j + 1]; if (!pageOf.has(k)) pageOf.set(k, i + 1); } }));
+  }
+  return pageOf.get(s + ':' + a) || 1;
+}
+const firstVerse = pg => { for (const l of pg[1]) if (l[0] !== 'h' && l[0] !== 'b') return { s: l[1][0], a: l[1][1] }; return { s: 1, a: 1 }; };
+let pageObs = null, pageNow = 0, pageT = 0;
+async function paintPages() {
+  settle(2500);
+  const sc = screen(), mp = await MP().catch(() => null);
+  if (!mp) { toast(L('The Mushaf pages need the internet the first time.', 'صفحات المصحف تحتاج الإنترنت أول مرة.')); saveSet({ pages: false }); return paintRead(); }
+  const start = cur.page || await versePage(cur.s, cur.a || 1);
+  document.body.classList.add('q-reading', 'q-pages');
+  const st = set();
+  sc.innerHTML = `<div class="q-bar"><button type="button" class="q-ib" id="q-back" aria-label="${L('All surahs', 'كل السور')}">${svg(A() ? IC.next : IC.back)}</button>
+      <span class="q-bar-t"><b id="mp-name"></b><small id="q-where"></small></span>
+      <button type="button" class="q-ib" id="q-ribbtn" aria-label="${L('Bookmark where you are', 'ضع علامة حيث وصلت')}">${svg(IC.mark)}</button>
+      <button type="button" class="q-ib" id="q-find" aria-label="${L('Search', 'بحث')}">${svg(IC.search)}</button>
+      <button type="button" class="q-ib" id="q-set" aria-label="${L('Reading settings', 'إعدادات القراءة')}">${svg(IC.gear)}</button>${modeBar(st)}</div>
+    <div class="mp-wrap" id="mp" dir="rtl" tabindex="0" aria-label="${L('Mushaf pages', 'صفحات المصحف')}">${Array.from({ length: 604 }, (_, i) => `<section class="mp-pg" data-p="${i + 1}"></section>`).join('')}</div>`;
+  $('#q-back', sc).onclick = () => back();
+  $('#q-find', sc).onclick = () => { document.body.classList.remove('q-pages'); view = 'list'; paint().then(() => $('#q-q')?.focus()); };
+  $('#q-ribbtn', sc).onclick = () => ribbonSheet(cur.s, cur.a || 1);
+  $('#q-set', sc).onclick = settings;
+  wireModes(sc);
+  const wrap = $('#mp', sc);
+  // tap a word: that verse's sheet (bookmark, colour, notes, meaning, listen, share)
+  wrap.onclick = e => { const w = e.target.closest('[data-v]'); if (!w || getSelection()?.toString()) return; const [vs, va] = w.dataset.v.split(':').map(Number); verseSheet(vs, va); };
+  wrap.onkeydown = e => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); goPage(pageNow + (e.key === 'ArrowLeft' ? 1 : -1)); } };
+  pageObs?.disconnect();
+  pageNow = 0;
+  fitWrap();
+  await fillPage(start);
+  goPage(start, true);
+  // watching which page is in view starts only now, so the pages before the one opened are not read for nothing
+  pageObs = new IntersectionObserver(es => es.forEach(en => { if (en.isIntersecting && en.intersectionRatio > 0.6) pageShown(+en.target.dataset.p); }), { root: wrap, threshold: [0.6] });
+  requestAnimationFrame(() => $$('.mp-pg', wrap).forEach(x => pageObs.observe(x)));
+  if (cur.a && cur.a > 1 && cur.flash !== false) flashVerse(cur.s, cur.a);
+  wrap.focus({ preventScroll: true });
+}
+function goPage(p, now) {
+  p = Math.max(1, Math.min(604, p));
+  const el = $(`#mp .mp-pg[data-p="${p}"]`); if (!el) return;
+  el.scrollIntoView({ inline: 'center', block: 'nearest', behavior: now ? 'instant' : 'smooth' });
+  if (now) pageShown(p);
+}
+async function pageShown(p) {
+  if (p === pageNow) return;
+  pageNow = p;
+  for (const q of [p, p + 1, p - 1, p + 2]) if (q >= 1 && q <= 604) fillPage(q);
+  const mp = await MP(), f = firstVerse(mp.pages[p - 1]), k = gi(f.s, f.a);
+  $('#mp-name') && ($('#mp-name').textContent = sName(f.s));
+  const w = $('#q-where'); if (w) w.textContent = `${L('Juz', 'الجزء')} ${N(M.juz[k])} · ${L('page', 'صفحة')} ${N(p)}`;
+  cur = { s: f.s, a: f.a, page: p, flash: false };
+  // where he reached: the first verse of the page he is looking at (kept after a short pause, not while jumping)
+  clearTimeout(pageT);
+  pageT = setTimeout(() => {
+    if (pageNow !== p || !document.body.classList.contains('q-pages') || Date.now() < settleUntil) return;
+    const l = last(); if (l && l.s === f.s && l.a === f.a) return;
+    setLast({ s: f.s, a: f.a, t: Date.now(), ar: M.s[f.s - 1][0], en: M.s[f.s - 1][1] });
+  }, 1200);
+  // pages far away are emptied again, so a long reading stays light
+  $$('#mp .mp-pg.full').forEach(x => { if (Math.abs(+x.dataset.p - p) > 4) { x.innerHTML = ''; x.classList.remove('full'); } });
+}
+async function fillPage(p) {
+  const el = $(`#mp .mp-pg[data-p="${p}"]`); if (!el || el.classList.contains('full') || el.dataset.busy) return;
+  el.dataset.busy = '1';
+  const mp = await MP(), [font, lines] = mp.pages[p - 1], mk = marks();
+  await Promise.all([pageFont(font), lines.some(l => l[0] === 'h' || (l[0] === 'b' && !l[2])) ? pageFont(0) : null]);
+  const f = firstVerse(mp.pages[p - 1]), k = gi(f.s, f.a);
+  const rows = lines.map(l => {
+    if (l[0] === 'h') return `<div class="mp-ln mp-h" style="font-family:${fontName(0)}" lang="ar" aria-label="سورة ${esc(sName(l[1]))}">${String.fromCharCode(l[2])}</div>`;
+    if (l[0] === 'b') return `<div class="mp-ln mp-b" style="font-family:${fontName(l[2])}" aria-label="بسم الله الرحمن الرحيم">${String.fromCharCode(l[1])}</div>`;
+    const chars = Array.from(l[0]), runs = l[1], q = new Set(l[2] || []);
+    let i = 0, out = '';
+    for (let j = 0; j < runs.length; j += 3) {
+      const vs = runs[j], va = runs[j + 1], m = mk[ref(vs, va)] || {};
+      const cls = `qa${m.h ? ' h-' + m.h : ''}`;
+      for (let c = 0; c < runs[j + 2]; c++, i++) out += `<span class="${cls}${q.has(i) ? ' mp-q' : ''}" data-v="${vs}:${va}">${chars[i]}</span>`;
+    }
+    return `<div class="mp-ln" style="font-family:${fontName(font)}">${out}</div>`;
+  }).join('');
+  el.innerHTML = `<div class="mp-in"><div class="mp-top"><span>${esc(sName(f.s))}</span><span>${L('Juz', 'الجزء')} ${N(M.juz[k])}</span></div>
+    <div class="mp-lines${lines.length < 15 ? ' mp-open' : ''}">${rows}</div><div class="mp-foot">${N(p)}</div></div>`;
+  el.classList.add('full'); delete el.dataset.busy;
+  fitPage(el);
+  markPageRibbons(el);
+  if (player.on) player.mark();
+}
+// the size: every line fills the width exactly, as printed; a line much shorter than the rest (pages 1–2) is centred
+function fitPage(el) {
+  const box = $('.mp-lines', el); if (!box) return;
+  const cs = getComputedStyle(box), W = box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), H = box.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom), n = 15;
+  let fs = Math.min(H / n / 1.55, W / 15);
+  box.style.fontSize = fs + 'px';
+  const natural = ln => [...ln.children].reduce((w, c) => w + c.getBoundingClientRect().width, 0);
+  const lns = $$('.mp-ln:not(.mp-h):not(.mp-b)', box);
+  const widest = Math.max(1, ...lns.map(natural));
+  if (widest > W * 0.995 || widest < W * 0.9) { fs = Math.min(fs * (W * 0.985) / widest, H / n / 1.35); box.style.fontSize = fs + 'px'; }
+  const w2 = Math.max(1, ...lns.map(natural));
+  lns.forEach(ln => ln.classList.toggle('mp-c', natural(ln) < w2 * 0.8));
+}
+function markPageRibbons(el) {
+  $$('.q-rib-on', el).forEach(x => x.remove());
+  for (const x of ribbons()) if (x.a) {
+    const w = [...$$(`[data-v="${x.s}:${x.a}"]`, el)].pop();
+    if (w) w.insertAdjacentHTML('afterend', `<span class="q-rib-on mp-rib" style="color:${ribCol(x)}" title="${esc(ribName(x))}">${svg(IC.ribbon, 14)}</span>`);
+  }
+}
+function flashVerse(s, a) {
+  setTimeout(() => { const ws = $$(`#mp [data-v="${s}:${a}"]`); ws.forEach(x => x.classList.add('qa-flash')); setTimeout(() => ws.forEach(x => x.classList.remove('qa-flash')), 1600); }, 350);
+}
+// the pages take all the height under the top bar (the bar is taller when the reading modes wrap)
+function fitWrap() { const w = $('#mp'); if (w) w.style.height = Math.max(320, innerHeight - w.getBoundingClientRect().top - (document.body.classList.contains('q-playing') ? 76 : 0)) + 'px'; }
+addEventListener('resize', () => { if (!document.body.classList.contains('q-pages')) return; fitWrap(); $$('#mp .mp-pg.full').forEach(fitPage); if (pageNow) goPage(pageNow, true); });
 function topVerse() {
+  if (document.body.classList.contains('q-pages')) return cur?.a || 1;
   const top = ($('.q-bar')?.getBoundingClientRect().bottom || 60) + 8;
   const el = $$('#q-body [data-a]').find(x => x.getBoundingClientRect().bottom > top);
   return el ? +el.dataset.a : 1;
@@ -465,7 +601,7 @@ let whereT = 0, settleUntil = 0;
 // while the page is being drawn again or moved by the app itself, the top verse is not where the reader is: never save it
 function settle(ms = 1500) { settleUntil = Date.now() + ms; clearTimeout(whereT); }
 function where() {
-  if (view !== 'read' || !cur || !isOpen()) return;
+  if (view !== 'read' || !cur || !isOpen() || document.body.classList.contains('q-pages')) return;
   const top = ($('.q-bar')?.getBoundingClientRect().bottom || 60) + 8;
   const el = $$('#q-body [data-a]').find(x => x.getBoundingClientRect().bottom > top);
   const a = el ? +el.dataset.a : 1, k = gi(cur.s, a);
@@ -482,6 +618,7 @@ function where() {
 addEventListener('scroll', () => { if (view === 'read' && isOpen()) requestAnimationFrame(where); }, { passive: true });
 function back() {
   if (!isOpen() || view !== 'read') return false;
+  document.body.classList.remove('q-pages');
   view = 'list'; cur = null; paint(); scrollTo(0, 0); return true;
 }
 
@@ -716,11 +853,13 @@ function settings() {
   d.innerHTML = `<div class="q-sh-top"><b>${L('Reading', 'القراءة')}</b><button type="button" class="q-ib" data-x aria-label="${L('Close', 'إغلاق')}">${svg(IC.x)}</button></div>
     <div class="q-set-row"><span>${L('Text size', 'حجم الخط')}</span><span class="q-size"><button type="button" class="az-tb" data-sz="-1">A−</button><b id="q-sz">${N(Math.round(st.size * 100))}%</b><button type="button" class="az-tb" data-sz="1">A+</button></span></div>
     <div class="q-set-row q-ls-col"><span>${L('How to read', 'طريقة القراءة')}</span><span class="q-chips">${MODES().map(([k, t]) => `<button type="button" data-sm="${k}" class="${st.mode === k ? 'on' : ''}">${t}</button>`).join('')}</span></div>
+    <label class="q-set-row"><span>${L('Mushaf as printed pages (turn right to left)', 'المصحف صفحات كالمطبوع (تقليب من اليمين)')}</span><input type="checkbox" id="q-set-pages" ${st.pages !== false ? 'checked' : ''}></label>
     <label class="q-set-row"><span>${L('Translation language', 'لغة الترجمة')}</span><select id="q-set-tr">${TR.map(([c, n, by]) => `<option value="${c}" ${c === st.tr ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
     <label class="q-set-row"><span>${L('Transliteration (Latin letters)', 'النطق بالحروف اللاتينية')}</span><input type="checkbox" id="q-set-tl" ${st.tl ? 'checked' : ''}></label>
     <label class="q-set-row"><span>${L('Reciter', 'القارئ')}</span><select id="q-set-rec">${RECITERS.map(([k, ar, en]) => `<option value="${k}" ${k === st.rec ? 'selected' : ''}>${A() ? ar : en}</option>`).join('')}</select></label>
     <label class="q-set-row"><span>${L('Repeat each verse', 'كرّر كل آية')}</span><select id="q-set-rep">${[1, 2, 3, 5, 10, 0].map(n => `<option value="${n}" ${n === (st.rep ?? 1) ? 'selected' : ''}>${n === 1 ? L('Once', 'مرة واحدة') : n === 0 ? L('Until I stop it', 'حتى أوقفه') : N(n) + ' ' + L('times', 'مرات')}</option>`).join('')}</select></label>
     <p class="muted fine">${L('Mushaf: the Arabic alone, page by page like the printed Mushaf. Translation: each verse with its meaning under it. Tafsir: each verse with al-Muyassar under it.', 'المصحف: العربية وحدها صفحة صفحة كالمصحف المطبوع. الترجمة: كل آية ومعناها تحتها. التفسير: كل آية والتفسير الميسّر تحتها.')}</p>`;
+  d.insertAdjacentHTML('beforeend', `<p class="muted fine">${L('Mushaf pages: the Madinah Mushaf (1441H), King Fahd Glorious Quran Printing Complex, in its own script.', 'صفحات المصحف: مصحف المدينة النبوية (١٤٤١هـ) بخطّه، من مجمع الملك فهد لطباعة المصحف الشريف.')}</p>`);
   document.body.appendChild(d); d.showModal();
   const done = () => { if (view === 'read') paintRead(); };
   $('[data-x]', d).onclick = () => d.close();
@@ -730,6 +869,7 @@ function settings() {
   $('#q-set-tr', d).onchange = e => { saveSet({ tr: e.target.value, mode: 'tr' }); d.close(); done(); };
   $$('[data-sm]', d).forEach(b => b.onclick = () => { d.close(); setMode(b.dataset.sm); });
   $('#q-set-tl', d).onchange = e => { saveSet({ tl: e.target.checked }); done(); };
+  $('#q-set-pages', d).onchange = e => { saveSet({ pages: e.target.checked }); if (view === 'read' && cur) { cur = { s: cur.s, a: cur.a, flash: false }; paintRead(); } };
   $('#q-set-rec', d).onchange = e => { saveSet({ rec: e.target.value }); if (player.on) player.play(); };
   $('#q-set-rep', d).onchange = e => saveSet({ rep: +e.target.value });
 }
@@ -785,6 +925,11 @@ const player = {
   stop() { this.on = false; if (this.el) { this.el.pause(); this.el.removeAttribute('src'); } this.bar?.remove(); this.bar = null; $$('.qa-play').forEach(x => x.classList.remove('qa-play')); document.body.classList.remove('q-playing'); },
   mark(scroll) {
     $$('.qa-play').forEach(x => x.classList.remove('qa-play'));
+    if (view === 'read' && isOpen() && document.body.classList.contains('q-pages')) {
+      $$(`#mp [data-v="${this.s}:${this.a}"]`).forEach(x => x.classList.add('qa-play'));
+      if (scroll) versePage(this.s, this.a).then(p => { if (p !== pageNow) goPage(p); });
+      return;
+    }
     if (!(view === 'read' && cur?.s === this.s && isOpen())) return;
     const el = $(`#q-body [data-a="${this.a}"]`); if (!el) return;
     el.classList.add('qa-play'); if (scroll) el.scrollIntoView({ block: 'center', behavior: 'smooth' });

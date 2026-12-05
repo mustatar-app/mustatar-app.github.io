@@ -104,10 +104,11 @@ function build() {
       <div class="as-scope" id="as-scope" hidden></div>
       <div class="as-input">
         <textarea id="as-text" rows="1" dir="auto" placeholder="Message Mustatar…"></textarea>
-        <div class="as-tools"><button type="button" class="tool-btn as-mic" id="as-mic" aria-label="Talk with Mustatar"><svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button><span class="as-sp"></span><button type="button" class="as-go" id="as-send" aria-label="Send"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 19V5m0 0-6 6m6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+        <div class="as-tools"><button type="button" class="tool-btn as-mic" id="as-mic" aria-label="Talk with Mustatar"><svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button><button type="button" class="tool-btn as-hide" id="as-hide" aria-label="Hide the chat" title="Hide the chat"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button><span class="as-sp"></span><button type="button" class="as-go" id="as-send" aria-label="Send"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 19V5m0 0-6 6m6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
       </div>
       <div class="muted as-hint" id="as-hint"></div>
     </div>
+    <button type="button" class="as-show" id="as-show" aria-label="Open the chat" title="Open the chat"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H10l-4 3v-3H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></button>
     <div class="hm-below" id="hm-below">
     <div class="hm-sec" id="ov-today" data-home="overview" hidden data-noi18n></div>
     <div class="hm-sec" data-home="upnext"><div class="row-between"><div class="sec-t">Up next <span class="muted" id="hm-brief"></span></div><span class="dc-left muted" id="hm-left"></span></div>
@@ -126,6 +127,11 @@ function build() {
     <div class="hm-sec" id="hm-recent-wrap" hidden><div id="hm-recent"></div></div>
     </div>`;
   $('#as-send').onclick = send;
+  // the chat sits fixed at the bottom of Today; it can be hidden to a small button and back (remembered)
+  const chatHidden = v => { document.body.classList.toggle('chat-hidden', !!v); store.set('chatHidden', !!v); };
+  document.body.classList.toggle('chat-hidden', !!store.get('chatHidden', false));
+  $('#as-hide').onclick = () => { $('#as-text').blur(); chatHidden(true); };
+  $('#as-show').onclick = () => { chatHidden(false); setTimeout(() => $('#as-text').focus(), 50); };
   setTimeout(() => window.JundAttach?.homeSetup(), 0);
   $('#as-text').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !matchMedia('(pointer:coarse)').matches) { e.preventDefault(); send(); } });
   // the box grows with the message, so you can read it all while you write (up to about 6 lines, then it scrolls)

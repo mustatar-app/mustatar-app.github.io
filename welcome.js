@@ -136,6 +136,8 @@ function step(n) {
         interests: [...box.querySelectorAll('[data-int].on')].map(b => b.dataset.int),
         hours: { from: box.querySelector('#wl-from').value, to: box.querySelector('#wl-to').value },
         hard: [...box.querySelectorAll('[data-hard].on')].map(b => b.dataset.hard) });
+      // the Worship tab: decided once here, from the answers (Quran or Islam chosen, or an Arabic interface); a switch in Tools changes it later
+      if (store.get('tabWorship', null) === null) { const i = J.me().interests || []; store.set('tabWorship', window.ZadLang === 'ar' || i.includes('quran') || i.includes('islam')); window.dispatchEvent(new Event('mustatar-tabs')); }
       step(4);
     };
   }

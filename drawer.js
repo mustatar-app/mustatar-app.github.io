@@ -1,4 +1,5 @@
-/* Mustatar — the side menu (like Claude's): new chat, your chats, projects (your subjects) and recent notes.
+/* Mustatar — the side menu (like Claude's): new chat, your chats and projects (your subjects). The places of the app
+   are the bottom tabs; the menu is only for conversations. Recent notes live in the Notes tab.
    Opens from the ☰ button at the top, or by swiping from the screen edge. */
 (() => {
 'use strict';
@@ -37,19 +38,12 @@ function build() {
   el.innerHTML = `<aside class="dr-panel" role="dialog" aria-modal="true" aria-label="${L('Menu', 'القائمة')}">
       <div class="dr-top"><span class="dr-logo" aria-hidden="true">${window.JundMark?.svg?.(30) || '<img src="icon-192.png" alt="" width="30" height="30">'}</span><b>${L('Mustatar', 'مستطر')}</b><button type="button" class="icon-btn dr-x" aria-label="${L('Close', 'إغلاق')}">✕</button></div>
       <button type="button" class="primary dr-new">${svg(IC.plus)} ${L('New chat', 'محادثة جديدة')}</button>
-      <nav class="dr-nav dr-main">
-        <button type="button" class="dr-item" data-go="keep"><span class="dr-ic">${svg(IC.keep)}</span><span class="dr-t">${L('My notes', 'ملاحظاتي')}</span></button>
-        <button type="button" class="dr-item" data-hub="plan"><span class="dr-ic">${window.JundHub?.svg(window.JundHub.IC.plan) || svg(IC.left)}</span><span class="dr-t">${L('My plan', 'خطتي')}<small>${L('Goals · habits · self-review · reminders', 'الأهداف · العادات · المحاسبة · التذكيرات')}</small></span><small id="dr-bell"></small></button>
-        <button type="button" class="dr-item" data-hub="worship"><span class="dr-ic">${window.JundHub?.svg(window.JundHub.IC.worship) || svg(IC.left)}</span><span class="dr-t">${L('My worship', 'عبادتي')}<small>${L('Quran · adhkar · tasbeeh · Qibla', 'القرآن · الأذكار · المسبحة · القبلة')}</small></span></button>
-        <button type="button" class="dr-item" data-hub="tools"><span class="dr-ic">${window.JundHub?.svg(window.JundHub.IC.tools) || svg(IC.studio)}</span><span class="dr-t">${L('My tools', 'أدواتي')}<small>${L('Studio · recordings · alarm', 'الاستوديو · التسجيلات · المنبّه')}</small></span></button>
-        <button type="button" class="dr-item" data-islam="1"><span class="dr-ic">${window.JundHub?.svg(window.JundHub.IC.islam) || svg(IC.left)}</span><span class="dr-t">${L('Discover Islam', 'تعرّف على الإسلام')}<small>${L('Short answers from trusted sources', 'إجابات قصيرة من مصادر موثوقة')}</small></span></button>
-      </nav>
       <div class="dr-scroll">
         <details class="dr-sec" open><summary class="dr-h">${L('Projects', 'المشاريع')}</summary><div class="dr-list" id="dr-projects"></div></details>
         <details class="dr-sec" open><summary class="dr-h">${L('Chats', 'المحادثات')}</summary>
           <label class="dr-search">${svg(IC.search)}<input type="search" id="dr-q" placeholder="${L('Search chats', 'ابحث في المحادثات')}" dir="auto"></label>
           <div class="dr-list" id="dr-chats"></div></details>
-        <details class="dr-sec"><summary class="dr-h">${L('Recent notes', 'آخر الملاحظات')}</summary><div class="dr-list" id="dr-recent"></div></details>
+        <details class="dr-sec" hidden><summary class="dr-h">${L('Recent notes', 'آخر الملاحظات')}</summary><div class="dr-list" id="dr-recent"></div></details>
       </div>
       <div class="dr-foot"><button type="button" class="dr-item" data-to="habit"><span class="dr-ic">${svg(IC.habit)}</span><span class="dr-t">${L('Add a habit', 'أضف عادة')}</span></button><button type="button" class="dr-item" data-to="settings"><span class="dr-ic">${svg(IC.gear)}</span><span class="dr-t">${L('Settings', 'الإعدادات')}</span></button></div>
     </aside>`;
@@ -63,7 +57,7 @@ function build() {
   el.querySelectorAll('[data-islam]').forEach(b => b.onclick = () => { close(); window.JundIslam?.open(); });
   const ck = el.querySelector('#dr-checkin'); if (ck) ck.onclick = () => { close(); window.JundCheckin?.open(); };
   $('[data-to="habit"]', el).onclick = () => { close(); window.JundFeatures?.addHabit(); };
-  $('[data-go="keep"]', el).onclick = () => { close(); window.JundKeep?.open(); };
+  $('[data-go="keep"]', el)?.addEventListener('click', () => { close(); window.JundKeep?.open(); });
   $('#dr-q', el).oninput = () => paintChats();
   // which sections are folded is remembered
   el.querySelectorAll('.dr-sec').forEach((d, i) => { const k = 'drFold' + i, v = J.store.get(k, null); if (v !== null) d.open = v; d.ontoggle = () => J.store.set(k, d.open); });

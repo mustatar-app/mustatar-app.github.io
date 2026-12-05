@@ -55,6 +55,7 @@ const HUBS = {
       { k: 'tasbeeh', ic: 'tasbeeh', t: () => L('Tasbeeh', 'المسبحة'), s: () => { const n = (store.get('tasbeeh', {}) || {})[today()] || 0; return n ? L(`${n} today`, `${N(n)} اليوم`) : L('Tap anywhere to count', 'اضغط في أي مكان لتعدّ'); }, go: () => window.JundAdhkar?.tasbeeh() },
       { k: 'qibla', ic: 'qibla', t: () => L('Qibla', 'القبلة'), s: () => L('A compass to the Kaaba', 'بوصلة إلى الكعبة'), go: () => window.JundQibla?.open() },
       { k: 'pin', ic: 'pin', t: () => L('Prayer times & alerts', 'أوقات الصلاة والتنبيه'), s: () => $('#prayer-place')?.selectedOptions?.[0]?.textContent || L('Choose your city', 'اختر مدينتك'), go: () => { J.show('settings'); setTimeout(() => { const c = $('#prayer-place')?.closest('details,.card'); if (c) { if (c.tagName === 'DETAILS') c.open = true; c.scrollIntoView({ block: 'start', behavior: 'smooth' }); } }, 120); } },
+      { k: 'islam', ic: 'islam', t: () => L('Discover Islam', 'تعرّف على الإسلام'), s: () => L('Short answers from trusted sources, in your language', 'إجابات قصيرة من مصادر موثوقة، بلغتك'), go: () => window.JundIslam?.open(), screen: 'islam' },
     ] },
   tools: { ic: 'tools', t: () => L('My tools', 'أدواتي'), sub: () => L('Studio, recordings, the alarm and your chats.', 'الاستوديو والتسجيلات والمنبّه ومحادثاتك.'), now: () => '',
     parts: [
@@ -72,21 +73,34 @@ function screen() {
   if (!s) { s = document.createElement('section'); s.className = 'screen'; s.id = 'screen-hub'; s.hidden = true; s.setAttribute('data-noi18n', ''); $('#screen-me').after(s); }
   return s;
 }
-let cur = 'plan';
+let cur = 'plan', asTab = false;
+// the Worship tab is the worship place itself; the other places are opened from a tab's page (Plan) or from Me (tools)
+const backTo = () => cur === 'plan' ? ['calendar', L('Plan', 'خطتي')] : ['me', L('Me', 'أنا')];
 function paint() {
   const s = screen(), h = HUBS[cur]; if (!h) return;
   s.dir = A() ? 'rtl' : 'ltr';
   const now = h.now();
-  s.innerHTML = `<button type="button" class="link hub-back" id="hub-back">${A() ? '›' : '‹'} ${L('Me', 'أنا')}</button>
+  const tabRoot = asTab && cur === 'worship';
+  s.innerHTML = `${tabRoot ? '' : `<button type="button" class="link hub-back" id="hub-back">${A() ? '›' : '‹'} ${backTo()[1]}</button>`}
     <h1 class="screen-title">${h.t()}</h1><p class="muted hub-sub">${h.sub()}</p>
     ${now ? `<div class="hub-now"><span class="hub-dot"></span>${esc(now)}</div>` : ''}
     <div class="hub-list">${h.parts.map(p => { const b = p.badge?.() || 0; return `<button type="button" class="hub-row" data-k="${p.k}"><span class="hub-ic">${svg(IC[p.ic])}</span>
       <span class="hub-tx"><b>${p.t()}</b><small dir="auto">${esc(p.s() || '')}</small></span>${b ? `<span class="hub-badge">${N(b > 9 ? '9+' : b)}</span>` : ''}<span class="hub-chev">${svg(IC.chev, 18)}</span></button>`; }).join('')}</div>`;
-  $('#hub-back', s).onclick = () => J.show('me');
+  $('#hub-back', s)?.addEventListener('click', () => J.show(backTo()[0]));
   $$('.hub-row', s).forEach(b => b.onclick = () => h.parts.find(p => p.k === b.dataset.k)?.go());
 }
-function open(name = 'plan') { cur = HUBS[name] ? name : 'plan'; screen(); J.show('hub'); paint(); scrollTo(0, 0); }
+function open(name = 'plan', tab = false) { cur = HUBS[name] ? name : 'plan'; asTab = !!tab || (cur === 'worship' && !document.body.classList.contains('no-worship-tab')); screen(); J.show('hub'); paint(); scrollTo(0, 0); }
 
-addEventListener('mustatar-screen', () => { if (!$('#screen-hub')?.hidden) paint(); });
-window.JundHub = { open, HUBS, paint, svg, IC };
+/* the Plan tab is the calendar: on top of it, one line opens "My plan" (goals, habits, self-review, reminders, focus…) */
+function planLine() {
+  const sc = $('#screen-calendar'); if (!sc || sc.hidden) return;
+  let el = $('#plan-line', sc);
+  if (!el) { el = document.createElement('button'); el.type = 'button'; el.id = 'plan-line'; el.className = 'hub-row plan-line'; el.setAttribute('data-noi18n', ''); sc.prepend(el); el.onclick = () => open('plan'); }
+  el.dir = A() ? 'rtl' : 'ltr';
+  const now = HUBS.plan.now();
+  el.innerHTML = `<span class="hub-ic">${svg(IC.plan)}</span><span class="hub-tx"><b>${L('My plan', 'خطتي')}</b><small>${esc(now || L('Goals, habits, self-review, reminders, focus, countdowns', 'الأهداف والعادات ومحاسبة النفس والتذكيرات والتركيز والعدّ التنازلي'))}</small></span><span class="hub-chev">${svg(IC.chev, 18)}</span>`;
+}
+
+addEventListener('mustatar-screen', () => { if (!$('#screen-hub')?.hidden) paint(); else asTab = false; planLine(); });
+window.JundHub = { open, HUBS, paint, svg, IC, current: () => cur, isTabRoot: () => asTab && cur === 'worship' };
 })();

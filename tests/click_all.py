@@ -68,7 +68,7 @@ async def run(p, lang):
     async def mark(screen, i):
         return await pg.evaluate(f"""(()=>{{const sc=document.querySelector('#screen-{screen}'); const all=[...sc.querySelectorAll('button, [role=button], summary, select, input[type=checkbox]')];
             const e=all[{i}]; if(!e) return null; document.querySelectorAll('[data-ck]').forEach(x=>x.removeAttribute('data-ck')); e.dataset.ck='x'; const r=e.getBoundingClientRect(); const s=getComputedStyle(e);
-            const vis = r.width>0 && r.height>0 && s.visibility!=='hidden' && !e.disabled && !e.closest('[hidden]');
+            const vis = r.width>0 && r.height>0 && s.visibility!=='hidden' && !e.disabled && !e.closest('[hidden]') && (e.tagName==='SUMMARY' || !e.closest('details:not([open])'));
             return {{n: all.length, vis, text:(e.innerText||e.getAttribute('aria-label')||e.title||e.id||e.tagName).trim().slice(0,50), tag:e.tagName, id:e.id}}}})()""")
 
     for screen in SCREENS:
@@ -98,10 +98,10 @@ async def run(p, lang):
             if pg.url.split('#')[0].split('?')[0] != BASE.split('?')[0]:
                 await pg.goto(BASE); await pg.wait_for_timeout(1200)
     # the bottom bar, ＋ sheet rows and Me rows
-    for k in ["rec", "up", "scan", "yt", "paste", "task", "habit", "focus"]:
+    for k in ["attach", "rec", "up", "scan", "yt", "paste", "task", "habit", "focus"]:
         await reset("assistant")
         before = len(errs)
-        await pg.click("#tab-plus"); await pg.wait_for_timeout(300)
+        await pg.evaluate("document.querySelector('#as-att').click()"); await pg.wait_for_timeout(300)
         await pg.evaluate("document.querySelector('.px-more') && (document.querySelector('.px-more').open = true)")
         try:
             await pg.locator(f'.px [data-k="{k}"]').click(timeout=3000); await pg.wait_for_timeout(500); clicked += 1

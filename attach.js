@@ -135,7 +135,8 @@ function homeSetup() {
   const tools = box.querySelector('.as-tools'); tools ? tools.prepend(b) : box.insertBefore(b, $('#as-text'));
   const bar = document.createElement('div'); bar.className = 'att-bar'; bar.id = 'as-attbar'; bar.hidden = true;
   box.prepend(bar);
-  b.onclick = () => chooseFrom(addHome, true);
+  // the chat's ＋ is the one place to add anything: files to this chat, a recording, a note, a task, an alarm…
+  b.onclick = () => window.JundNav?.openSheet ? window.JundNav.openSheet({ chat: true }) : chooseFrom(addHome, true);
   renderHome();
 }
 function clearHome() { homeFiles = []; renderHome(); }
@@ -180,7 +181,7 @@ async function chatExtract(onStatus) {
   return `\n\n<<<ملف مرفق (${f.name})\n${r.text.trim()}\nملف مرفق>>>`;
 }
 
-window.JundAttach = { askFile, askFiles, readScanBatch, addHome, homeFiles: () => [...homeFiles], homeFile: () => homeFiles[0] || null, clearHome, chatExtract, chatFileName: () => chatFile?.name || '', homeSetup, chatSetup };
+window.JundAttach = { chatPick: () => chooseFrom(addHome, true), askFile, askFiles, readScanBatch, addHome, homeFiles: () => [...homeFiles], homeFile: () => homeFiles[0] || null, clearHome, chatExtract, chatFileName: () => chatFile?.name || '', homeSetup, chatSetup };
 chatSetup();
 setTimeout(homeSetup, 0);
 })();

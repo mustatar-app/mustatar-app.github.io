@@ -52,7 +52,7 @@ public class ReminderReceiver extends BroadcastReceiver {
         schedule(context);
     }
 
-    static void schedule(Context context) { check(context, false); }
+    static void schedule(Context context) { check(context, false, null); }
 
     static void test(Context context) {
         AlarmManager alarms = context.getSystemService(AlarmManager.class);
@@ -62,7 +62,44 @@ public class ReminderReceiver extends BroadcastReceiver {
     @Override public void onReceive(Context context, Intent intent) {
         if (ALARM.equals(intent.getAction()) && intent.getBooleanExtra("test", false)) {
             notify(context, "test", "Mustatar", "Test reminder · إشعار تجريبي", "", "");
-        } else check(context, ALARM.equals(intent.getAction()));
+            return;
+        }
+        java.util.List<String[]> says = new java.util.ArrayList<>();
+        check(context, ALARM.equals(intent.getAction()), says);
+        if (says.isEmpty()) return;
+        // a spoken notice («باقي على أذان العصر عشر دقائق»): the receiver stays alive until it has been said
+        PendingResult result = goAsync();
+        speak(context, says.get(0)[0], says.get(0)[1], result::finish);
+    }
+
+    /** Says a short sentence with the phone's own voice (text-to-speech); done runs once, when finished or after 9 s. */
+    static void speak(Context context, String text, String lang, Runnable done) {
+        Context app = context.getApplicationContext();
+        java.util.concurrent.atomic.AtomicBoolean over = new java.util.concurrent.atomic.AtomicBoolean(false);
+        android.speech.tts.TextToSpeech[] holder = new android.speech.tts.TextToSpeech[1];
+        Runnable finish = () -> {
+            if (!over.compareAndSet(false, true)) return;
+            try { if (holder[0] != null) holder[0].shutdown(); } catch (Exception ignored) {}
+            if (done != null) done.run();
+        };
+        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(finish, 9000);
+        try {
+            holder[0] = new android.speech.tts.TextToSpeech(app, status -> {
+                android.speech.tts.TextToSpeech t = holder[0];
+                if (status != android.speech.tts.TextToSpeech.SUCCESS || t == null) { finish.run(); return; }
+                Locale locale = new Locale(lang == null || lang.isEmpty() ? "en" : lang);
+                if (t.isLanguageAvailable(locale) < android.speech.tts.TextToSpeech.LANG_AVAILABLE) { finish.run(); return; }   // no voice for it: the notification is enough
+                t.setLanguage(locale);
+                t.setOnUtteranceProgressListener(new android.speech.tts.UtteranceProgressListener() {
+                    @Override public void onStart(String id) {}
+                    @Override public void onDone(String id) { finish.run(); }
+                    @Override public void onError(String id) { finish.run(); }
+                });
+                android.os.Bundle params = new android.os.Bundle();
+                params.putInt(android.speech.tts.TextToSpeech.Engine.KEY_PARAM_STREAM, android.media.AudioManager.STREAM_NOTIFICATION);   // silent mode stays silent
+                t.speak(text, android.speech.tts.TextToSpeech.QUEUE_FLUSH, params, "mustatar-say");
+            });
+        } catch (Exception e) { finish.run(); }
     }
 
     private static PendingIntent alarm(Context context, int request) {
@@ -80,7 +117,7 @@ public class ReminderReceiver extends BroadcastReceiver {
         alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, intent);
     }
 
-    private static void check(Context context, boolean deliver) {
+    private static void check(Context context, boolean deliver, java.util.List<String[]> says) {
         AlarmManager alarms = context.getSystemService(AlarmManager.class);
         PendingIntent pending = alarm(context, 0);
         if (!notifications(context)) { alarms.cancel(pending); return; }
@@ -105,6 +142,7 @@ public class ReminderReceiver extends BroadcastReceiver {
                             String body = item.optString("body");
                             AlarmClock.ring(context, body.isEmpty() ? title : title + " · " + body, o == null ? new JSONObject() : o);
                         } else notify(context, id, title, item.optString("body"), item.optString("kind"), item.optString("view"));
+                        if (says != null && !item.optString("say").isEmpty() && now - due < 5 * 60_000L) says.add(new String[]{ item.optString("say"), item.optString("lang") });
                     }
                     prefs.edit().putLong(key, due).apply();
                     due = nextDue(item, now - GRACE, due);

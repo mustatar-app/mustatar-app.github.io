@@ -4,6 +4,12 @@ Newest first. One line each: date, what, why.
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-23 | A living sky behind the whole app, following the prayers of the day, with weathers and real sounds to choose; a person seen from behind, without a face, who can be hidden | The owner: the app should not feel dead; deep moving colour, a little cinematic, real nature. Drawn by our own code, no library and no outside service |
+| 2026-12-23 | The sky never moves at the cost of the phone: 8 to 30 pictures a second, still when the battery is low or less motion is asked for, and it can be turned off | Battery and older phones |
+| 2026-12-23 | The name stays Mustatar (مستطر) | The owner's decision after the search for other names |
+| 2026-12-23 | The assistant never writes a verse or a hadith from its memory: it points at one, and the app puts in the true words from the Mushaf and from Riyad as-Salihin (al-Bukhari and Muslim only). Unknown quotations are taken out. No ruling on a person's own case | In a test the AI invented a hadith and gave it a number of al-Bukhari |
+| 2026-12-23 | Gemma 4 (Cloudflare) answers first for the religion, letters, translation, minutes and feelings; gpt-oss (Groq) for everything else | In the exam its Arabic was clearly better; both are free |
+| 2026-12-23 | Claude as the last resort of the assistant only for signed-in people within their daily allowance | It was open to everyone and could have cost money |
 | 2026-12-22 | The opening screen follows the theme: a green morning by day, the last of the night before dawn by night, with the saffron dot; the theme is set before anything is drawn | It still wore the grey and blue of an older look; the owner asked for the background shown while the app opens to be updated |
 | 2026-12-22 | New letters: Inter for English, Vazirmatn for Arabic, kept inside the app; small words one step larger. The older letters stay in Settings | The owner did not like the letters in either language. Compared six pairs on his own screens; this one is the clearest when small, puts the diacritics right and writes Urdu properly |
 | 2026-12-22 | The Notes page is one place: one search, and the tabs All · My notes · Lessons · Recordings; All is one list by date. "My tools" no longer repeats Studio, recordings and chats | The owner asked for organised notes and clear navigation; "one list with filters" and "one home for each function" were agreed earlier the same day |

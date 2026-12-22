@@ -213,11 +213,19 @@ function step(ts) {
   flash = flashes.reduce((m, [a, p]) => acc < a ? m : Math.max(m, p * Math.exp(-(acc - a) * 5.2)), 0); if (flash < .006) { flash = 0; if (flashes.length && acc > flashes.at(-1)[0] + 2) flashes = []; }
   paint(T0 + acc);
 }
-let moving = 0, wId = '';
+let moving = 0, wId = '', arriving = false;
+/* opening the app: the first picture (the mark, the name, the verse) clears, and the real sky of this hour is behind it;
+   then the camera comes down to Today and the app rises into its place */
+function arrive() {
+  const intro = document.getElementById('intro'); if (!intro || intro.classList.contains('out') || !on() || testing) return;
+  arriving = true; document.body.classList.add('sky-arrive'); intro.classList.add('sky'); requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => intro.classList.add('clear'))));
+  const land = () => { if (!arriving) return; arriving = false; document.body.classList.remove('sky-arrive'); document.body.classList.add('sky-landed'); setTimeout(() => document.body.classList.remove('sky-landed'), 1500); if (cv) { aim(true); go(); } };
+  addEventListener('mustatar-open', land, { once: true }); setTimeout(land, 5200);
+}
 // where the camera stands: Today's window, a chat, another page, or inside the place
 function aim(slowly) {
   const h = H(), home = document.body.dataset.screen === 'assistant' && !document.body.classList.contains('as-talking'), y = home ? Math.min(400, scrollY || 0) : 0;
-  goal = inside ? { hor: .565, zoom: 1.18, veil: 0 } : home ? { hor: (132 + safeTop() - y * .55) / h, zoom: 500 / h, veil: Math.min(1, Math.max(0, (y - 40) / 190)) } : { hor: (120 + safeTop()) / h, zoom: 470 / h, veil: 1 };
+  goal = arriving ? { hor: .70, zoom: 1.30, veil: 0 } : inside ? { hor: .565, zoom: 1.18, veil: 0 } : home ? { hor: (132 + safeTop() - y * .55) / h, zoom: 500 / h, veil: Math.min(1, Math.max(0, (y - 40) / 190)) } : { hor: (120 + safeTop()) / h, zoom: 470 / h, veil: 1 };
   if (slowly) moving = 2.2;
 }
 let st_ = null; const safeTop = () => st_ ??= parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sat')) || 0;
@@ -233,9 +241,15 @@ function sync(slowly = false) {
 
 /* ---------- the sounds: recorded in real nature (snd/, see docs/licences.md), each a seamless loop ---------- */
 const MIX = { dawn: { birds: 1, stream: .5 }, day: { birds: .8, wind: .5 }, sunset: { stream: .8, wind: .35 }, night: { night: 1, stream: .3 }, rain: { rain: 1 }, storm: { rain: .9, wind: .8 }, mist: { stream: .8, birds: .35 }, snow: { wind: 1 } };
+// a sound that was played once is kept on the phone, so it plays with no internet too
+async function fromPhone(url) {
+  let box = null; try { box = await caches.open('mustatar-snd-1'); const kept = await box.match(url); if (kept) return kept; } catch {}
+  const r = await fetch(url, { signal: AbortSignal.timeout(60000) }); if (!r.ok || r.status !== 200) throw new Error('sound');
+  try { await box?.put(url, r.clone()); } catch {} return r;
+}
 const Snd = {
   ac: null, out: null, on: false, buf: {}, live: {}, hushed: 0,
-  async load(n) { return this.buf[n] ||= fetch(`snd/${n}.mp3`).then(r => { if (!r.ok) throw new Error('sound'); return r.arrayBuffer(); }).then(b => this.ac.decodeAudioData(b)).catch(e => { delete this.buf[n]; throw e; }); },
+  async load(n) { return this.buf[n] ||= fromPhone(`snd/${n}.mp3`).then(r => r.arrayBuffer()).then(b => this.ac.decodeAudioData(b)).catch(e => { delete this.buf[n]; throw e; }); },
   async play() {
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return false;
     if (!this.ac) { this.ac = new AC({ latencyHint: 'playback' }); this.out = this.ac.createGain(); this.out.gain.value = 0; this.out.connect(this.ac.destination); }
@@ -273,7 +287,7 @@ const svg = (d, n = 20) => `<svg viewBox="0 0 24 24" width="${n}" height="${n}" 
 const SOUND = '<path d="M5 10v4h3l4 3.500v-11L8 10zM15.500 9.500a4 4 0 0 1 0 5M18 7.500a7 7 0 0 1 0 9"/>', MUTE = '<path d="M5 10v4h3l4 3.500v-11L8 10zM16 10l4 4M20 10l-4 4"/>';
 const nameOf = id => id === 'auto' ? L('Follow the day', 'مع الوقت') : L(W[id].en, W[id].ar);
 function hero() {
-  const s = $('#screen-assistant'); if (!s?.querySelector('.as-dock')) return;
+  const s = $('#screen-assistant'); if (!s?.querySelector('.as-dock')) return; if (!cv || !W[wId]) { $('#sky-win')?.remove(); return; }
   let b = $('#sky-win'); if (!b) { b = document.createElement('div'); b.id = 'sky-win'; b.setAttribute('data-noi18n', ''); s.prepend(b); }
   const sig = [wId, chosen(), A(), Snd.on].join(); if (b.dataset.sig === sig) return; b.dataset.sig = sig;
   b.innerHTML = `<button type="button" class="sw-in" aria-label="${L('Step into the place: weather and sound', 'ادخل المكان: الجو والصوت')}"><span class="sw-chip">${svg(IC[wId], 17)}<b>${nameOf(wId)}</b></span></button><button type="button" class="sw-snd${Snd.on ? ' on' : ''}" aria-pressed="${Snd.on}" aria-label="${L('Sound of the weather', 'صوت الجو')}">${svg(Snd.on ? SOUND : MUTE, 18)}</button>`;
@@ -325,7 +339,8 @@ function setting() {
   const own = /^mustatar/.test(store.get('theme', 'mustatar'));
   s.innerHTML = `<label class="check"><input type="checkbox" id="sky-on"${store.get('skyOn', true) !== false ? ' checked' : ''}${own ? '' : ' disabled'}> <span>${L('Living sky behind the app', 'سماء حية خلف التطبيق')}<small class="muted">${own ? L('It follows the prayers of your day, or the weather you choose.', 'تتبع أوقات الصلاة في يومك، أو الجو الذي تختاره.') : L('Choose a Mustatar theme above to use it.', 'اختر أحد مظاهر مستطر أعلاه لاستعمالها.')}</small></span></label>
     <label class="check"><input type="checkbox" id="sky-still"${store.get('skyStill', false) ? ' checked' : ''}> <span>${L('Keep it still (saves battery)', 'اجعلها ثابتة (توفّر البطارية)')}</span></label>
-    <button type="button" class="ghost" id="sky-go"${on() ? '' : ' disabled'}>${L('Choose the weather and its sound', 'اختر الجو وصوته')}</button>`;
+    <button type="button" class="ghost" id="sky-go"${on() ? '' : ' disabled'}>${L('Choose the weather and its sound', 'اختر الجو وصوته')}</button>
+    <details class="sky-by"><summary>${L('Who recorded the sounds', 'من سجّل الأصوات')}</summary><small class="muted" dir="ltr">Rain: alex36917 (CC BY) · Thunder: digifishmusic (CC BY) · Wind: felix.blume · Birds: kvgarlic · Stream: gluckose · Night: Lisa Redfern. freesound.org and soundbible.com, edited by Porrumentzio for Blanket and by Mustatar.</small></details>`;
   $('#sky-on').onchange = e => { store.set('skyOn', e.target.checked); window.JundApplyTheme?.(); setting(); }; $('#sky-still').onchange = e => { store.set('skyStill', e.target.checked); go(); };
   $('#sky-go').onclick = () => { J.show('assistant'); setTimeout(enter, 60); };
 }
@@ -380,5 +395,5 @@ window.JundSky = { W, IDS, now, chosen, on, wantsNight, byPrayer, sync, choose, 
   // for pictures and tests: one still picture of a sky, and how light the drawing is
   still(id, v = {}) { if (!cv) make(); stop(); cur = to = target(id); wId = id; tt = 1; Object.assign(view, v); goal = { ...view }; inside = !!v.inside; flash = v.flash || 0; seed = v.seed || 3; bx = v.bx ?? .5; umb = cur.rain > .2 ? 1 : 0; paint(v.t ?? 40); flash = 0; return !dead; },
   look: () => ({ id: wId, view: { ...view }, dead, w: cv?.width, h: cv?.height }) };
-sync();
+arrive(); sync();
 })();

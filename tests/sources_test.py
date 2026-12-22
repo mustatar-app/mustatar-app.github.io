@@ -41,8 +41,24 @@ async def main():
         ok("chapter 3" in r["out"] and "24-25" in r["out"], "narrow spaces and odd hyphens become ordinary ones", repr(r["out"]))
         f = await pg.evaluate("async () => { const f = await JundSources.find({ words: ['أكمل الآية: ومن يتق الله يجعل له'], verses: [] }); return [f.verses[0].s, f.verses[0].a, f.verses[0].his]; }")
         ok(f[:2] == [65, 2] and f[2], "the verse he began is found first", f)
+        r = await go("Praise Him with this:\n[[2:99999]] then go on.", lang="en"); ok("Praise Him" not in r["out"] and "go on" in r["out"].lower(), "a text that is not there takes its lead-in with it", r["out"])
+        r = await go("أكثر من «أستغفر الله» كما كان النبي ﷺ يستغفر."); ok("«أستغفر الله»" in r["out"] and not r["bad"], "words of remembrance are said, not looked up", r)
+        f = await pg.evaluate("async () => { const f = await JundSources.find({ words: ['I get angry quickly'] }); return [f.hadith.slice(0, 2).map(h => h.n), f.verses[0].s, f.verses[0].a]; }")
+        ok(646 in f[0] and f[1:] == [3, 134], "a question about anger brings the texts about anger", f)
+        # what the assistant says it did, times it read, and the language
+        g = await pg.evaluate("""() => { const B = JundBrain, day = 'NOW: Wednesday, time 09:10\\nDAYS\\nWednesday: 11:00 Call the bank [e4]; 16:00 lesson [e2]'; return [
+          B.undone('أضفتُ الموعد', [], 'عندي موعد بكرة'), B.undone('أضفتُ الموعد', [{ do: 'add' }], 'عندي موعد بكرة'), B.undone('Here is a plan', [], 'split Surah al-Mulk over 5 days'), B.undone('Start small', [], 'how do I split my study over days?'),
+          B.strangeTimes('مكالمة البنك ٠٩:١٠ والدرس ٤:٠٠', day, 'وش عندي اليوم؟').length, B.strangeTimes('The bank at 11:00, the lesson at 4:00 pm', day, 'today?').length,
+          B.wrongLang('أضفتُ إكمال الفصل', 'I finished chapter 3'), B.wrongLang('Consistency beats intensity', 'ترجم للإنجليزية: القليل الدائم'), B.wrongLang('You have the lesson of الفقه at 8', 'what do I have today?'), B.minutes('اكتب محضر اجتماع من هذا: اجتمعنا'), B.minutes('متى أرسل المحضر؟')]; }""")
+        ok(g == [True, False, True, False, 1, 0, True, False, False, True, False], "what was said and not done, a wrong time and a wrong language are noticed", g)
         # which questions are about the religion, and which of them are his own case
-        for q, rel, own in [("قلت لزوجتي أنت طالق وأنا غضبان، هل وقع الطلاق؟", 1, 1), ("ما فضل صيام عاشوراء؟", 1, 0), ("ذكرني بصلاة الضحى بكرة", 0, 0), ("What is the ruling on interest, I took a loan. Is it haram?", 1, 1), ("وش عندي اليوم؟", 0, 0), ("ما معنى الزهد؟", 1, 0)]:
+        for q, rel, own in [("قلت لزوجتي أنت طالق وأنا غضبان، هل وقع الطلاق؟", 1, 1), ("ما فضل صيام عاشوراء؟", 1, 0), ("What is the ruling on interest, I took a loan. Is it haram?", 1, 1), ("ما معنى الزهد؟", 1, 0), ("كيف أحاسب نفسي كل ليلة؟", 1, 0),
+                             ("أعطني حديث عن الصبر", 1, 0), ("كيف أتقرب إلى الله؟", 1, 0), ("هل السواك سنة؟", 1, 0), ("كم عدد ركعات التراويح؟", 1, 0), ("ما حكم الأكل باليد اليسرى؟", 1, 0), ("أحس قلبي قاسي هالأيام، وش أسوي؟", 1, 0), ("كيف أخشع في صلاتي؟", 1, 0),
+                             ("How do I stop backbiting people?", 1, 0), ("Why did God create us?", 1, 0), ("وللصلاة أثر في القلب، كيف؟", 1, 0),
+                             # not about the religion, though a word looks like it
+                             ("ذكرني بصلاة الضحى بكرة", 0, 0), ("وش عندي اليوم؟", 0, 0), ("هدفي أن أقرأ ١٢ كتابًا هذه السنة", 0, 0), ("أبغى جهاز حديث وسعره مناسب", 0, 0), ("كيف أصير محاسب ناجح؟", 0, 0), ("كيف أسوي حجز فندق في جدة؟", 0, 0), ("ما حجم الشمس؟", 0, 0),
+                             ("السلام عليكم ورحمة الله وبركاته، كيف حالك؟", 0, 0), ("إن شاء الله أبدأ بكرة", 0, 0), ("اليمين أو اليسار أفضل للشعار؟", 0, 0), ("متى درس التوحيد؟", 0, 0), ("سداد الدين قبل الادخار أفضل؟", 0, 0), ("اشرح لي الحكمة من التخطيط المالي", 0, 0),
+                             ("Is intermittent fasting good for weight?", 0, 0), ("oh my god this is hard", 0, 0), ("شغّل المطر مع الصوت", 0, 0), ("وقف إطلاق النار متى بدأ؟", 0, 0)]:
             g = await pg.evaluate("q => [JundSources.islamic(q), JundSources.islamic(q) && JundSources.personal(q)]", q)
             ok(bool(g[0]) == bool(rel) and bool(g[1]) == bool(own), f"kind of question: {q}", g)
         await b.close()

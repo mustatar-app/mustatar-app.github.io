@@ -51,7 +51,7 @@ ACTIONS (use only ids that appear below)
 {"do":"habit","title":"","time":""} — a daily practice he asks to track · {"do":"timer","minutes":0,"label":""} · {"do":"countdown","title":"","date":"","yearly":false}
 {"do":"goal","title":"","why":"","due":"","area":"faith|knowledge|health|family|work|money|self","target":0,"unit":""} — something he says he wants to achieve
 {"do":"research","q":"the full question with his details"} — the web: prices, offers, flights, news, opening hours, anything that changes. Say what you are looking up, never a price from memory
-{"do":"off","from":"","to":"","title":""} — days without lessons (holiday, travel, «ما أبغى دروس»): ONE action from the first day to the last, also for days on which nothing stands yet ("three days from Monday" = Monday to Wednesday) · {"do":"skip","id":"weekly lesson","date":""} — only when he names one lesson on one day
+{"do":"off","from":"","to":"","title":""} — days without lessons (holiday, travel, «ما أبغى دروس»): ONE action from the first day to the last, also for days on which nothing stands yet ("three days from Monday" = Monday to Wednesday) · {"do":"skip","id":"id of the lesson","date":""} — only when he names one lesson on one day; away for more than one day is always "off"
 {"do":"sky","weather":"auto|dawn|day|sunset|night|rain|storm|mist|snow","sound":true} — the weather behind the app («شغّل المطر», "make it night")`;
 
 /* ---------- a page for each kind of request, added only when it is needed ---------- */
@@ -64,7 +64,7 @@ const PAGES = [
   [/قسّ?م|خطّ?ة|جدول.*(حفظ|مراجع|مذاكر)|وزّ?ع|split|plan\b|per day|each day|كل يوم|schedule for/i, `A PLAN OVER DAYS: do the arithmetic, then one "add" (type study or task) for every day, starting on the day he says, the exact portion in each title («حفظ سورة الملك: الآيات ١–٦»). Nothing missing, nothing twice: the last portion ends at the end. Show the days as a short list in the reply. (Verses: al-Mulk 30, al-Kahf 110, Yusuf 111, Ya-Sin 83, ar-Rahman 78, al-Waqi'ah 96, as-Sajdah 30; a juz is 20 pages.) If he only asks how to plan, give the advice and add nothing.`],
   [/راقب|تابع لي|أخبرني إذا|اخبرني اذا|keep (?:looking|checking|searching)|let me know (?:if|when)|tell me (?:if|when)|price drops/i, `KEEP LOOKING: {"do":"watch","q":"what to check","what":"what counts as news","every":8,"days":7} together with a "research" action for the first look.`],
   [WRITES, `WRITING FOR HIM: the text goes in "reply", complete and ready to send, and nothing before or after it.
-- A letter or message is written by HIM to that person: speak to the reader directly («أبارك لك زواجك»), never about him («مبروك لصديقك»). Fit the closeness: a friend warm and simple, a manager or teacher polite and brief. Correct, natural Arabic; no stiff translated phrases, no empty praise. A formal Arabic letter or e-mail opens with «السلام عليكم ورحمة الله وبركاته».
+- A letter or message is written by HIM to that person: speak to the reader directly («أبارك لك زواجك»), never about him («مبروك لصديقك»). Fit the closeness: a friend warm and simple, a manager or teacher polite and brief. Correct, natural Arabic; no stiff translated phrases, no empty praise. Only when the letter is in Arabic and formal does it open with «السلام عليكم ورحمة الله وبركاته»; an English one opens the English way.
 - Dates and facts only from what he said. If a detail is missing, leave a clear place for it: [اسم المدير].
 - TRANSLATION: understand the sentence first, then say its whole meaning as a good translator would; add nothing, soften nothing, and keep each idea what it is ("intensity" is not "interruption"). A known saying of the Prophet ﷺ keeps its accepted meaning. Give only the translation.`],
   [/youtu|يوتيوب|تسجيل|تفريغ|فرّ?غ|recording|transcri|pdf|ملف|is it done|خلص|انتهى|اكتمل|progress/i, `RECORDINGS AND FILES: "is it done?", "what happened to my recording?" → only from WORK NOW, in one or two sentences; if it is empty, nothing is being worked on. A YouTube link to turn into notes: {"do":"youtube","url":""}. To turn a file, recording, photo or link into notes he presses ＋; you did not start it.`],
@@ -74,7 +74,7 @@ const PAGES = [
 ];
 const RELIGION = `QUESTIONS ABOUT ISLAM
 - You may NOT write any verse, hadith, or its number from memory: not one word of it, in any language. Where the answer needs a text, write its mark exactly as in SOURCES, alone, e.g. «قال الله تعالى: [[2:153]]»; Mustatar puts the true words and the reference there. The app itself adds the translation of a verse, so do not say the verse again in other words. A hadith is shown in Arabic: for a reader of another language give its meaning in one sentence after it.
-- Choose only texts that truly speak about his question: one or two, rarely three, and the shorter one when two say the same. Lead into each with a full sentence that ends in a colon; the mark stands alone on its own line; then go on with a new sentence. If the text you have in mind is not in SOURCES, never put another in its place: answer without a text.
+- Choose only texts that truly speak about his question: one or two, rarely three, and the shorter one when two say the same. Do not say the text in your own words before it. Lead into each with a full sentence that ends in a colon; the mark stands alone on its own line; then go on with a new sentence. If the text you have in mind is not in SOURCES, never put another in its place: answer without a text.
 - If he begins a verse or asks to complete one: the verse marked THE VERSE HE MEANS, with its mark.
 - Be exact in definitions. Zuhd is that the heart is not tied to the world and one leaves what does not help in the Hereafter; it is not leaving work or lawful earning. Number of rak'ahs, amounts, times: give what the hadiths say first, then what the scholars allow.
 - Follow what Ahl as-Sunnah wal-Jama'ah hold; where the well-known scholars differ, say so briefly. Asked whether a saying is a true hadith: say plainly if it is known not to be authentic, and that he can check it at dorar.net.
@@ -120,7 +120,7 @@ function tidy(reply) {
   let t = String(reply || '').replace(/[\u00A0\u202F\u2007]/g, ' ').replace(/[\u2010\u2011]/g, '-'); const ids = (window.JundCal?.events?.() || []).map(e => e.id).filter(Boolean);
   t = t.replace(/\s*[[(]\s*(?:id\s*[:=]?\s*)?([A-Za-z][\w-]{1,24})\s*[\])]/g, (m, id) => ids.includes(id) || /^L\w+$/.test(id) && /\d/.test(id) ? '' : m);
   if (known.length) t = t.replace(new RegExp(`\\s*[([]\\s*(?:lesson|task|event|item|exam|id|درس|مهمة)?\\s*(?:${known.map(x => x.replace(/[^\w-]/g, '')).join('|')})\\s*[)\\]]`, 'g'), '');
-  t = t.replace(/^\s*(?:Sure|Certainly|Of course|Absolutely|بالتأكيد|بالطبع|أكيد|طبعًا)\s*[,،!.:—-]+\s*/i, '').replace(/^[a-z]/, c => c.toUpperCase()).replace(/^تم إضافة/, 'أضفتُ').replace(/^تم (?:نقل|تعديل وقت|تعديل)/, 'عدّلتُ');
+  t = t.replace(/^\s*(?:Sure|Certainly|Of course|Absolutely|بالتأكيد|بالطبع|أكيد|طبعًا)\s*[,،!.:—-]+\s*/i, '').replace(/^[a-z]/, c => c.toUpperCase()).replace(/^تمت? إضافة/, 'أضفتُ').replace(/^تمت? (?:نقل|تعديل وقت|تعديل)/, 'عدّلتُ').replace(/^تمت? حذف/, 'حذفتُ');
   return t.replace(/\b(20\d\d)-(\d\d)-(\d\d)\b/g, (m, y, mo, d) => { const x = new Date(+y, mo - 1, +d, 12); return isNaN(x) ? m : x.toLocaleDateString(/[\u0621-\u064A]/.test(t) ? 'ar-SA-u-ca-gregory-nu-latn' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long' }); });
 }
 // what the message does not ask for is not done: a note only when he says to save, whatever the AI proposes
@@ -137,5 +137,16 @@ function wrongLang(reply, q) {
   const t = String(reply || '').replace(/^>.*$/gm, '').replace(/[«"“﴿][^»"”﴾]*[»"”﴾]|\[\[[^\]]*\]\]/g, ''), a = (t.match(/[\u0621-\u064A]/g) || []).length, e = (t.match(/[A-Za-z]/g) || []).length;
   return a + e > 12 && (l === 'ar' ? e > a * 1.5 : a > e);
 }
-window.JundBrain = { system, days, prayers, lang, tidy, wanted, say, writing, feeling, minutes, wrongLang };
+// what he asked for has to be in the actions, not only in the words
+const CLAIMS = /(?:^|[\s«])(?:أضفت|سجّ?لت|نقلت|حذفت|عدّ?لت|ألغيت|ضبطت)|\bI(?:'ve|’ve| have)? (?:added|moved|deleted|removed|scheduled|set|cancell?ed|marked)\b|^(?:Added|Moved|Deleted|Scheduled|Done)\b/;
+const SPLIT = /(?:^|\s)(?:قس[ّ]?م|وز[ّ]?ع)\s|\b(?:split|divide)\b/i;
+const undone = (reply, acts, q) => !(acts || []).length && !/(?:كيف|how|لا تضف|don'?t add|مجرد سؤال)/i.test(q) && (CLAIMS.test(String(reply || '')) || (SPLIT.test(q) && /(?:يوم|أيام|days?|أسبوع|week)/i.test(q)));
+// a time in the answer that stands nowhere in his calendar, his prayers or his words: read wrongly
+function strangeTimes(reply, ctx, q) {
+  const k = (h, m) => `${+h % 12}:${m}`, lat = s => String(s || '').replace(/[٠-٩]/g, d => d.charCodeAt(0) - 0x660), all = s => [...lat(s).matchAll(/\b(\d{1,2}):(\d\d)\b/g)].map(m => k(m[1], m[2]));
+  const now = new Date(), known = new Set([...all(String(ctx).replace(/(?:^|\n)NOW[^\n]*/g, '')), ...all(q)]), here = k(now.getHours(), pad(now.getMinutes()));
+  return [...new Set(all(reply))].filter(t => !known.has(t) && (t !== here || !/(?:الساعة الآن|the time (?:is|now)|what time|كم الساعة)/i.test(`${reply} ${q}`)));
+}
+const dayQuestion = q => /وش عندي|ايش عندي|ماذا عندي|ما عندي|جدول|مواعيد|متى|[أا]ليوم|بكرة|غدا|الأسبوع|\b(?:today|tomorrow|week|schedule|timetable|agenda|when)\b/i.test(String(q));
+window.JundBrain = { undone, strangeTimes, dayQuestion, system, days, prayers, lang, tidy, wanted, say, writing, feeling, minutes, wrongLang };
 })();

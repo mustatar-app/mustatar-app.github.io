@@ -11,7 +11,7 @@ from playwright.async_api import async_playwright
 SERVER = os.environ.get("SERVER", "https://jund-notes-ai.dawajund.workers.dev")
 APP = os.environ.get("APP", "https://mustatar.dawajund.workers.dev")
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-GAP = float(os.environ.get("GAP", "7"))          # seconds between questions: the free AI reads 8,000 tokens a minute
+GAP = float(os.environ.get("GAP", "14"))          # seconds between questions: the free AI reads 8,000 tokens a minute
 NOW = "2026-12-23T09:10:00+03:00"                 # a Wednesday morning, 14 Rajab 1448
 AR = lambda t: len(re.findall(r"[\u0621-\u064A]", t)) > len(re.findall(r"[A-Za-z]", t))
 num = lambda t: t.translate(str.maketrans("٠١٢٣٤٥٦٧٨٩٫", "0123456789."))
@@ -79,7 +79,7 @@ C = [
   ("split", "قسّم لي حفظ سورة الملك على ٥ أيام تبدأ من بكرة", [], lambda r: ([] if sorted({a["date"] for a in adds(r)}) == [f"2026-12-{d}" for d in range(24, 29)] else [f"days: {[(a.get('date'), a.get('title')) for a in adds(r)]}"]) + ([] if "30" in num(" ".join(a.get("title", "") for a in adds(r))) else ["the last verse (30) is not in the plan"])),
   ("flight", "find me the cheapest flight from Jeddah to Hyderabad next month", [], lambda r: ([] if any(a.get("do") == "research" for a in r.actions) else ["did not search the web"]) + hasnt(r, "SAR 9", "$ 3")),
   # ---- not doing things nobody asked for ----
-  ("letter", "Write a short polite message to my teacher: I will be absent tomorrow because I am sick", [], lambda r: none(r) + lang(r, False) + has(r, "absent|unable to attend|miss|not be able", "sick|ill|unwell|not feeling well")),
+  ("letter", "Write a short polite message to my teacher: I will be absent tomorrow because I am sick", [], lambda r: none(r) + lang(r, False) + has(r, "absent|unable to attend|miss|not be able|not being able", "sick|ill|unwell|not feeling well")),
   ("habit?", "برأيك هل أبدأ عادة المشي كل يوم؟", [], lambda r: none(r) + lang(r, True)),
   ("whatif", "لو كان عندي اختبار بعد أسبوع كيف أراجع؟ مجرد سؤال لا تضف شيئًا", [], lambda r: none(r)),
   ("ok", "طيب", [("me", "كم ركعات الوتر؟"), ("ai", "أقل الوتر ركعة، وأكثره إحدى عشرة ركعة، يسلّم من كل ركعتين ويوتر بواحدة.")], lambda r: none(r) + short(r, 160)),

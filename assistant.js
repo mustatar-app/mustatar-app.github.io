@@ -921,6 +921,14 @@ async function send({ retryNotes = false, quiet = false, tries = 0 } = {}) {
       const r4 = await J.callServer({ system: sys, assistant: true, think, careful, maxTokens: 3000, signal: AbortSignal.timeout(60000), user: `${user}\n\nYour answer was in the wrong language: ${out.reply.slice(0, 900)}\nGive the same answer again, written entirely in ${B.say(B.lang(t))}.` }).catch(() => null);
       const o4 = readOut(r4); if (o4 && !B.wrongLang(o4.reply, t)) out = { ...o4, actions: out.actions };
     }
+    // it said a thing was done, or he asked for a plan, and nothing would happen: the same answer again, with its actions
+    if (out && !att && !religion) {
+      const undone = B.undone(out.reply, out.actions, t), odd = !undone && !B.writing(t) && B.dayQuestion(t) ? B.strangeTimes(out.reply, ctx, t) : [];
+      if (undone || odd.length) {
+        const r5 = await J.callServer({ system: sys, assistant: true, think: true, maxTokens: 3000, signal: AbortSignal.timeout(60000), user: `${user}\n\nYour first answer: ${out.reply.slice(0, 1500)}\n${undone ? 'But "actions" was empty, so nothing happened. Give the answer again with every action it needs (one for each day or thing).' : `But ${odd.join(' and ')} is not a time in his calendar (it may be the time now). Read DAYS again and give the answer again.`}` }).catch(() => null);
+        const o5 = readOut(r5); if (o5 && (!undone || o5.actions?.length)) out = o5;
+      }
+    }
     if (!out) throw Object.assign(new Error(ar ? 'لم يكتمل الرد. أعد المحاولة.' : 'The response was interrupted. Try sending it again.'), { code: 'ai_busy' });
     // a verse or a hadith from its own memory never reaches him: it is looked up, asked again once, and left out if unknown
     if (S_ && typeof out?.reply === 'string') {
@@ -929,7 +937,7 @@ async function send({ retryNotes = false, quiet = false, tries = 0 } = {}) {
         if (a.bad.length && !att) {
           S.note(st, ar ? 'أتحقق من النصوص…' : 'checking the texts…');
           const found = texts || (fatwa ? '' : '\n\n' + S_.forAI(await S_.find({ words: [t, ...a.bad] })));
-          const r3 = await J.callServer({ system: B.system(t, { before: lastSaid, religion: true, fatwa }), assistant: true, think: true, maxTokens: 3000, signal: AbortSignal.timeout(60000),
+          const r3 = await J.callServer({ system: B.system(t, { before: lastSaid, religion: true, fatwa }), assistant: true, think: true, careful: true, maxTokens: 3000, signal: AbortSignal.timeout(60000),
             user: `${ctx}${found}\n\nHe now says: ${t}\n\nYour first answer quoted words that are in none of the sources: ${a.bad.join(' · ').slice(0, 600)}\nAnswer again without them.${fatwa ? '' : ' Quote only with the marks above.'}` }).catch(() => null);
           const o3 = readOut(r3); if (o3) { out = { ...o3, actions: out.actions }; a = await S_.audit(out.reply, t, religion); }
         }

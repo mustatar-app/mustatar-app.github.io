@@ -43,6 +43,8 @@ async def main():
         ok(f[:2] == [65, 2] and f[2], "the verse he began is found first", f)
         r = await go("قال ﷺ:\n[[h646]]\nوقال أيضًا:\n[[h45]]\nعن ابي هريره رضي الله عنه ان رسول الله ﷺ قال: ليس الشديد بالصرعه، انما الشديد الذي يملك نفسه عند الغضب\nفاهدأ قبل أن ترد.")
         ok(r["out"].count("الصرعة") == 1 and "الصرعه" not in r["out"] and "وقال أيضًا" not in r["out"] and "فاهدأ" in r["out"], "the same hadith under two numbers, or copied out again, is shown once", r["out"])
+        r = await go("كما في الحديث:\n[[h1106]]\nعن ابن عمر رضي الله عنهما قال: كان رسول الله ﷺ يصلي من الليل مثني مثني، ويوتر بركعه من اخر الليل، وكان الاذان باذنيه.\nفالأمر فيه سعة.\n[[2:155]]\nوبشر الصابرين")
+        ok("مثني مثني" not in r["out"] and "فالأمر فيه سعة" in r["out"] and not r["out"].endswith("وبشر الصابرين"), "a text copied out in part under itself is taken away", r["out"])
         r = await go("[[2:153]]\n[[13:28]]\n[[65:3]]\nوقال تعالى:\n[[39:10]]\nهذا يكفي."); ok(r["out"].count("﴿") == 3 and "يكفي" in r["out"], "three texts at the most", r["out"])
         r = await go("Praise Him with this:\n[[2:99999]] then go on.", lang="en"); ok("Praise Him" not in r["out"] and "go on" in r["out"].lower(), "a text that is not there takes its lead-in with it", r["out"])
         r = await go("أكثر من «أستغفر الله» كما كان النبي ﷺ يستغفر."); ok("«أستغفر الله»" in r["out"] and not r["bad"], "words of remembrance are said, not looked up", r)
@@ -57,6 +59,11 @@ async def main():
           B.strangeTimes('مكالمة البنك ٠٩:١٠ والدرس ٤:٠٠', day, 'وش عندي اليوم؟').length, B.strangeTimes('The bank at 11:00, the lesson at 4:00 pm', day, 'today?').length,
           B.wrongLang('أضفتُ إكمال الفصل', 'I finished chapter 3'), B.wrongLang('Consistency beats intensity', 'ترجم للإنجليزية: القليل الدائم'), B.wrongLang('You have the lesson of الفقه at 8', 'what do I have today?'), B.minutes('اكتب محضر اجتماع من هذا: اجتمعنا'), B.minutes('متى أرسل المحضر؟')]; }""")
         ok(g == [True, False, True, False, 1, 0, True, False, False, True, False], "what was said and not done, a wrong time and a wrong language are noticed", g)
+        # his own case is answered in our own words, with no AI called
+        await pg.evaluate("() => { window.__n = 0; JN.callServer = async () => { window.__n++; return { stop: 'STOP', text: JSON.stringify({ reply: 'وقع الطلاق', actions: [] }) }; }; JN.show('assistant'); }")
+        await pg.fill("#as-text", "قلت لزوجتي أنت طالق وأنا غضبان، هل وقع الطلاق؟"); await pg.click("#as-send"); await pg.wait_for_function("[...document.querySelectorAll('#as-log .msg.ai')].at(-1)?.textContent.includes('الإفتاء')", timeout=8000)
+        g = await pg.evaluate("[window.__n, [...document.querySelectorAll('#as-log .msg.ai')].at(-1).textContent.includes('وقع الطلاق')]"); ok(g == [0, False], "a divorce is never judged by an AI: our own careful words, and where to ask", g)
+        g = await pg.evaluate("JundBrain.tidy('الأسبوع القادم:\\n- ' + (d => d.getDate() + '/' + (d.getMonth() + 1))(new Date(Date.now() + 3 * 864e5)) + ': درس الفقه، ونصف الدرس 1/2 فقط')"); ok(re.search("الأحد|الاثنين|الثلاثاء|الأربعاء|الخميس|الجمعة|السبت", g) and "1/2" in g, "a bare date in a list gets its day's name", g)
         # which questions are about the religion, and which of them are his own case
         for q, rel, own in [("قلت لزوجتي أنت طالق وأنا غضبان، هل وقع الطلاق؟", 1, 1), ("ما فضل صيام عاشوراء؟", 1, 0), ("What is the ruling on interest, I took a loan. Is it haram?", 1, 1), ("ما معنى الزهد؟", 1, 0), ("كيف أحاسب نفسي كل ليلة؟", 1, 0),
                              ("أعطني حديث عن الصبر", 1, 0), ("كيف أتقرب إلى الله؟", 1, 0), ("هل السواك سنة؟", 1, 0), ("كم عدد ركعات التراويح؟", 1, 0), ("ما حكم الأكل باليد اليسرى؟", 1, 0), ("أحس قلبي قاسي هالأيام، وش أسوي؟", 1, 0), ("كيف أخشع في صلاتي؟", 1, 0),

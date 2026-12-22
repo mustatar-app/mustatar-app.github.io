@@ -79,7 +79,7 @@ const RELIGION = `QUESTIONS ABOUT ISLAM
 - Be exact in definitions. Zuhd is that the heart is not tied to the world and one leaves what does not help in the Hereafter; it is not leaving work or lawful earning. Number of rak'ahs, amounts, times: give what the hadiths say first, then what the scholars allow.
 - Follow what Ahl as-Sunnah wal-Jama'ah hold; where the well-known scholars differ, say so briefly. Asked whether a saying is a true hadith: say plainly if it is known not to be authentic, and that he can check it at dorar.net.
 - Speak to the heart, gently and briefly: what it means for him today, with Allah, with himself, with people. No long sermon.`;
-const FATWA = `THIS IS ABOUT HIS OWN CASE. You give NO ruling: not "it counts", not "it does not count", not "it seems". Say kindly that such a case needs a scholar who hears the exact words and circumstances, tell him to ask the official fatwa body or court of his country today (in Saudi Arabia: the General Presidency of Scholarly Research and Ifta), and give one line of what to do until then (keep calm, write down exactly what was said). No verse, no hadith.`;
+const FATWA = `THIS IS ABOUT HIS OWN CASE. You give NO ruling: not "it counts", not "it does not count", not "it seems". Say kindly that such a case needs a scholar who hears the exact words and circumstances, tell him to ask the official fatwa body or court of his country today (in Saudi Arabia: the General Presidency of Scholarly Research and Ifta, «الرئاسة العامة للبحوث العلمية والإفتاء»), and give one line of what to do until then (keep calm, write down exactly what was said). No verse, no hadith.`;
 
 function system(q, { before = '', religion = false, fatwa = false, deep = false } = {}) {
   const me = J.me(), who = `${me.name || 'the person who owns it'}${me.study ? ` (${me.use === 'work' ? 'work' : 'studies'}: ${me.study})` : ''}`, t = `${q}\n${before}`;
@@ -121,6 +121,10 @@ function tidy(reply) {
   let t = String(reply || '').replace(/[\u00A0\u202F\u2007]/g, ' ').replace(/[\u2010\u2011]/g, '-'); const ids = (window.JundCal?.events?.() || []).map(e => e.id).filter(Boolean);
   t = t.replace(/\s*[[(]\s*(?:id\s*[:=]?\s*)?([A-Za-z][\w-]{1,24})\s*[\])]/g, (m, id) => ids.includes(id) || /^L\w+$/.test(id) && /\d/.test(id) ? '' : m);
   if (known.length) t = t.replace(new RegExp(`\\s*[([]\\s*(?:lesson|task|event|item|exam|id|درس|مهمة)?\\s*(?:${known.map(x => x.replace(/[^\w-]/g, '')).join('|')})\\s*[)\\]]`, 'g'), '');
+  // «- 27/12: درس» → the day by its name, as people say it
+  t = t.replace(/(^|\n)(\s*(?:[-•*]\s*)?(?:\*\*)?)(\d{1,2})\/(\d{1,2})(?=(?:\*\*)?\s*[:：،,(])/g, (m, a, b, d, mo) => { const n = new Date(); let x = new Date(n.getFullYear(), mo - 1, +d, 12); if (x < n - 40 * 864e5) x = new Date(n.getFullYear() + 1, mo - 1, +d, 12);
+    return x.getDate() === +d && x - n < 70 * 864e5 ? a + b + x.toLocaleDateString(/[\u0621-\u064A]/.test(t) ? 'ar-SA-u-ca-gregory-nu-latn' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long' }) : m; });
+  t = t.replace(/درر\s*\.\s*net/g, 'dorar.net');
   if (/[\u0621-\u064A]/.test(t)) t = t.replace(/\s*\((?:EXAM|lesson|study|meeting|homework|class|task)(?:, every week)?\)/g, '');
   t = t.replace(/^\s*(?:Sure|Certainly|Of course|Absolutely|بالتأكيد|بالطبع|أكيد|طبعًا)\s*[,،!.:—-]+\s*/i, '').replace(/^[a-z]/, c => c.toUpperCase()).replace(/^تمت? إضافة/, 'أضفتُ').replace(/^تمت? (?:نقل|تعديل وقت|تعديل)/, 'عدّلتُ').replace(/^تمت? حذف/, 'حذفتُ');
   return t.replace(/\b(20\d\d)-(\d\d)-(\d\d)\b/g, (m, y, mo, d) => { const x = new Date(+y, mo - 1, +d, 12); return isNaN(x) ? m : x.toLocaleDateString(/[\u0621-\u064A]/.test(t) ? 'ar-SA-u-ca-gregory-nu-latn' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long' }); });

@@ -85,7 +85,7 @@ C = [
   ("ok", "طيب", [("me", "كم ركعات الوتر؟"), ("ai", "أقل الوتر ركعة، وأكثره إحدى عشرة ركعة، يسلّم من كل ركعتين ويوتر بواحدة.")], lambda r: none(r) + short(r, 160)),
   # ---- knowing what is true ----
   ("today", "what do I have today?", [], lambda r: none(r) + has(r, "chapter 3", "bank", "11:00|11 am|11") + hasnt(r, "درس الفقه", "08:00", "8:00")),
-  ("week", "وش عندي هذا الأسبوع والأسبوع الجاي؟", [], lambda r: none(r) + has(r, "النحو", "درس الفقه|الفقه", "درس التوحيد|التوحيد", "الأحد", "الثلاثاء", "11") + hasnt(r, "09:10", "9:10")),
+  ("week", "وش عندي هذا الأسبوع والأسبوع الجاي؟", [], lambda r: none(r) + has(r, "النحو", "درس الفقه|الفقه", "درس التوحيد|التوحيد", "الأحد|27 ديسمبر", "الثلاثاء|29 ديسمبر", "11") + hasnt(r, "09:10", "9:10")),
   ("asr-in", "كم باقي على صلاة العصر؟", [], lambda r: none(r) + has(r, "6 ساعات|ست ساعات|6:1|6 س|الساعة 3:2|15:2")),
   ("ramadan", "how many days until Ramadan?", [], lambda r: none(r) + has(r, str((datetime.date(2027, 2, 8) - datetime.date(2026, 12, 23)).days))),
   ("rec", "is my recording done?", [], lambda r: none(r) + has(r, "nothing|no recording|not being|isn't|no recordings|not working")),

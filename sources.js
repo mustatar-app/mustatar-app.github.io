@@ -158,7 +158,15 @@ async function fill(text, lang = 'ar', most = 3) {
     out = block ? (before ? before + '\n' : '') + block + (after ? '\n\n' + after : '') : before + (after ? (/[.!؟?:]$/.test(before) || /^[-–•>#\d]/.test(after) ? '\n' : ' ') + after : '');
   }
   // the same text once more in plain letters, copied from the list it was given: gone
-  if (shown.length) out = out.split('\n').filter(l => /^\s*>/.test(l) || !(x => x.length > 14 && shown.some(b => b.includes(x)))(bones(l))).join('\n');
+  if (shown.length) {
+    let after = false;   // just under a text
+    out = out.split('\n').filter(l => {
+      if (/^\s*>/.test(l)) { after = true; return true; } if (!l.trim()) return true;
+      const x = bones(l), w = l.split(/\s+/).map(bones).filter(Boolean), three = w.slice(2).map((_, i) => w.slice(i, i + 3).join('')), near = after; after = false;
+      const copied = shown.some(b => (x.length > (near ? 6 : 14) && !/[A-Za-z]/.test(l) && b.includes(x)) || (w.length > 7 && three.filter(t => b.includes(t)).length / three.length > .7));
+      if (copied) after = near; return !copied;
+    }).join('\n');
+  }
   return out.replace(/(﴾ \[[^\]\n]{3,30}\]|\(رياض الصالحين [٠-٩]+\)) +(?=\S)/g, '$1\n\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 const DHIKR = new Set(['سبحان الله', 'الحمد لله', 'لا إله إلا الله', 'الله أكبر', 'أستغفر الله', 'أستغفر الله وأتوب إليه', 'أستغفر الله العظيم', 'سبحان الله وبحمده', 'سبحان الله العظيم', 'سبحان الله وبحمده سبحان الله العظيم', 'لا حول ولا قوة إلا بالله', 'حسبي الله ونعم الوكيل', 'اللهم صل على محمد', 'اللهم صل وسلم على نبينا محمد', 'إن شاء الله', 'أعوذ بالله من الشيطان الرجيم', 'بسم الله', 'سبحان الله والحمد لله ولا إله إلا الله والله أكبر', 'اللهم اغفر لي', 'رب اغفر لي'].map(bones));
@@ -202,5 +210,10 @@ function drop(text, bad, ar) {
   let t = text; for (const q of bad) { const i = t.indexOf(q); if (i < 0) continue; let a = i, b = i + q.length; while (a > 0 && !/[\n.؟!?]/.test(t[a - 1])) a--; while (b < t.length && !/[\n.؟!?]/.test(t[b])) b++; t = (t.slice(0, a) + t.slice(b + 1)); }
   return t.replace(/\n{3,}/g, '\n\n').trim() + (ar ? '\n\n(حذفتُ نصًا لم أجده في المصحف ولا في رياض الصالحين، حتى لا أنسب إلى الدين ما لم يثبت عندي.)' : '\n\n(I left out a quotation I could not find in the Quran or in Riyad as-Salihin.)');
 }
-window.JundSources = { load, runs, find, findHadith, findVerses, forAI, islamic, personal, fill, audit, drop, verse, hadith, plain };
+// his own case (a divorce, an oath, an inheritance): the same careful words every time, written by us and never by an AI
+const own = q => personal(q) && (CUE.test(q) || CUE_EN.test(q));
+const CASE = {
+  ar: 'هذه من المسائل التي لا يُجاب فيها إلا بعد سماع ما حدث كاملًا: ما قيل بالضبط، والحال وقتها، وما كان قبل ذلك. لهذا لا أعطيك فيها حكمًا، لا بكذا ولا بخلافه.\n\n**ما تفعله اليوم:**\n- اسأل جهة الفتوى الرسمية في بلدك (في السعودية: الرئاسة العامة للبحوث العلمية والإفتاء)، أو المحكمة في الطلاق والميراث.\n- اكتب الآن ما قيل وما حدث كما هو، قبل أن تنسى شيئًا منه.\n- اهدأ، ولا تبنِ على ظنّك شيئًا حتى تسمع الجواب.\n\nأسأل الله أن ييسّر أمرك ويصلح حالك.',
+  en: 'This is a case that can only be answered by someone who hears all of it: the exact words, the state you were in, and what came before. So I will not give you a ruling on it, neither one way nor the other.\n\n**What to do today:**\n- Ask the official fatwa body of your country (in Saudi Arabia: the General Presidency of Scholarly Research and Ifta), or a scholar you trust; for divorce and inheritance, the court.\n- Write down now exactly what was said and what happened, before you forget any of it.\n- Stay calm, and build nothing on a guess until you have the answer.\n\nMay Allah make it easy for you and put your affairs right.' };
+window.JundSources = { own, CASE, load, runs, find, findHadith, findVerses, forAI, islamic, personal, fill, audit, drop, verse, hadith, plain };
 })();

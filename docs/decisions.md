@@ -4,6 +4,8 @@ Newest first. One line each: date, what, why.
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-22 | The Quran page is the whole screen. One tap shows or hides the tools; while they show the page steps back so nothing is covered, and only then a tap on a verse opens it (or two quick taps). Page colour: like the app, cream, white, dark | "It hides a lot of things, I can't read under the tab". A finger resting on the page must not open a verse, so no press-and-hold (outside review) |
+| 2026-12-22 | The one-tap download of all Mushaf pages waits for the King Fahd Complex's written permission | Its font notice asks for express written approval to reproduce the fonts |
 | 2026-12-22 | The app opens from the copy on the phone, at once; a new version is fetched whole in the background and takes over at a calm moment. Every release needs a new CACHE number (checked automatically) | On weak internet it waited for every one of 70 files |
 | 2026-12-22 | Prayer times are worked out on the phone (adhan, MIT licence, 15 KB). Saudi Arabia: Umm al-Qura, nothing fetched. Elsewhere the local authority's online timetable comes first, and its rule is used offline | Without internet at the start of a month there were no times and no reminders |
 | 2026-12-22 | One true record of all work (recordings, files, YouTube) lives in the recordings store; the assistant answers about progress only from it and never promises to write later | It said "in progress" about a job that had failed |

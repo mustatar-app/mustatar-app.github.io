@@ -20,7 +20,7 @@ async def main():
         await c.route("**/api.aladhan.com/**", lambda r: r.abort())
         pg = await c.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
         await pg.goto(BASE); await pg.wait_for_timeout(1200)
-        await pg.evaluate("JundQuran.open(2, 255)"); await pg.wait_for_timeout(2500)
+        await pg.evaluate("JundQuran.open(2, 255)"); await pg.wait_for_selector("#mp-view:not(.bars)", timeout=12000); await pg.wait_for_timeout(500)   # the tools have gone by themselves
         info = await pg.evaluate("""(() => { const s = [...document.querySelectorAll('#mp .mp-pg.full')].find(x => Math.abs(x.getBoundingClientRect().left) < 5);
             return { page: s && +s.dataset.p, lines: s ? s.querySelectorAll('.mp-ln').length : 0, top: s?.querySelector('.mp-top')?.textContent, foot: s?.querySelector('.mp-foot')?.textContent,
                      v255: s ? s.querySelectorAll('[data-v="2:255"]').length : 0, font: s ? getComputedStyle(s.querySelector('.mp-ln:not(.mp-h)')).fontFamily : '' }; })()""")
@@ -36,12 +36,14 @@ async def main():
         check(max(fit) <= 100 and min(fit) >= 80, f"each line fits the page width ({min(fit)}–{max(fit)}%)")
         # turn the page right to left: page 43, and the place is kept
         await pg.evaluate("document.querySelector('#mp').scrollBy({ left: -innerWidth, behavior: 'instant' })"); await pg.wait_for_timeout(2600)
-        w = await pg.inner_text("#q-where")
+        w = await pg.text_content("#q-where")
         check("٤٣" in w, f"turning the page shows page 43 ({w})")
         await pg.wait_for_timeout(1500)
         l = await pg.evaluate("JSON.parse(localStorage.getItem('jn_quranLast'))")
         check(l and l["s"] == 2 and l["a"] == 257, f"…and keeps where he reached: the first verse of that page, 2:257 ({l})")
-        # tap a word: that verse's sheet
+        # one tap shows the tools; then a tap on a word opens that verse's sheet (more in fullpage_quran_test)
+        await pg.evaluate("document.querySelector('#mp .mp-pg[data-p=\"43\"] [data-v=\"2:258\"]').click()"); await pg.wait_for_timeout(600)
+        check(await pg.evaluate("!document.querySelector('dialog.q-sheet[open]') && !!document.querySelector('#mp-view.bars')"), "the first tap only shows the tools")
         await pg.evaluate("document.querySelector('#mp .mp-pg[data-p=\"43\"] [data-v=\"2:258\"]').click()"); await pg.wait_for_timeout(700)
         sheet = await pg.evaluate("document.querySelector('dialog.q-sheet[open]')?.innerText || ''")
         check("٢٥٨" in sheet or "258" in sheet, "tapping a word opens that verse's sheet")
@@ -63,5 +65,8 @@ async def main():
         check(not errs, f"no page errors {errs[:2]}")
         await b.close()
     print(f"\n{'ALL PASSED' if not fails else str(len(fails)) + ' FAILED'}")
-    sys.exit(1 if fails else 0)
+    print("\n--- the full page ---")
+    import fullpage_quran_test
+    more = await fullpage_quran_test.main()
+    sys.exit(1 if fails or more else 0)
 asyncio.run(main())

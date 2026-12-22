@@ -4,6 +4,8 @@ Newest first. One line each: date, what, why.
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-23 | A living sky behind the whole app, following the prayers of the day, with weathers and real sounds to choose; a person seen from behind, without a face, who can be hidden | The owner: the app should not feel dead; deep moving colour, a little cinematic, real nature. Drawn by our own code, no library and no outside service |
+| 2026-12-23 | The sky never moves at the cost of the phone: 8 to 30 pictures a second, still when the battery is low or less motion is asked for, and it can be turned off | Battery and older phones |
 | 2026-12-23 | The name stays Mustatar (مستطر) | The owner's decision after the search for other names |
 | 2026-12-23 | The assistant never writes a verse or a hadith from its memory: it points at one, and the app puts in the true words from the Mushaf and from Riyad as-Salihin (al-Bukhari and Muslim only). Unknown quotations are taken out. No ruling on a person's own case | In a test the AI invented a hadith and gave it a number of al-Bukhari |
 | 2026-12-23 | Gemma 4 (Cloudflare) answers first for the religion, letters, translation, minutes and feelings; gpt-oss (Groq) for everything else | In the exam its Arabic was clearly better; both are free |

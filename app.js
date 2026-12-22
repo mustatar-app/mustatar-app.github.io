@@ -284,6 +284,7 @@ function remember(name) {
 }
 function closeTopLayer() {
   if (window.JundSearch?.isOpen()) { window.JundSearch.close(); return true; }
+  if (window.JundSky?.inside()) { window.JundSky.leave(); return true; }
   const d = [...document.querySelectorAll('dialog[open]')].pop(); if (d) { d.close(); return true; }
   const pp = document.getElementById('kp-pop'); if (pp) { pp.remove(); return true; }
   if (window.JundKeep?.back()) return true;
@@ -3335,12 +3336,13 @@ async function renderLearned() {
 // everyone moves to it once, and the classic looks stay in Settings → Theme
 if ((store.get('designV', 0) || 0) < 2) { const th = store.get('theme', ''); if (!th || /^calm/.test(th) || (store.get('designV', 0) || 0) < 1) store.set('theme', 'mustatar'); store.set('appBg', ''); store.set('designV', 2); }
 function applyTheme() {
-  dressTheme(); window.JundBg?.draw(); window.JundBg?.paintSetting();
+  dressTheme(); window.JundBg?.draw(); window.JundBg?.paintSetting(); window.JundSky?.sync();
 }
 function dressTheme() {
   const pick = store.get('theme', 'mustatar');
   if (/^mustatar/.test(pick)) {
-    const night = pick === 'mustatar-night' || (pick === 'mustatar' && !matchMedia('(prefers-color-scheme: light)').matches);
+    const night = pick === 'mustatar-night' || (pick === 'mustatar' && !matchMedia('(prefers-color-scheme: light)').matches)
+      || (store.get('skyOn', true) !== false && ['night', 'storm'].includes(store.get('sky', 'auto')));   // a night or a storm chosen by hand dresses the app for the night too (sky.js)
     document.documentElement.dataset.theme = night ? 'navy' : 'light';
     document.documentElement.dataset.ink = night ? 'night' : 'day';
     delete document.documentElement.dataset.glass;

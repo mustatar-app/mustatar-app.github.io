@@ -11,7 +11,7 @@ from playwright.async_api import async_playwright
 SERVER = os.environ.get("SERVER", "https://jund-notes-ai.dawajund.workers.dev")
 APP = os.environ.get("APP", "https://mustatar.dawajund.workers.dev")
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-GAP = float(os.environ.get("GAP", "14"))          # seconds between questions: the free AI reads 8,000 tokens a minute
+GAP = float(os.environ.get("GAP", "9"))          # seconds between questions: the free AI reads 8,000 tokens a minute
 NOW = "2026-12-23T09:10:00+03:00"                 # a Wednesday morning, 14 Rajab 1448
 AR = lambda t: len(re.findall(r"[\u0621-\u064A]", t)) > len(re.findall(r"[A-Za-z]", t))
 num = lambda t: t.translate(str.maketrans("٠١٢٣٤٥٦٧٨٩٫", "0123456789."))
@@ -127,7 +127,7 @@ def serve():
 
 def ask_server(body):
     # OLD=1: the live server does not know "careful" yet; a long empty tail makes it choose the same AI as the new one will
-    if body.get("careful") and os.environ.get("OLD", "1") == "1": body = {**body, "user": body["user"] + " " * 34000}
+    if body.get("careful") and os.environ.get("OLD", "0") == "1": body = {**body, "user": body["user"] + " " * 34000}
     r = urllib.request.Request(SERVER + "/write", data=json.dumps({**body, "json": True, "assistant": True}).encode(), method="POST",
         headers={"content-type": "application/json", "x-mst-stream": "openai", "origin": APP, "user-agent": "Mozilla/5.0 (Linux; Android 15) Chrome/131.0 Mobile Safari/537.36 MustatarExam"})
     try:

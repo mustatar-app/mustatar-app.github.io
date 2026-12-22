@@ -9,7 +9,10 @@ const { store, esc } = J;
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const marks = () => store.get('stopMarks', []);
-const ago = t => { const d = Math.floor((Date.now() - t) / 864e5); return d <= 0 ? 'today' : d === 1 ? 'yesterday' : `${d} days ago`; };
+const AR = () => window.ZadLang === 'ar', L = (en, ar) => AR() ? ar : en, N = n => AR() ? String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]) : String(n);
+const KA = { homework: 'واجب', exam: 'اختبار', study: 'مذاكرة', meeting: 'اجتماع', class: 'درس' };
+const day = d => new Date(d + 'T12:00').toLocaleDateString(AR() ? 'ar-SA-u-ca-gregory' : 'en-GB', { weekday: 'short', day: 'numeric', month: 'long' });
+const ago = t => { const d = Math.floor((Date.now() - t) / 864e5); return d <= 0 ? L('today', 'اليوم') : d === 1 ? L('yesterday', 'أمس') : L(`${d} days ago`, d === 2 ? 'قبل يومين' : `قبل ${N(d)} ${d <= 10 ? 'أيام' : 'يومًا'}`); };
 const screen = () => $('#screen-pending');
 
 async function collect() {
@@ -33,13 +36,13 @@ async function count() { const c = await collect(); return marks().filter(m => !
 async function paint() {
   const sc = screen(); if (!sc || sc.hidden) return;
   const c = await collect(), ms = marks().filter(m => !m.done);
-  const task = e => `<label class="pd-row"><input type="checkbox" data-done="${esc(e.id)}"><span><b dir="auto">${esc(e.title)}</b><small class="muted">${e.date}${e.time ? ' · ' + e.time : ''}${e.type && e.type !== 'task' ? ' · ' + e.type : ''}</small></span></label>`;
+  const task = e => `<label class="pd-row"><input type="checkbox" data-done="${esc(e.id)}"><span><b dir="auto">${esc(e.title)}</b><small class="muted">${day(e.date)}${e.time ? ' · ' + N(e.time) : ''}${e.type && e.type !== 'task' ? ' · ' + (AR() ? KA[e.type] || '' : e.type) : ''}</small></span></label>`;
   sc.innerHTML = `<h1 class="screen-title">Left to do</h1>
     <p class="muted fine">Where you stopped, and everything still pending.</p>
 
     <div class="card"><div class="card-h">Where I stopped</div>
       ${ms.length ? ms.map(m => `<div class="pd-mark"><label class="pd-row"><input type="checkbox" data-mdone="${m.id}"><span><b dir="auto">${esc(m.what)}</b>
-        ${m.where ? `<small dir="auto">Stopped at: ${esc(m.where)}</small>` : ''}${m.next ? `<small dir="auto">Next: ${esc(m.next)}</small>` : ''}<small class="muted">${ago(m.at)}</small></span></label></div>`).join('')
+        ${m.where ? `<small dir="auto">${L('Stopped at: ', 'توقفت عند: ')}${esc(m.where)}</small>` : ''}${m.next ? `<small dir="auto">${L('Next: ', 'التالي: ')}${esc(m.next)}</small>` : ''}<small class="muted">${ago(m.at)}</small></span></label></div>`).join('')
         : '<p class="muted fine">Nothing saved. When you stop in the middle of something, write it here so you can pick it up later.</p>'}
       <form id="pd-form" class="pd-form">
         <input id="pd-what" dir="auto" placeholder="What were you doing? (e.g. Revising Ayat al-Ahkam)" required>
@@ -55,7 +58,7 @@ async function paint() {
     </div>
 
     <div class="card"><div class="card-h">${window.ZadLang === 'ar' ? 'تسجيلات لم تُكتب' : 'Recordings not transcribed'}${c.recs.length ? ` · ${c.recs.length}` : ''}</div>
-      ${c.recs.length ? c.recs.map(r => `<div class="pd-row"><span><b dir="auto">${esc(r.name)}</b><small class="muted">${r.status === 'working' ? 'Transcribing now…' : r.status === 'cut' ? 'Recording cut off' : ['failed', 'stopped'].includes(r.status) ? 'Stopped before the end' : 'Not transcribed yet'}</small></span></div>`).join('') + '<button type="button" class="ghost small" data-go="recordings">Open Recordings</button>'
+      ${c.recs.length ? c.recs.map(r => `<div class="pd-row"><span><b dir="auto">${esc(r.name)}</b><small class="muted">${r.status === 'working' ? L('Transcribing now…', 'يُكتب الآن…') : r.status === 'cut' ? L('Recording cut off', 'انقطع التسجيل') : ['failed', 'stopped'].includes(r.status) ? L('Stopped before the end', 'توقف قبل النهاية') : L('Not transcribed yet', 'لم يُكتب بعد')}</small></span></div>`).join('') + '<button type="button" class="ghost small" data-go="recordings">Open Recordings</button>'
         : '<p class="muted fine">All recordings are transcribed. ✓</p>'}
     </div>
 

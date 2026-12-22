@@ -31,7 +31,11 @@ function missed() {
   return cal.events().filter(e => !e.done && e.repeat !== 'weekly' && WATCH.includes(e.type || 'task') && e.date < t && e.date >= cal.addDays(t, -7));
 }
 const daysTo = d => Math.round((new Date(d + 'T12:00') - new Date(isoD(new Date()) + 'T12:00')) / 864e5);
-const when = e => { const n = daysTo(e.date); return (n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : n < 0 ? `${-n} day${n === -1 ? '' : 's'} ago` : `In ${n} days`) + (e.time ? ' · ' + twelve(e.time) : ''); };
+const AR = () => window.ZadLang === 'ar', L = (en, ar) => AR() ? ar : en, N = n => AR() ? String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]) : String(n);
+const KA = { task: 'مهمة', homework: 'واجب', exam: 'اختبار', class: 'درس', meeting: 'اجتماع', study: 'مذاكرة', project: 'مشروع' }, kind = e => AR() ? KA[e.type] || 'مهمة' : KIND[e.type] || 'Task';
+const dayWord = n => n === 1 ? 'يوم' : n === 2 ? 'يومين' : n <= 10 ? `${N(n)} أيام` : `${N(n)} يومًا`;
+const clock = t => AR() ? N(twelve(t)).replace(/\s?am/i, ' ص').replace(/\s?pm/i, ' م') : twelve(t);
+const when = e => { const n = daysTo(e.date); return (n === 0 ? L('Today', 'اليوم') : n === 1 ? L('Tomorrow', 'غدًا') : n < 0 ? L(`${-n} day${n === -1 ? '' : 's'} ago`, `قبل ${dayWord(-n)}`) : L(`In ${n} days`, `بعد ${dayWord(n)}`)) + (e.time ? ' · ' + clock(e.time) : ''); };
 const planned = e => C().events().some(x => x.planFor === e.id);
 const needsPlan = e => ['exam', 'homework', 'project'].includes(e.type) || (e.type === 'task' && /project|assignment|research|بحث|مشروع|تكليف|واجب/i.test(e.title));
 
@@ -84,12 +88,12 @@ function nudge() {
   const seen = store.get('inboxSeen', {}), day = isoD(new Date());
   for (const e of upcoming(7)) {
     const n = daysTo(e.date);
-    const due = n <= 0 ? 'today' : n === 1 ? 'tomorrow' : (e.type === 'exam' && n <= 3) || (needsPlan(e) && n <= 3) ? `in ${n} days` : null;
+    const due = n <= 0 ? L('today', 'اليوم') : n === 1 ? L('tomorrow', 'غدًا') : (e.type === 'exam' && n <= 3) || (needsPlan(e) && n <= 3) ? L(`in ${n} days`, `بعد ${dayWord(n)}`) : null;
     if (!due) continue;
     const k = e.id + '|' + day; if (seen[k]) continue;
     seen[k] = 1;
-    const tip = needsPlan(e) && !planned(e) ? ' — tap 🔔 to plan study time' : '';
-    C()?.toast(`📌 ${KIND[e.type] || 'Task'} ${due}: ${e.title}${tip}`, 7000);
+    const tip = needsPlan(e) && !planned(e) ? L(' — plan study time in Reminders', ' — خطّط المذاكرة من «التذكيرات»') : '';
+    C()?.toast(`${kind(e)} ${due}: ${e.title}${tip}`, 7000);
     break;   // one at a time
   }
   for (const k of Object.keys(seen)) if (!k.endsWith(day) && !k.endsWith(isoD(new Date(Date.now() - 864e5)))) delete seen[k];
@@ -109,26 +113,24 @@ function badge() {
 const screen = () => $('#screen-inbox');
 const proposals = {};
 function row(e) {
-  const p = proposals[e.id];
-  return `<div class="ib-row"><div class="ib-main"><span class="ib-k ib-${e.type || 'task'}">${KIND[e.type] || 'Task'}</span>
-      <b dir="auto">${esc(e.title)}</b><small class="muted">${when(e)}</small></div>
-    ${needsPlan(e) && e.date >= C().today() ? planned(e) ? '<small class="ib-ok">✓ Study time planned</small>' : p ? `<div class="ib-plan"><small class="muted">Free times in your timetable:</small>
-        ${p.length ? p.map(s => `<div>📖 ${new Date(s.date + 'T12:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })} · ${twelve(s.time)} (45 min)</div>`).join('') + `<div class="row-gap"><button type="button" class="primary small" data-add="${esc(e.id)}">Add these to my calendar</button><button type="button" class="link small" data-skip="${esc(e.id)}">Not now</button></div>` : '<small>No free time found before it — try fewer classes or add it yourself.</small>'}</div>`
-      : `<button type="button" class="ghost small" data-plan="${esc(e.id)}">Plan study time</button>` : ''}
-    <label class="ib-done"><input type="checkbox" data-done="${esc(e.id)}"> Done</label></div>`;
+  const p = proposals[e.id], late = daysTo(e.date) < 0;
+  return `<div class="ib-row"><label class="ib-done" aria-label="${L('Done', 'تم')}"><input type="checkbox" data-done="${esc(e.id)}"></label><div class="ib-main"><b dir="auto">${esc(e.title)}</b><small class="muted"><span class="ib-k ib-${e.type || 'task'}">${kind(e)}</span> <span class="${late ? 'ib-late' : ''}">${when(e)}</span></small>
+    ${needsPlan(e) && e.date >= C().today() ? planned(e) ? `<small class="ib-ok">✓ ${L('Study time planned', 'وُضع وقت المذاكرة')}</small>` : p ? `<div class="ib-plan"><small class="muted">${L('Free times in your timetable:', 'أوقات فارغة في جدولك:')}</small>
+        ${p.length ? p.map(s => `<div>${new Date(s.date + 'T12:00').toLocaleDateString(AR() ? 'ar-SA-u-ca-gregory' : 'en-GB', { weekday: 'short', day: 'numeric', month: 'short' })} · ${clock(s.time)} (${L('45 min', '٤٥ د')})</div>`).join('') + `<div class="row-gap"><button type="button" class="primary small" data-add="${esc(e.id)}">${L('Add to my calendar', 'أضفها إلى تقويمي')}</button><button type="button" class="ghost small" data-skip="${esc(e.id)}">${L('Not now', 'ليس الآن')}</button></div>` : `<div>${L('No free time found before it.', 'لم أجد وقتًا فارغًا قبله.')}</div>`}</div>`
+      : `<button type="button" class="ghost small" data-plan="${esc(e.id)}">${L('Plan study time', 'خطّط وقت المذاكرة')}</button>` : ''}</div></div>`;
 }
 function paint() {
   const sc = screen(); if (!sc || sc.hidden || !C()) return;
   const up = upcoming(30), ms = missed();
   const needing = up.filter(e => needsPlan(e) && !planned(e));
-  sc.innerHTML = `<h1 class="screen-title">Reminders</h1>
-    <p class="muted fine">What is coming — exams, homework, projects and tasks (your daily classes are left out). Mustatar reminds you here, and plans study time in the free gaps of your timetable.</p>
-    ${needing.length > 1 ? `<button type="button" class="primary small" id="ib-planall" style="margin-bottom:12px">Plan study time for all ${needing.length}</button>` : ''}
-    ${ms.length ? `<div class="card"><div class="card-h">Missed</div>${ms.map(row).join('')}</div>` : ''}
-    <div class="card"><div class="card-h">Coming up</div>${up.length ? up.map(row).join('') : '<p class="muted fine">Nothing coming in the next 30 days. Tell the assistant about an exam, homework or project and it appears here.</p>'}</div>`;
+  sc.setAttribute('data-noi18n', ''); sc.innerHTML = `<h1 class="screen-title">${L('Reminders', 'التذكيرات')}</h1>
+    <p class="muted fine">${L('Exams, homework and tasks that are coming. Your daily lessons are not listed here.', 'الاختبارات والواجبات والمهام القادمة. دروسك اليومية لا تُذكر هنا.')}</p>
+    ${needing.length > 1 ? `<button type="button" class="primary small" id="ib-planall" style="margin-bottom:12px">${L(`Plan study time for all ${needing.length}`, `خطّط المذاكرة لها كلها (${N(needing.length)})`)}</button>` : ''}
+    ${ms.length ? `<div class="card"><div class="card-h">${L('Missed', 'فاتت')}</div>${ms.map(row).join('')}</div>` : ''}
+    <div class="card"><div class="card-h">${L('Coming up', 'القادمة')}</div>${up.length ? up.map(row).join('') : `<p class="muted fine">${L('Nothing in the next 30 days. Tell the assistant about an exam or a task and it appears here.', 'لا شيء في الثلاثين يومًا القادمة. أخبر المساعد عن اختبار أو مهمة وتظهر هنا.')}</p>`}</div>`;
   const find = id => C().events().find(e => e.id === id);
   $$('[data-plan]', sc).forEach(b => b.onclick = () => { const e = find(b.dataset.plan); if (e) { proposals[e.id] = plan(e); paint(); } });
-  $$('[data-add]', sc).forEach(b => b.onclick = () => { const e = find(b.dataset.add); if (e) { addPlan(e, proposals[e.id] || []); delete proposals[e.id]; C().toast('✓ Study time added, with reminders'); paint(); window.JundAssistant?.home?.(); } });
+  $$('[data-add]', sc).forEach(b => b.onclick = () => { const e = find(b.dataset.add); if (e) { addPlan(e, proposals[e.id] || []); delete proposals[e.id]; C().toast(L('✓ Study time added, with reminders', '✓ أُضيف وقت المذاكرة مع التذكير')); paint(); window.JundAssistant?.home?.(); } });
   $$('[data-skip]', sc).forEach(b => b.onclick = () => { delete proposals[b.dataset.skip]; paint(); });
   $$('[data-done]', sc).forEach(c => c.onchange = () => { const e = find(c.dataset.done); if (e) { e.done = true; e.updated = Date.now(); C().save(); } setTimeout(paint, 250); badge(); });
   const all = $('#ib-planall', sc);

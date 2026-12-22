@@ -130,9 +130,10 @@ async function rows() {
     status: s.status === 'recording' ? 'cut' : 'new', file: s.file }));
   return [...loose, ...items].sort((a, b) => b.created - a.created);
 }
+const STL = (en, ar) => ({ toString: () => window.ZadLang === 'ar' ? ar : en });
 const STATUS = {
-  waiting: ['⏳ In line', 'run'], stopped: ['❚❚ Stopped — carry on', 'left'], done: ['✓ Transcribed', 'ok'], working: ['⏳ Transcribing…', 'run'], failed: ['✗ Not finished', 'bad'],
-  new: ['● Not transcribed yet', 'left'], cut: ['● Recording cut off — finish it', 'left'],
+  waiting: [STL('In line', 'في الدور'), 'run'], stopped: [STL('Stopped, carry on', 'توقّف، أكمله'), 'left'], done: [STL('✓ Transcribed', '✓ كُتب نصه'), 'ok'], working: [STL('Transcribing…', 'يُكتب الآن…'), 'run'], failed: [STL('Not finished', 'لم يكتمل'), 'bad'],
+  new: [STL('Not transcribed yet', 'لم يُكتب بعد'), 'left'], cut: [STL('Cut off, finish it', 'انقطع، أكمله'), 'left'],
 };
 async function paint() {
   window.JundNotes?.soon();
@@ -149,7 +150,7 @@ async function paint() {
   wire(sc, list);
 }
 function card(r) {
-  const [label, cls] = r.status === 'done' && r.noteId ? ['✓ Ready', 'ok'] : STATUS[r.status] || STATUS.new, open = openId === r.id;
+  const [label, cls] = r.status === 'done' && r.noteId ? [STL('✓ Ready', '✓ جاهز'), 'ok'] : STATUS[r.status] || STATUS.new, open = openId === r.id;
   const A = window.ZadLang === 'ar';
   const until = r.noteId && r.noted ? r.noted + DAYS * DAY : (r.at || Date.now()) + 30 * DAY, days = Math.max(1, Math.ceil((until - Date.now()) / DAY));
   const audioNote = r.status !== 'done' ? '' : r.audioGone ? (A ? 'حُذف الصوت بعد حفظ الملاحظات — النص محفوظ.' : 'Audio removed after the notes were saved — the text is kept.')
@@ -240,8 +241,8 @@ async function activity() {
   }).join('\n');
 }
 const show = id => { if (id) { openId = id; filter = 'all'; } cleanup().finally(paint); J.show('recordings'); };
-const state = r => (r.status === 'done' && r.noteId ? ['✓ Ready'] : STATUS[r.status] || STATUS.new)[0].replace(/^\S+\s/, '');
-window.JundRecs = { rows, state: r => { const s = state(r); return window.ZadLang === 'ar' ? ({ 'In line': 'في الدور', 'Stopped — carry on': 'توقّف، أكمله', 'Transcribed': 'كُتب نصه', 'Transcribing…': 'يُكتب الآن…', 'Not finished': 'لم يكتمل', 'Not transcribed yet': 'لم يُكتب بعد', 'Recording cut off — finish it': 'انقطع التسجيل، أكمله', 'Ready': 'جاهز' })[s] || s : s; }, begin, patch, all, get, show, claim: id => mine.add(id), release: id => { mine.delete(id); setStep(id, ''); paint(); }, step, activity, fileFor, wordsOf, started, finished, keepText, linkNote, audioFor: async id => { if (!id) return null; const it = await get(id).catch(() => null); return it?.audio || null; }, open: () => { cleanup().finally(paint); }, summary, paint };
+const state = r => String((r.status === 'done' && r.noteId ? [STL('Ready', 'جاهز')] : STATUS[r.status] || STATUS.new)[0]).replace(/^✓ /, '');
+window.JundRecs = { rows, state, begin, patch, all, get, show, claim: id => mine.add(id), release: id => { mine.delete(id); setStep(id, ''); paint(); }, step, activity, fileFor, wordsOf, started, finished, keepText, linkNote, audioFor: async id => { if (!id) return null; const it = await get(id).catch(() => null); return it?.audio || null; }, open: () => { cleanup().finally(paint); }, summary, paint };
 setTimeout(() => wake().catch(() => {}), 300);
 setTimeout(() => cleanup().catch(() => {}), 5000);
 })();

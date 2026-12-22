@@ -324,9 +324,8 @@ const sameLang = l => (l.lang === 'en' || J.langOf(lessonText(l)) === 'en') ? 'W
 function onLesson(l) {
   const box = $('#result-tools'); if (!box) return;
   const meeting = l.kind === 'meeting';
-  box.innerHTML = `${meeting ? '<button type="button" class="ghost small" id="rt-email">✉ Follow-up email</button>' : ''}
-    <button type="button" class="ghost small" id="rt-reel">🎬 Reel script</button>
-    <button type="button" class="ghost small" id="rt-share">Share as text</button>`;
+  const T = window.JundHub.tile;
+  box.innerHTML = (meeting ? T('rt-email', 'mail', 'Email', 'بريد المتابعة') : '') + T('rt-reel', 'film', 'Reel script', 'نص مقطع') + T('rt-share', 'share', 'Share', 'مشاركة');
   if (meeting) $('#rt-email').onclick = () => write('Follow-up email', `You write a short, clear follow-up email after a meeting, from the minutes given. ${sameLang(l)}
 Start with a line "Subject: ...". Then: a one-line thanks, the decisions, then the action items as a list "- task — who — when". End with a short closing line and the sender name "${J.me().name || ''}". No extra words.`, lessonText(l), { email: true });
   $('#rt-reel').onclick = () => write('Reel script', `You turn study or work notes into a short vertical video script (30–60 seconds) for Instagram or TikTok. ${sameLang(l)}
@@ -369,15 +368,17 @@ Sections: Done this week; ${work ? 'Meetings' : 'Lessons studied'}; Still open; 
 
 /* ---------- focus timer ---------- */
 let focusTick = null;
+let focusSubs = [];   // the person's own subjects: the ones his notes are under
 function subjectNames() {
   const mine = store.get('mySubjects', []);
-  const base = J.me().use === 'work' ? [] : (window.SUBJECTS || []).map(s => s.name);
+  const base = [...new Set(focusSubs)];
   return [...new Set([...mine, ...base, 'Other'])];
 }
 function openFocus() {
   const d = $('#focus-dialog');
   const run = store.get('focusRun');
-  $('#focus-subject').innerHTML = subjectNames().map(n => `<option>${esc(n)}</option>`).join('');
+  const fill = () => { $('#focus-subject').innerHTML = subjectNames().map(n => `<option value="${esc(n)}">${n === 'Other' && window.ZadLang === 'ar' ? 'غير ذلك' : esc(n)}</option>`).join(''); };
+  fill(); J.allLessons().then(l => { focusSubs = l.map(x => x.subject?.name).filter(Boolean); if (focusSubs.length) fill(); }).catch(() => {});
   if (run) $('#focus-subject').value = run.subject;
   d.showModal(); drawFocus();
   clearInterval(focusTick); focusTick = setInterval(drawFocus, 500);

@@ -96,7 +96,7 @@ const DOW_AR = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأرب�
 const loc = () => ar() ? 'ar-SA' : 'en-GB';
 const dayName = (s, o = { weekday: 'short', day: 'numeric', month: 'short' }) => parse(s).toLocaleDateString(loc(), o);
 const whenL = s => { const t = today(); return s === t ? L('Today', 'اليوم') : s === addDays(t, 1) ? L('Tomorrow', 'غدًا') : s === addDays(t, -1) ? L('Yesterday', 'أمس') : dayName(s); };
-const clock = t => { if (!t) return ''; const [h, m] = t.split(':').map(Number); return ar() ? `${(h % 12) || 12}:${pad(m)} ${h < 12 ? 'ص' : 'م'}` : hm(t); };
+const clock = t => { if (!t) return ''; const [h, m] = t.split(':').map(Number); return ar() ? `${(h % 12) || 12}:${pad(m)} ${h < 12 ? 'ص' : 'م'}`.replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]) : hm(t); };
 const HJ_AR = ['محرم', 'صفر', 'ربيع الأول', 'ربيع الآخر', 'جمادى الأولى', 'جمادى الآخرة', 'رجب', 'شعبان', 'رمضان', 'شوال', 'ذو القعدة', 'ذو الحجة'];
 const hijriL = d => { const F = window.JundFeatures; if (!F) return ''; if (!ar()) return F.hijri?.(new Date(d + 'T12:00')) || '';
   try { const h = F.hijriParts(new Date(d + 'T12:00')); return `${h.d.toLocaleString('ar-SA')} ${HJ_AR[h.m - 1]} ${h.y.toLocaleString('ar-SA', { useGrouping: false })}`; } catch { return ''; } };
@@ -207,14 +207,14 @@ let agFrom = today(), agDays = 30;
 function strip() {
   const ws = startOfWeek(agFrom);
   return `<div class="ag-strip">${[...Array(7)].map((_, i) => { const d = addDays(ws, i), n = on(d).filter(e => !isDone(e, d)).length;
-    return `<button type="button" class="ag-sd ${d === today() ? 'today' : ''} ${d === agFrom ? 'sel' : ''}" data-sd="${d}"><small>${dayName(d, { weekday: 'narrow' })}</small><b>${parse(d).getDate()}</b><i>${n ? '•'.repeat(Math.min(3, n)) : ''}</i></button>`; }).join('')}</div>`;
+    return `<button type="button" class="ag-sd ${d === today() ? 'today' : ''} ${d === agFrom ? 'sel' : ''}" data-sd="${d}"><small>${dayName(d, { weekday: 'narrow' })}</small><b>${ar2(parse(d).getDate())}</b><i>${n ? '•'.repeat(Math.min(3, n)) : ''}</i></button>`; }).join('')}</div>`;
 }
 const agOpen = new Set();
 const ar2 = n => window.ZadLang === 'ar' ? String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]) : String(n);
 function renderAgenda() {
   const v = $('#cal-view'), t = today(), late = agFrom === t ? overdue() : [], nodate = events.filter(e => isTask(e) && !e.date && !e.done);
   let html = `<div class="ag-nav"><button type="button" class="icon-btn" data-ag="-7" aria-label="${L('Previous week', 'الأسبوع السابق')}">‹</button><b>${dayName(startOfWeek(agFrom), { month: 'long', year: 'numeric' })}</b>${agFrom !== t ? `<button type="button" class="ghost small" data-ag="today">${L('Today', 'اليوم')}</button>` : ''}<button type="button" class="icon-btn" data-ag="7" aria-label="${L('Next week', 'الأسبوع التالي')}">›</button></div>${strip()}`;
-  if (late.length) html += `<section class="ag-day late"><h3>${L('Late', 'متأخرة')} <small>${late.length}</small><button type="button" class="link small" id="ag-move">${L('Move all to today', 'انقلها كلها لليوم')}</button></h3>${late.map(e => row2(e, e.date)).join('')}</section>`;
+  if (late.length) html += `<section class="ag-day late"><h3>${L('Late', 'متأخرة')} <small>${ar2(late.length)}</small><button type="button" class="link small" id="ag-move">${L('Move all to today', 'انقلها كلها لليوم')}</button></h3>${late.map(e => row2(e, e.date)).join('')}</section>`;
   // days off: shown on top; lessons on those days are hidden, and come back by themselves afterwards
   const offs = daysOff().filter(o => o.to >= t).sort((a, b) => a.from.localeCompare(b.from));
   const dm = s => parse(s).toLocaleDateString(ar() ? 'ar-SA-u-ca-gregory' : 'en-GB', { day: 'numeric', month: 'short' });
@@ -230,7 +230,7 @@ function renderAgenda() {
     const nLes = items.filter(e => e.type === 'class').length, other = items.filter(e => e.type !== 'class');
     const sum = [nLes ? L(`${nLes} ${nLes === 1 ? 'lesson' : 'lessons'}`, `${ar2(nLes)} ${nLes === 1 ? 'درس' : nLes === 2 ? 'درسان' : nLes <= 10 ? 'دروس' : 'درسًا'}`) + (items[0].time ? ' · ' + L('from ', 'من ') + clock(items.find(e => e.time)?.time) : '') : '',
       other.length ? other.slice(0, 2).map(e => (e.done ? '✓ ' : '') + e.title.slice(0, 28)).join(L(', ', '، ')) + (other.length > 2 ? L(` +${other.length - 2}`, ` +${ar2(other.length - 2)}`) : '') : ''].filter(Boolean).join(' · ');
-    html += `<details class="ag-day ${d === t ? 'is-today' : ''}" data-day="${d}" ${open ? 'open' : ''}><summary><h3>${whenL(d)}${d === t || d === addDays(t, 1) ? ` <small>${dayName(d)}</small>` : ''}<span class="ag-sum">${esc(sum)}</span><span class="ag-hj">${esc(hj)}</span></h3></summary>
+    html += `<details class="ag-day ${d === t ? 'is-today' : ''}" data-day="${d}" ${open ? 'open' : ''}><summary><h3><b>${whenL(d)}</b><span class="ag-hj">${d === t || d === addDays(t, 1) ? dayName(d) + ' · ' : ''}${esc(hj)}</span>${sum ? `<span class="ag-sum">${esc(sum)}</span>` : ''}</h3></summary>
       ${items.length ? items.map(e => row2(e, d)).join('') : `<div class="ag-free">${L('Nothing planned.', 'لا شيء مخطط.')} <button type="button" class="link" data-add="${d}">${L('Add something', 'أضف شيئًا')}</button></div>`}</details>`;
   }
   html += `<button type="button" class="ghost ag-more" id="ag-more">${L('Show 30 more days', 'اعرض ٣٠ يومًا أخرى')}</button>`;
@@ -313,7 +313,7 @@ function renderTimetable() {
   const hours = []; for (let m = from; m < to; m += 60) hours.push(m);
   const now = new Date(), nowM = now.getHours() * 60 + now.getMinutes();
   $('#cal-grid').className = 'tt';
-  $('#cal-grid').innerHTML = `<div class="tt-head"><span></span>${days.map(d => `<button type="button" class="tt-dn ${d === t ? 'today' : ''}" data-tday="${d}"><small>${dayName(d, { weekday: 'short' })}</small><b>${parse(d).getDate()}</b></button>`).join('')}</div>
+  $('#cal-grid').innerHTML = `<div class="tt-head"><span></span>${days.map(d => `<button type="button" class="tt-dn ${d === t ? 'today' : ''}" data-tday="${d}"><small>${ar() ? ['أحد', 'إثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة', 'سبت'][parse(d).getDay()] : dayName(d, { weekday: 'short' })}</small><b>${ar2(parse(d).getDate())}</b></button>`).join('')}</div>
     <div class="tt-all"><span class="tt-g">${L('Due', 'تسليم')}</span>${allDay.map((l, i) => `<div class="tt-ac">${l.map(e => `<button type="button" class="tt-chip ${isDone(e, days[i]) ? 'done' : ''}" data-ev="${e.id}" data-d="${days[i]}" style="--c:${colorOf(e.type)}" dir="auto">${esc(e.title)}</button>`).join('')}</div>`).join('')}</div>
     <div class="tt-body" style="height:${px(to)}px"><div class="tt-hours">${hours.map(m => `<span style="top:${px(m)}px">${clock(pad(m / 60) + ':00').replace(':00', '')}</span>`).join('')}</div>
       ${days.map((d, i) => `<div class="tt-col ${d === t ? 'today' : ''}">${hours.map(m => `<i class="tt-line" style="top:${px(m)}px"></i>`).join('')}

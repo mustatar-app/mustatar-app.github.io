@@ -14,19 +14,20 @@ const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())
 const num = n => AR() ? String(n).replace(/\d/g, x => '٠١٢٣٤٥٦٧٨٩'[x]) : String(n);
 
 // the sets people open most, in this order; the rest of the book is under "All of Hisn al-Muslim"
+const ico = (k, n = 24) => window.JundHub?.IC?.[k] ? window.JundHub.svg(window.JundHub.IC[k], n) : '';
 const FEATURED = [
-  { id: 'morning', ar: 'أذكار الصباح', en: 'Morning adhkar', ic: '☀️', sec: ['أذكار الصباح والمساء'] },
-  { id: 'evening', ar: 'أذكار المساء', en: 'Evening adhkar', ic: '🌙', sec: ['أذكار الصباح والمساء'] },
-  { id: 'prayer', ar: 'بعد الصلاة', en: 'After prayer', ic: '🕌', sec: ['الأذكار بعد السلام من الصلاة'] },
-  { id: 'sleep', ar: 'أذكار النوم', en: 'Before sleep', ic: '🛏️', sec: ['أذكار النوم', 'الدعاء إذا تقلب ليلاً'] },
-  { id: 'wake', ar: 'الاستيقاظ', en: 'On waking', ic: '🌅', sec: ['أذكار الاستيقاظ من النوم'] },
-  { id: 'travel', ar: 'أذكار السفر', en: 'Travel', ic: '✈️', sec: ['دعاء ركوب الدابة', 'دعاء السفر', 'التكبير والتسبيح في سير السفر', 'الدعاء إذا نزل منزلا في سفر أو غيره', 'دعاء المسافر للمقيم', 'دعاء المقيم للمسافر', 'دعاء المسافر إذا أسحر', 'دعاء دخول القرية أو البلدة', 'ذكر الرجوع من السفر'] },
-  { id: 'home', ar: 'المنزل', en: 'Home', ic: '🏠', sec: ['الذكر عند الخروج من المنزل', 'الذكر عند الدخول المنزل'] },
-  { id: 'masjid', ar: 'المسجد', en: 'Masjid', ic: '🕋', sec: ['دعاء الذهاب إلى المسجد', 'دعاء دخول المسجد', 'دعاء الخروج من المسجد', 'أذكار الأذان'] },
-  { id: 'food', ar: 'الطعام', en: 'Food', ic: '🍽️', sec: ['الدعاء قبل الطعام', 'الدعاء عند الفراغ من الطعام', 'دعاء الضيف لصاحب الطعام', 'الدعاء عند إفطار الصائم'] },
-  { id: 'worry', ar: 'الهم والكرب', en: 'Worry and distress', ic: '🤲', sec: ['دعاء الهم والحزن', 'دعاء الكرب', 'دعاء من استصعب عليه أمر', 'الدعاء قضاء الدين'] },
-  { id: 'istikhara', ar: 'الاستخارة', en: 'Istikhara', ic: '🧭', sec: ['دعاء صلاة الاستخارة'] },
-  { id: 'istighfar', ar: 'الاستغفار والتسبيح', en: 'Forgiveness and tasbih', ic: '📿', sec: ['الاستغفار والتوبة', 'فضل التسبيح والتحميد ، والتهليل ، والتكبير', 'كيف كان النبي صلى الله عليه وسلم يسبح ؟'] },
+  { id: 'morning', ar: 'أذكار الصباح', en: 'Morning adhkar', ic: 'sun', sec: ['أذكار الصباح والمساء'] },
+  { id: 'evening', ar: 'أذكار المساء', en: 'Evening adhkar', ic: 'dusk', sec: ['أذكار الصباح والمساء'] },
+  { id: 'prayer', ar: 'بعد الصلاة', en: 'After prayer', ic: 'mat', sec: ['الأذكار بعد السلام من الصلاة'] },
+  { id: 'sleep', ar: 'أذكار النوم', en: 'Before sleep', ic: 'bed', sec: ['أذكار النوم', 'الدعاء إذا تقلب ليلاً'] },
+  { id: 'wake', ar: 'الاستيقاظ', en: 'On waking', ic: 'dawn', sec: ['أذكار الاستيقاظ من النوم'] },
+  { id: 'travel', ar: 'أذكار السفر', en: 'Travel', ic: 'plane', sec: ['دعاء ركوب الدابة', 'دعاء السفر', 'التكبير والتسبيح في سير السفر', 'الدعاء إذا نزل منزلا في سفر أو غيره', 'دعاء المسافر للمقيم', 'دعاء المقيم للمسافر', 'دعاء المسافر إذا أسحر', 'دعاء دخول القرية أو البلدة', 'ذكر الرجوع من السفر'] },
+  { id: 'home', ar: 'المنزل', en: 'Home', ic: 'home', sec: ['الذكر عند الخروج من المنزل', 'الذكر عند الدخول المنزل'] },
+  { id: 'masjid', ar: 'المسجد', en: 'Masjid', ic: 'door', sec: ['دعاء الذهاب إلى المسجد', 'دعاء دخول المسجد', 'دعاء الخروج من المسجد', 'أذكار الأذان'] },
+  { id: 'food', ar: 'الطعام', en: 'Food', ic: 'plate', sec: ['الدعاء قبل الطعام', 'الدعاء عند الفراغ من الطعام', 'دعاء الضيف لصاحب الطعام', 'الدعاء عند إفطار الصائم'] },
+  { id: 'worry', ar: 'الهم والكرب', en: 'Worry and distress', ic: 'heart', sec: ['دعاء الهم والحزن', 'دعاء الكرب', 'دعاء من استصعب عليه أمر', 'الدعاء قضاء الدين'] },
+  { id: 'istikhara', ar: 'الاستخارة', en: 'Istikhara', ic: 'way', sec: ['دعاء صلاة الاستخارة'] },
+  { id: 'istighfar', ar: 'الاستغفار والتسبيح', en: 'Forgiveness and tasbih', ic: 'beads', sec: ['الاستغفار والتوبة', 'فضل التسبيح والتحميد ، والتهليل ، والتكبير', 'كيف كان النبي صلى الله عليه وسلم يسبح ؟'] },
 ];
 
 /* The morning and evening wird used in Mustatar (the list the brothers gave), in four groups.
@@ -127,9 +128,9 @@ async function paint() {
   const hits = q ? all.filter(k => k.includes(q) || (b[k].text || []).some(t => t.includes(q))) : [];
   s.innerHTML = `<div class="az-top"><h2 class="screen-title" style="margin:0">${L('Adhkar', 'الأذكار')}</h2>
       <button type="button" class="ghost small" id="az-set">${L('Reminders', 'التذكير')}</button></div>
-    <div class="az-quick"><button type="button" class="az-qb" id="az-tsb">📿 ${L('Tasbeeh', 'المسبحة')}</button><button type="button" class="az-qb" id="az-fav-set">⭐ ${L('My adhkar', 'أذكاري')}${favs().length ? ` <small>${num(favs().length)}</small>` : ''}</button><button type="button" class="az-qb" id="az-qibla">🧭 ${L('Qibla', 'القبلة')}</button></div>
-    <div class="az-grid">${FEATURED.map(f => { const d = p.sets[f.id]; return `<button type="button" class="az-tile ${d?.done ? 'done' : ''}" data-set="${f.id}"><span class="az-ic">${f.ic}</span><b>${AR() ? f.ar : f.en}</b>${d?.done ? '<small>✓</small>' : d?.n ? `<small>${num(d.n)}/${num(d.of)}</small>` : ''}</button>`; }).join('')}</div>
-    <input id="az-q" type="search" dir="rtl" placeholder="${L('Search all of Hisn al-Muslim…', 'ابحث في حصن المسلم كله…')}" value="${esc(q)}">
+    <div class="az-quick"><button type="button" class="az-qb" id="az-tsb">${ico('beads', 18)} ${L('Tasbeeh', 'المسبحة')}</button><button type="button" class="az-qb" id="az-fav-set">${ico('star', 18)} ${L('My adhkar', 'أذكاري')}${favs().length ? ` <small>${num(favs().length)}</small>` : ''}</button><button type="button" class="az-qb" id="az-qibla">${ico('qibla', 18)} ${L('Qibla', 'القبلة')}</button></div>
+    <div class="az-grid">${FEATURED.map(f => { const d = p.sets[f.id]; return `<button type="button" class="az-tile ${d?.done ? 'done' : ''}" data-set="${f.id}"><span class="az-ic">${ico(f.ic)}</span><b>${AR() ? f.ar : f.en}</b>${d?.done ? '<small>✓</small>' : d?.n ? `<small>${num(d.n)}/${num(d.of)}</small>` : ''}</button>`; }).join('')}</div>
+    <input id="az-q" type="search" dir="auto" placeholder="${L('Search all of Hisn al-Muslim…', 'ابحث في حصن المسلم كله…')}" value="${esc(q)}">
     <div class="az-all">${(q ? hits : all).map(k => `<button type="button" class="az-row" data-sec="${esc(k)}" dir="rtl">${esc(k)}</button>`).join('') || `<p class="muted">${L('Nothing found.', 'لا نتائج.')}</p>`}</div>
     <p class="muted fine">${L('From “Hisn al-Muslim” by Sa‘id ibn ‘Ali ibn Wahf al-Qahtani.', 'من كتاب «حصن المسلم» لسعيد بن علي بن وهف القحطاني.')}</p>`;
   $$('[data-set]', s).forEach(x => x.onclick = () => { cur = { id: x.dataset.set }; paint(); });
@@ -164,9 +165,9 @@ function paintSet(s, b) {
   const title = isFavSet ? L('My adhkar', 'أذكاري') : f ? (AR() ? f.ar : f.en) : cur.title;
   const view = store.get('adhkarView', 'one');
   s.style.setProperty('--az-size', SIZES[sizeI()] + 'rem');
-  if (!items.length) { s.innerHTML = `<div class="az-top"><button type="button" class="ghost small" id="az-back">‹ ${L('Back', 'رجوع')}</button><b class="az-title">⭐ ${esc(title)}</b><span></span></div><p class="muted az-empty">${L('Tap ☆ on any dhikr to keep it here.', 'اضغط ☆ على أي ذكر ليُحفظ هنا.')}</p>`; $('#az-back', s).onclick = () => { cur = null; paint(); }; return; }
+  if (!items.length) { s.innerHTML = `<div class="az-top"><button type="button" class="ghost small" id="az-back">‹ ${L('Back', 'رجوع')}</button><b class="az-title">${esc(title)}</b><span></span></div><p class="muted az-empty">${L('Tap ☆ on any dhikr to keep it here.', 'اضغط ☆ على أي ذكر ليُحفظ هنا.')}</p>`; $('#az-back', s).onclick = () => { cur = null; paint(); }; return; }
   if (cur.j == null) cur.j = Math.max(0, items.findIndex((x, j) => leftOf(x, j) > 0)); if (cur.j >= items.length) cur.j = 0;
-  const head = `<div class="az-top"><button type="button" class="ghost small" id="az-back">‹ ${L('Back', 'رجوع')}</button><b class="az-title">${f?.ic || (isFavSet ? '⭐' : '📖')} ${esc(title)}</b>
+  const head = `<div class="az-top"><button type="button" class="ghost small" id="az-back">‹ ${L('Back', 'رجوع')}</button><b class="az-title">${esc(title)}</b>
       <span class="az-tools"><button type="button" class="az-tb" id="az-smaller" dir="ltr" aria-label="${L('Smaller text', 'خط أصغر')}">A−</button><button type="button" class="az-tb" id="az-bigger" dir="ltr" aria-label="${L('Bigger text', 'خط أكبر')}">A+</button><button type="button" class="az-tb" id="az-view" aria-label="${view === 'one' ? L('Show as a list', 'اعرضها قائمة') : L('One at a time', 'واحدًا واحدًا')}">${view === 'one' ? '☰' : '▭'}</button></span></div>
     <div class="az-bar"><i style="width:${Math.round(doneN() / items.length * 100)}%"></i></div>`;
   const finish = () => { if (st.done) { window.JundCal?.toast(L('✓ Done. May Allah accept it.', '✓ تمّت. تقبّل الله منك.'), 3000); window.JundAdhkar?.paintToday?.(); } };
@@ -279,8 +280,8 @@ function settings() {
   const sel = (id, v, list) => `<select id="${id}">${list.map(([k, t]) => `<option value="${k}" ${String(k) === String(v) ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
   const after = p => [[0, L('Off', 'إيقاف')], [5, L(`5 min after ${p}`, `بعد ${p} بـ ٥ دقائق`)], [15, L(`15 min after ${p}`, `بعد ${p} بـ ١٥ دقيقة`)], [20, L(`20 min after ${p}`, `بعد ${p} بـ ٢٠ دقيقة`)], [30, L(`30 min after ${p}`, `بعد ${p} بـ ٣٠ دقيقة`)], [60, L(`1 hour after ${p}`, `بعد ${p} بساعة`)]];
   d.innerHTML = `<b class="cf-t">${L('Adhkar reminders', 'تذكير الأذكار')}</b>
-    <label class="field"><span>☀️ ${L('Morning adhkar', 'أذكار الصباح')}</span>${sel('az-m', o.morning, after(L('Fajr', 'الفجر')))}</label>
-    <label class="field"><span>🌙 ${L('Evening adhkar', 'أذكار المساء')}</span>${sel('az-e', o.evening, after(L('Asr', 'العصر')))}</label>
+    <label class="field"><span>${L('Morning adhkar', 'أذكار الصباح')}</span>${sel('az-m', o.morning, after(L('Fajr', 'الفجر')))}</label>
+    <label class="field"><span>${L('Evening adhkar', 'أذكار المساء')}</span>${sel('az-e', o.evening, after(L('Asr', 'العصر')))}</label>
     <label class="field"><span>🛏️ ${L('Before sleep (time)', 'أذكار النوم (الوقت)')}</span><input type="time" id="az-s" dir="ltr" value="${esc(o.sleep || '')}"></label>
     <div class="cf-b"><button type="button" class="primary" id="az-ok">${L('Save', 'احفظ')}</button></div>`;
   document.body.appendChild(d); d.showModal(); d.addEventListener('close', () => d.remove());
@@ -292,8 +293,8 @@ function alarms() {
   for (let i = 0; i < 7; i++) {
     const d = new Date(); d.setDate(d.getDate() + i); const k = iso(d), t = window.JundFeatures?.timesFor?.(k);
     const at = (hm, plus) => new Date(`${k}T${hm.slice(0, 5)}`).getTime() + plus * 60e3;
-    if (t && o.morning && /^\d\d:\d\d/.test(t.Fajr || '')) out.push({ id: `azm-${k}`, at: at(t.Fajr, o.morning), view: 'morningadhkar', title: L('☀️ Morning adhkar', '☀️ أذكار الصباح'), body: L('A few minutes for your morning adhkar', 'دقائق لأذكار الصباح') });
-    if (t && o.evening && /^\d\d:\d\d/.test(t.Asr || '')) out.push({ id: `aze-${k}`, at: at(t.Asr, o.evening), view: 'eveningadhkar', title: L('🌙 Evening adhkar', '🌙 أذكار المساء'), body: L('A few minutes for your evening adhkar', 'دقائق لأذكار المساء') });
+    if (t && o.morning && /^\d\d:\d\d/.test(t.Fajr || '')) out.push({ id: `azm-${k}`, at: at(t.Fajr, o.morning), view: 'morningadhkar', title: L('Morning adhkar', 'أذكار الصباح'), body: L('A few minutes for your morning adhkar', 'دقائق لأذكار الصباح') });
+    if (t && o.evening && /^\d\d:\d\d/.test(t.Asr || '')) out.push({ id: `aze-${k}`, at: at(t.Asr, o.evening), view: 'eveningadhkar', title: L('Evening adhkar', 'أذكار المساء'), body: L('A few minutes for your evening adhkar', 'دقائق لأذكار المساء') });
     if (/^\d\d:\d\d$/.test(o.sleep || '')) out.push({ id: `azs-${k}`, at: at(o.sleep, 0), view: 'sleepadhkar', title: L('🛏️ Adhkar before sleep', '🛏️ أذكار النوم'), body: '' });
   }
   return out.filter(x => x.at > now - 60e3);
@@ -314,7 +315,7 @@ function paintToday() {
   if (!show || !which || st?.done) { host.hidden = true; return; }
   const f = FEATURED.find(x => x.id === which);
   host.hidden = false;
-  host.innerHTML = `<button type="button" class="az-home" id="az-open"><span>${f.ic}</span><b>${AR() ? f.ar : f.en}</b>${st?.n ? `<small>${num(st.n)}/${num(st.of)}</small>` : `<small>${L('Start', 'ابدأ')}</small>`}<span class="az-chev">›</span></button>`;
+  host.innerHTML = `<button type="button" class="az-home" id="az-open"><span>${ico(f.ic, 20)}</span><b>${AR() ? f.ar : f.en}</b>${st?.n ? `<small>${num(st.n)}/${num(st.of)}</small>` : `<small>${L('Start', 'ابدأ')}</small>`}<span class="az-chev">›</span></button>`;
   $('#az-open', host).onclick = () => open(which);
 }
 function open(id) { screen(); cur = id && (FEATURED.some(f => f.id === id) || id === 'fav') ? { id } : null; J.show('adhkar'); paint(); }

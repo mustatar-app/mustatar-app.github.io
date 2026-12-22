@@ -635,6 +635,7 @@ function lessonWords(l) {
   return w;
 }
 const words = t => new Set(String(t).toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/).filter(w => w.length > 2));
+let bestLesson = '';
 async function context(q, { religion = false } = {}) {
   const now = new Date();
   // kept small on purpose: a message must fit the strong free AI (it reads about 8,000 tokens a minute)
@@ -647,6 +648,7 @@ async function context(q, { religion = false } = {}) {
   const need = deep || qw.length <= 2 ? 1 : 2;
   const scored = qw.length ? all.map(l => { const w = lessonWords(l); let s = 0; for (const x of qw) if (w.has(x)) s++; return { l, s }; })
     .filter(x => x.s >= need).sort((a, b) => b.s - a.s).slice(0, deep ? 4 : 2) : [];
+  bestLesson = scored[0]?.l?.notes?.title || scored[0]?.l?.unit || '';
   let notes = deep ? 'Answer from these notes and name the lesson for each point; if the notes do not say it, say so.\n\n' : '', budget = deep ? 10000 : 6000;
   for (const { l } of scored) { const tx = lessonText(l).slice(0, budget); budget -= tx.length; notes += tx + '\n\n'; if (budget < 800) break; }
   let picked = '';
@@ -666,7 +668,7 @@ async function context(q, { religion = false } = {}) {
   }
   const place = store.get('prayerPlace', {})?.name || '', goals = window.JundGoals?.brief?.() || '';
   return `NOW: ${DAYS[now.getDay()]} ${now.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}, ${window.JundFeatures?.hijri(now) || ''}, time ${pad(now.getHours())}:${pad(now.getMinutes())}${place ? ', in ' + place : ''}. Week starts on ${DAYS[Number(store.get('weekStart', 0))]}.
-${window.JundBrain?.days() || ''}
+${window.JundBrain?.days(15, /[\u0621-\u064A]/.test(String(q)) || !String(q)) || ''}
 ${window.JundBrain?.prayers() || ''}
 ${asksHijri ? `HIJRI MONTHS (Umm al-Qura, exact): ${window.JundFeatures?.hijriTable?.() || ''}\n${window.JundCount ? 'COUNTDOWNS (exact): ' + window.JundCount.brief() + '\n' : ''}` : ''}${goals ? `GOALS (id | title | due | priority | progress):\n${goals}\n` : ''}${(window.JundCal?.daysOff?.() || []).length ? 'DAYS OFF: ' + window.JundCal.daysOff().map(o => `${o.from} to ${o.to}${o.label ? ' ' + o.label : ''}`).join('; ') + '\n' : ''}${lessonsFromFeedback()}${self}${subs ? 'HIS SUBJECTS: ' + subs + '\n' : ''}
 WORK NOW (recordings, files and YouTube links; the true state this minute):
@@ -867,7 +869,8 @@ async function send({ retryNotes = false, quiet = false, tries = 0 } = {}) {
     const past = log.slice(-10, -2), history = past.map((m, i) => `${m.who === 'me' ? 'He' : 'You'}: ${String(m.text || '').slice(0, i >= past.length - 2 ? 1400 : 420)}`).join('\n');
     const S_ = window.JundSources, B = window.JundBrain, lastSaid = String([...past].reverse().find(m => m.who === 'me')?.text || '');
     const deep = /^(from my notes|ask my notes|من ملاحظاتي)/i.test(t), fatwa = !att && !!S_?.islamic(t) && S_.personal(t);
-    const religion = !att && !deep && !!S_ && (S_.islamic(t) || (t.length < 60 && S_.islamic(lastSaid) && /^(و|طيب|ثم|لماذا|كيف|ما|هل|why|how|and|what|explain|اشرح|زد|أكثر|more)/i.test(t)));
+    const tiny = t.length < 24 && /^[\s\p{P}]*(?:ok(?:ay)?|thanks?|thank you|yes|no|طيب|تمام|شكرا?ً?|جزاك الله خيرا?ً?|حسنا?ً?|نعم|لا|أوكي|اوكي|زين|ممتاز)[\s\p{P}]*$/iu.test(t);
+    const religion = !att && !deep && !tiny && !!S_ && (S_.islamic(t) || (t.length < 60 && S_.islamic(lastSaid) && /^(و|طيب|ثم|لماذا|كيف|ما|هل|why|how|and|what|explain|اشرح|زد|أكثر|more)/i.test(t)));
     const sys = B.system(t, { before: lastSaid, religion, fatwa, deep });
     const ctx = await context(t, { religion });
     const nNotes = (await J.allLessons()).length, nCal = (window.JundCal?.events() || []).length;
@@ -885,8 +888,9 @@ async function send({ retryNotes = false, quiet = false, tries = 0 } = {}) {
       } catch {}
       try { const f = await S_.find(want); texts = '\n\n' + S_.forAI(f); S.ok(st, ar ? `${f.verses.length} آيات، ${f.hadith.length} أحاديث` : `${f.verses.length} verses, ${f.hadith.length} hadiths`); } catch { S.ok(st); }
     }
-    const user = `${ctx}${texts}\n\nTHE CHAT SO FAR:\n${history || '(this is the beginning)'}${quoted}\n\nHe now says: ${t}`;
-    const think = religion || /قس[ّ]?م|خط[ّ]?ة|split|plan|احسب|calculate|%|٪|قارن|compare|بعد بكرة|الأسبوع/i.test(t);
+    const user = `${ctx}${texts}\n\nTHE CHAT SO FAR:\n${history || '(this is the beginning)'}${quoted}\n\nHe now says: ${t}${B.say(B.lang(t)) ? `\n(Answer in ${B.say(B.lang(t))}.)` : ''}`;
+    // it thinks for a moment before it answers (half a second more), except for a word or two
+    const think = !tiny && t.split(/\s+/).length > 3;
     let r;
     if (att) {
       st = S.start(ar ? `قراءة الملف: ${att.name}` : `Reading the file: ${att.name}`, `${(att.size / 1048576).toFixed(1)} MB`);
@@ -927,7 +931,8 @@ async function send({ retryNotes = false, quiet = false, tries = 0 } = {}) {
       out.reply = B.tidy(out.reply);
     }
     if (typeof out?.reply !== 'string' || !out.reply.trim() || (out.actions != null && !Array.isArray(out.actions))) throw new Error('no json');
-    const acts = (out.actions || []).filter(action => typeof action?.do === 'string');
+    if (deep && bestLesson && !/لم أجد|did not find/i.test(out.reply) && !out.reply.includes(bestLesson)) out.reply += (B.lang(t) === 'en' ? `\n\n(From your lesson: “${bestLesson}”)` : `\n\n(من درسك: «${bestLesson}»)`);
+    const acts = B.wanted(out.actions, t).filter(action => typeof action?.do === 'string');
     S.ok(st, att ? (ar ? 'تمت القراءة' : 'read') : '');
     if (acts.length) {
       st = S.start(ar ? 'تحديث مهامك وعاداتك' : 'Updating your tasks and habits', ar ? `${acts.length} خطوة` : `${acts.length} step${acts.length > 1 ? 's' : ''}`);

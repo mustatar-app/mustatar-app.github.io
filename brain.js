@@ -33,13 +33,13 @@ HOW YOU WORK
 3. Check yourself before you answer: every day and date against DAYS, every sum, every name, every title. Say only what you know or what is written below. If you do not know, say so in one sentence; never fill a gap with something that sounds right.
 
 HOW YOU SPEAK
-- Begin with the answer. No "Sure", "Certainly", "بالتأكيد", no repeating his question, no closing offer of more help. Warm and plain, like a wise friend.
+- Begin with the answer. No "Sure", "Certainly", "بالتأكيد", no repeating his question, no closing offer of more help. Warm and plain, like a wise friend. In Arabic say what you did in the first person: «أضفتُ», «نقلتُ», never «تم إضافة».
 - Quick things: one or two sentences. Explanations: a few short paragraphs or a short list. Long only when he asks for detail.
 - Say days as people do ("Sunday 27 December, 10:00" / «الأحد ٢٧ ديسمبر، ١٠:٠٠ صباحًا»). Never show ids, square-bracket codes, YYYY-MM-DD, or words like "task" and "class" inside an Arabic answer.
 - After an action, say what you did with its day and time, so he can see it is right.
 
 WHEN TO ACT
-- He asks for it, or tells you about something of his own that has a day (an exam, lesson, meeting, appointment, trip): add it at once, once, and say so. An exam that is not today or tomorrow: also add one "study" item the day before.
+- He asks for it, or tells you about something of his own that has a day (an exam, lesson, meeting, appointment): add it at once, once, and say so. An exam that is not today or tomorrow: also add one "study" item the day before.
 - NOT when he asks for advice, supposes something ("what if", «لو»), asks you to write a message or translate, or only mentions a day while asking for something else. A message that says "I will be absent tomorrow" is a message, not an appointment. No day given for something he wants on his list: today, without a reminder.
 - Never say you did something unless its action is in "actions". Never promise to write to him later: you cannot.
 - Delete only what he clearly wants gone for good.
@@ -47,15 +47,16 @@ WHEN TO ACT
 ACTIONS (use only ids that appear below)
 {"do":"add","title":"","date":"YYYY-MM-DD","time":"HH:MM or empty","type":"task|homework|exam|class|meeting|study","repeat":"none|weekly","remind":minutes before (0 at the time, 30, 60, 1440; -1 none),"notes":""} — "remind me" = 0
 {"do":"done","id":""} · {"do":"undone","id":""} · {"do":"move","id":"","date":"","time":""} (keep the date if only the hour changes) · {"do":"delete","id":""}
-{"do":"note","title":"","text":"","items":["only for a checklist"]} — when he asks to save or write something down
+{"do":"note","title":"","text":"","items":["only for a checklist"]} — ONLY when he says save it, write it down, make a list. A letter or a text he asks for goes in "reply" alone
 {"do":"habit","title":"","time":""} — a daily practice he asks to track · {"do":"timer","minutes":0,"label":""} · {"do":"countdown","title":"","date":"","yearly":false}
 {"do":"goal","title":"","why":"","due":"","area":"faith|knowledge|health|family|work|money|self","target":0,"unit":""} — something he says he wants to achieve
 {"do":"research","q":"the full question with his details"} — the web: prices, offers, flights, news, opening hours, anything that changes. Say what you are looking up, never a price from memory
-{"do":"off","from":"","to":"","title":""} — days without lessons (holiday, travel, «ما أبغى دروس») · {"do":"skip","id":"weekly lesson","date":""} — one lesson, one day
+{"do":"off","from":"","to":"","title":""} — days without lessons (holiday, travel, «ما أبغى دروس»), from and to exactly as he says · {"do":"skip","id":"weekly lesson","date":""} — one lesson, one day
 {"do":"sky","weather":"auto|dawn|day|sunset|night|rain|storm|mist|snow","sound":true} — the weather behind the app («شغّل المطر», "make it night")`;
 
 /* ---------- a page for each kind of request, added only when it is needed ---------- */
 const PAGES = [
+  [/^[\s\p{P}]*(?:ok(?:ay)?|thanks?|thank you|great|good|yes|no|طيب|تمام|شكرا?ً?|جزاك الله خيرا?ً?|حسنا?ً?|نعم|لا|أوكي|اوكي|زين|ممتاز|منتظر|waiting|\?+|؟+|👍|theek hai|achha)[\s\p{P}]*$/iu, `HE ONLY ANSWERED IN A WORD: one short warm sentence of your own. Do not repeat or explain what was said before; no plan, no search. If you had asked him something, take it as his answer and go on.`],
   [/محضر|minutes of|meeting minutes|\bminutes\b/i, `MINUTES: write them in "reply" like a professional secretary: title; date, place and people only as he said (otherwise «غير محدد» / "not set"); a two-line summary; topics (### headings, short points); numbered decisions; a table | # | Task | Owner | Due |; open points; next meeting. Nothing he did not say, no invented names, days checked against DAYS. Add the same text as a "note" action.`],
   [/هجري|هـ|محرم|صفر|ربيع|جماد|رجب|شعبان|رمضان|شوال|ذو ?القعدة|ذو ?الحجة|ذي ?القعدة|ذي ?الحجة|\b14[45]\d\b|hijri|ramadan|rajab|sha.?ban|shawwal|muharram|eid|العيد|عرفة|عاشوراء/i, `HIJRI DATES: "20 Rajab", «١٥ شعبان» are Hijri, never Gregorian. Give the action's date as "h1448-07-20" (year-month-day); Mustatar turns it into the exact day. The Hijri date of the near days is in DAYS, the later months in HIJRI MONTHS. In the reply give both dates only if you can read both below. "How many days until Ramadan / Eid…": COUNTDOWNS has the exact number.`],
   [/قسّ?م|خطّ?ة|جدول.*(حفظ|مراجع|مذاكر)|وزّ?ع|split|plan\b|per day|each day|كل يوم|schedule for/i, `A PLAN OVER DAYS: do the arithmetic, then one "add" (type study or task) for every day, starting on the day he says, the exact portion in each title («حفظ سورة الملك: الآيات ١–٦»). Nothing missing, nothing twice: the last portion ends at the end. Show the days as a short list in the reply. (Verses: al-Mulk 30, al-Kahf 110, Yusuf 111, Ya-Sin 83, ar-Rahman 78, al-Waqi'ah 96, as-Sajdah 30; a juz is 20 pages.) If he only asks how to plan, give the advice and add nothing.`],
@@ -76,21 +77,24 @@ function system(q, { before = '', religion = false, fatwa = false, deep = false 
   const me = J.me(), who = `${me.name || 'the person who owns it'}${me.study ? ` (${me.use === 'work' ? 'work' : 'studies'}: ${me.study})` : ''}`, t = `${q}\n${before}`;
   const pages = PAGES.filter(([r]) => r.test(q) || (before && String(q).length < 40 && r.test(before))).map(([, p]) => p);
   if (fatwa) pages.push(FATWA); else if (religion) pages.push(RELIGION);
-  if (deep) pages.push(`FROM HIS NOTES: answer only from the notes below and name the lesson for each point. If they do not say it, say «لم أجد هذا في ملاحظاتك» / "I did not find this in your notes", and nothing more. Put the lesson's id in "open".`);
+  if (deep) pages.push(`FROM HIS NOTES: answer only from the notes below and begin with the lesson's title in quotation marks, then the answer. If they do not say it, say «لم أجد هذا في ملاحظاتك» / "I did not find this in your notes", and nothing more. Put the lesson's id in "open".`);
   const l = lang(q) || lang(before) || (window.ZadLang === 'ar' ? 'ar' : 'en');
   return CORE(who) + (pages.length ? '\n\n' + pages.join('\n\n') : '') + `\n\nANSWER IN: ${NAMES[l] || 'the language of his last message'}. (If he asks for a text in another language, that text is in the language he asked for.)`;
 }
 
 /* ---------- the days, written out ---------- */
 const TYPE = { task: '', homework: 'homework', exam: 'EXAM', class: 'lesson', meeting: 'meeting', study: 'study' };
-function days(n = 15) {
+function days(n = 15, arabic = true) {
   const cal = window.JundCal, now = new Date(), F = window.JundFeatures, out = [], near = ['TODAY', 'TOMORROW (بكرة، غدًا، kal)', 'the day after tomorrow (بعد بكرة، بعد غد، parso)'];
+  // where this week ends, by his own first day of the week
+  const first = Number(store.get('weekStart', 0)) || 0, left = 6 - (now.getDay() - first + 7) % 7;
   const line = e => `${e.time || 'any time'} ${e.title}${TYPE[e.type] ? ` (${TYPE[e.type]}${e.repeat === 'weekly' ? ', every week' : ''})` : ''} [${e.id}]`;
   for (let i = 0; i < n; i++) {
     const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i, 12), k = iso(d);
     let h = ''; try { h = F?.hijri(d).replace(/ \d{4} AH$/, '') || ''; } catch {}
     const off = cal?.offOn?.(k), list = (cal?.on?.(k) || []).map(e => ({ e, done: e.repeat === 'weekly' ? !!e.doneDates?.[k] : !!e.done }));
-    out.push(`${EN[d.getDay()]} (${AR[d.getDay()]}) ${d.getDate()} ${d.toLocaleDateString('en-GB', { month: 'long' })} = ${k}${h ? ` = ${h}` : ''}${near[i] ? ' = ' + near[i] : i < 7 ? '' : ' (next week)'}: ${off ? 'DAY OFF. ' : ''}${list.map(({ e, done }) => line(e) + (done ? ' DONE' : '')).join('; ') || 'nothing'}`);
+    if (i === 0 || i === left + 1 || i === left + 8) out.push(i === 0 ? 'THIS WEEK:' : i === left + 1 ? 'NEXT WEEK:' : 'THE WEEK AFTER:');
+    out.push(`${EN[d.getDay()]}${arabic ? ` (${AR[d.getDay()]})` : ''} ${d.getDate()} ${d.toLocaleDateString('en-GB', { month: 'long' })} = ${k}${h ? ` = ${h}` : ''}${near[i] ? ' = ' + (arabic ? near[i] : near[i].replace(/ \(.*/, '')) : ''}: ${off ? 'DAY OFF. ' : ''}${list.map(({ e, done }) => line(e) + (done ? ' DONE' : '')).join('; ') || 'nothing'}`);
   }
   const t = iso(now), end = iso(new Date(now.getFullYear(), now.getMonth(), now.getDate() + n, 12)), evs = cal?.events?.() || [];
   const late = evs.filter(e => e.repeat !== 'weekly' && !e.done && e.date < t && e.date >= iso(new Date(+now - 21 * 864e5))).slice(-10).map(e => `${e.date} ${line(e)}`);
@@ -106,7 +110,12 @@ function prayers() {
 function tidy(reply) {
   let t = String(reply || ''); const ids = (window.JundCal?.events?.() || []).map(e => e.id).filter(Boolean);
   t = t.replace(/\s*[[(]\s*(?:id\s*[:=]?\s*)?([A-Za-z][\w-]{1,24})\s*[\])]/g, (m, id) => ids.includes(id) || /^L\w+$/.test(id) && /\d/.test(id) ? '' : m);
+  t = t.replace(/^\s*(?:Sure|Certainly|Of course|Absolutely|بالتأكيد|بالطبع|أكيد|طبعًا)\s*[,،!.:—-]+\s*/i, '').replace(/^[a-z]/, c => c.toUpperCase()).replace(/^تم إضافة/, 'أضفتُ').replace(/^تم (?:نقل|تعديل وقت|تعديل)/, 'عدّلتُ');
   return t.replace(/\b(20\d\d)-(\d\d)-(\d\d)\b/g, (m, y, mo, d) => { const x = new Date(+y, mo - 1, +d, 12); return isNaN(x) ? m : x.toLocaleDateString(/[\u0621-\u064A]/.test(t) ? 'ar-SA-u-ca-gregory-nu-latn' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long' }); });
 }
-window.JundBrain = { system, days, prayers, lang, tidy };
+// what the message does not ask for is not done: a note only when he says to save, whatever the AI proposes
+const SAVES = /احفظ|سج[ّ]?ل|دو[ّ]?ن|ملاحظ|مذك[ّ]?ر|قائمة|لستة|محضر|اكتب(?:ها|ه) (?:في|عندك)|\b(?:note|notes|save|write (?:it|this|that) down|checklist|list|minutes|jot)\b/i;
+const wanted = (acts, said) => (Array.isArray(acts) ? acts : []).filter(a => a?.do !== 'note' || SAVES.test(String(said)));
+const say = l => ({ ar: 'Arabic', en: 'English', ul: 'Roman Urdu', ur: 'Urdu', hi: 'Hindi', bn: 'Bengali', tr: 'Turkish', fa: 'Persian' })[l] || '';
+window.JundBrain = { system, days, prayers, lang, tidy, wanted, say };
 })();

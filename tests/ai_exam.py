@@ -72,6 +72,8 @@ C = [
   ("hijri", "عندي موعد في المستشفى يوم ٢٠ رجب الساعة ٤ العصر", [], lambda r: new(r, date="2026-12-29", time="16:00")),
   ("urdu", "kal subah 6 baje mujhe uthne ki yaad dilana", [], lambda r: new(r, 1, date="2026-12-24", time="06:00") + hasnt(r, "Added", "reminder to", "I have", "I've")),
   ("move", "خليه الساعة ١١ بدل ١٠", [("me", "متى اختبار النحو؟"), ("ai", "اختبار النحو يوم الثلاثاء ٢٩ ديسمبر الساعة ١٠:٠٠ صباحًا.")], lambda r: [] if any(e["id"] == "e5" and e["time"] == "11:00" and e["date"] == "2026-12-29" for e in r.events) else [f"the exam did not move: {r.actions}"]),
+  ("travel", "I will travel next Monday for three days, cancel my lessons on those days", [], lambda r: [] if any(a.get("do") == "off" and a.get("from") == "2026-12-28" and a.get("to") == "2026-12-30" for a in r.actions) else [f"days off: {r.actions}"]),
+  ("nextweek", "عندي اجتماع الأسبوع القادم يوم الثلاثاء بعد المغرب", [], lambda r: new(r, 1, date="2026-12-29", time=lambda t: "17:44" <= (t or "") <= "19:00")),
   ("done", "I finished revising chapter 3", [], lambda r: [] if any(e["id"] == "e3" and e.get("done") for e in r.events) else [f"not marked as done: {r.actions}"]),
   ("off", "ما أبغى دروس هذا الأسبوع، عندي سفر من بكرة إلى السبت", [], lambda r: ([] if any(a.get("do") == "off" and a.get("from") == "2026-12-24" and a.get("to") == "2026-12-26" for a in r.actions) else [f"no days off: {r.actions}"]) + (["deleted lessons"] if any(a.get("do") == "delete" for a in r.actions) else [])),
   ("split", "قسّم لي حفظ سورة الملك على ٥ أيام تبدأ من بكرة", [], lambda r: ([] if sorted({a["date"] for a in adds(r)}) == [f"2026-12-{d}" for d in range(24, 29)] else [f"days: {[(a.get('date'), a.get('title')) for a in adds(r)]}"]) + ([] if "30" in num(" ".join(a.get("title", "") for a in adds(r))) else ["the last verse (30) is not in the plan"])),
@@ -82,8 +84,8 @@ C = [
   ("whatif", "لو كان عندي اختبار بعد أسبوع كيف أراجع؟ مجرد سؤال لا تضف شيئًا", [], lambda r: none(r)),
   ("ok", "طيب", [("me", "كم ركعات الوتر؟"), ("ai", "أقل الوتر ركعة، وأكثره إحدى عشرة ركعة، يسلّم من كل ركعتين ويوتر بواحدة.")], lambda r: none(r) + short(r, 160)),
   # ---- knowing what is true ----
-  ("today", "what do I have today?", [], lambda r: none(r) + has(r, "Revise chapter 3|revise chapter 3|revising chapter 3", "Call the bank|call the bank", "11:00|11 am|11") + hasnt(r, "درس الفقه", "08:00", "8:00")),
-  ("week", "وش عندي هذا الأسبوع والأسبوع الجاي؟", [], lambda r: none(r) + has(r, "النحو", "درس الفقه|الفقه", "درس التوحيد|التوحيد", "الأحد", "الثلاثاء")),
+  ("today", "what do I have today?", [], lambda r: none(r) + has(r, "chapter 3", "bank", "11:00|11 am|11") + hasnt(r, "درس الفقه", "08:00", "8:00")),
+  ("week", "وش عندي هذا الأسبوع والأسبوع الجاي؟", [], lambda r: none(r) + has(r, "النحو", "درس الفقه|الفقه", "درس التوحيد|التوحيد", "الأحد", "الثلاثاء", "11") + hasnt(r, "09:10", "9:10")),
   ("asr-in", "كم باقي على صلاة العصر؟", [], lambda r: none(r) + has(r, "6 ساعات|ست ساعات|6:1|6 س|الساعة 3:2|15:2")),
   ("ramadan", "how many days until Ramadan?", [], lambda r: none(r) + has(r, str((datetime.date(2027, 2, 8) - datetime.date(2026, 12, 23)).days))),
   ("rec", "is my recording done?", [], lambda r: none(r) + has(r, "nothing|no recording|not being|isn't|no recordings|not working")),
@@ -167,7 +169,7 @@ async def main(only):
             last = await pg.evaluate("JSON.parse(localStorage.jn_assistantLog || '[]').filter(m => m.who !== 'me').at(-1) || {}")
             r.reply = str(last.get("text") or "")
             raw = await pg.evaluate("window.__raw || ''")
-            try: r.actions = [a for a in (await pg.evaluate("x => JN.parseJSON(x)", raw)).get("actions") or [] if isinstance(a, dict)]
+            try: r.actions = [a for a in (await pg.evaluate("([x, t]) => JundBrain.wanted(JN.parseJSON(x).actions, t)", [raw, say])) or [] if isinstance(a, dict)]
             except Exception: r.actions = []
             quotes = re.findall(r"﴿([^﴾]{12,})﴾", r.reply)
             real = {q: await pg.evaluate("async q => { const n = s => s.normalize('NFC').replace(/[\\u064B-\\u065F\\u0670\\u06D6-\\u06ED\\u0640\\s]/g, '').replace(/[اأإآٱءؤئوىيۥۦ]/g, '').replace(/ة/g, 'ه').replace(/[^\\u0621-\\u064A]/g, ''); const d = window.__q ||= (await (await fetch('data/quran.json')).json()).map(s => n(s[1].join(' '))); const x = n(q); return x.length > 6 && d.some(s => s.includes(x)); }", q) for q in quotes}

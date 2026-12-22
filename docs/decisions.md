@@ -4,6 +4,7 @@ Newest first. One line each: date, what, why.
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-22 | One true record of all work (recordings, files, YouTube) lives in the recordings store; the assistant answers about progress only from it and never promises to write later | It said "in progress" about a job that had failed |
 | 2026-12-22 | Decoration is real nature only: greenery, rain, breeze, water, open sky. No lanterns, candles, crescents or mosque drawings as ornament, in the app, the Studio, the widgets and the store pictures | The owner: these are not Islamic, only decoration; he wants the calm of real nature |
 | 2026-12-22 | Reopening the app within 2 hours continues the same chat; later it opens a fresh page with a "Continue the chat" row for a day | People felt the app forgot their work. Replaces "always a new chat" |
 | 2026-12-22 | The Mushaf pages are never switched off because of one failed download | A single offline moment changed the setting for good |

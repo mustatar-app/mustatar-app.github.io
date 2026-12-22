@@ -29,13 +29,28 @@ const del = id => tx('readwrite', o => o.delete(id));
 const newId = () => 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
 
 /* ---------- called by the transcriber (app.js) ---------- */
+// the true state of every job: which ones are running in this opening of the app, and the last step of each
+// (kept apart from the sound, so writing it down every few seconds costs nothing)
+const mine = new Set();
+const steps = () => J.store.get('jobSteps', {}) || {};
+function setStep(id, s) { const m = steps(); if (s) m[id] = { s: String(s).slice(0, 160), at: Date.now() }; else delete m[id]; J.store.set('jobSteps', m); }
+let stepT = 0; const newest = new Map();
+function step(p, s) { if (!p.txid) return; newest.set(p.txid, s); stepT ||= setTimeout(() => { stepT = 0; for (const [id, x] of newest) if (mine.has(id)) setStep(id, x); newest.clear(); }, 1000); }
+const onServer = id => Object.values(J.store.get('srvJobs', {}) || {}).some(j => j.txid === id);   // heard by the server: it goes on with the app closed
+// the app was opened again: what was running on the phone stopped with it. Say so, instead of "transcribing now" for ever
+async function wake() {
+  for (const it of await all().catch(() => [])) if (it.status === 'working' && !mine.has(it.id) && !onServer(it.id)) { it.status = 'stopped'; await put(it); }
+  paint();
+}
 async function started(p) {
   try {
-    p.txid ||= newId();
+    // carried on: the same job goes on (same sound, or the same video), not a second one beside it
+    p.txid ||= p.file?._txid || (p.yt && (await all()).find(i => i.yt === p.yt && i.status !== 'done' && !mine.has(i.id))?.id) || newId();
+    mine.add(p.txid);
     const old = await get(p.txid);
     const sid = p.file?._sid || null;
     await put({ ...(old || {}), id: p.txid, name: p.unit || p.file?._name || p.file?.name || 'Recording', created: old?.created || Date.now(),
-      kind: p.yt ? 'youtube' : p.images ? 'photos' : 'audio', yt: p.yt || '', status: 'working', err: '', sid,
+      kind: p.yt ? 'youtube' : p.images ? 'photos' : 'audio', yt: p.yt || '', status: 'working', begun: Date.now(), err: '', sid,
       audio: sid ? null : (old?.audio || (p.file && !p.images ? p.file : null)), keep: old?.keep || false });
     paint();
   } catch {}
@@ -43,6 +58,7 @@ async function started(p) {
 async function finished(p, err) {
   try {
     if (!p.txid) await started(p);
+    mine.delete(p.txid); setStep(p.txid, '');
     const it = await get(p.txid); if (!it) return;
     if (p.text) { it.status = 'done'; it.text = p.text; it.raw = p.raw || ''; it.at = Date.now(); it.err = ''; it.words = p.text.split(/\s+/).filter(Boolean).length;
       if (!it.sid && p.audio && p.audio.size < (it.audio?.size || Infinity)) it.audio = p.audio; }
@@ -109,7 +125,7 @@ async function rows() {
   return [...loose, ...items].sort((a, b) => b.created - a.created);
 }
 const STATUS = {
-  done: ['✓ Transcribed', 'ok'], working: ['⏳ Transcribing…', 'run'], failed: ['✗ Not finished', 'bad'],
+  stopped: ['❚❚ Stopped — carry on', 'left'], done: ['✓ Transcribed', 'ok'], working: ['⏳ Transcribing…', 'run'], failed: ['✗ Not finished', 'bad'],
   new: ['● Not transcribed yet', 'left'], cut: ['● Recording cut off — finish it', 'left'],
 };
 async function paint() {
@@ -145,9 +161,9 @@ function card(r) {
         <button type="button" class="ghost small" data-act="notes" data-id="${esc(r.id)}">Make notes / minutes</button>${r.audio || r.sid ? `<button type="button" class="ghost small" data-act="play" data-id="${esc(r.id)}">▶ Listen</button>` : ''}</div>
         ${r.audio || r.sid || r.keep ? `<label class="rx-keep"><input type="checkbox" data-keep="${esc(r.id)}" ${r.keep ? 'checked' : ''}> ${window.ZadLang === 'ar' ? 'احتفظ بالصوت دائمًا' : 'Keep the audio for good'}</label>` : ''}
         <p class="muted fine">${audioNote}</p>`
-      : r.status === 'working' ? `<p class="muted fine">It is being transcribed now. You can leave this screen; it carries on.</p><div class="row-gap"><button type="button" class="ghost small" data-go="new">See progress</button></div>`
+      : r.status === 'working' ? `${steps()[r.id]?.s ? `<p class="fine" dir="auto">${esc(steps()[r.id].s)}</p>` : ''}<p class="muted fine">It is being transcribed now. You can leave this screen; it carries on.</p><div class="row-gap"><button type="button" class="ghost small" data-go="new">See progress</button></div>`
       : r.status === 'cut' ? `<p class="muted fine">The app closed while recording. The sound is saved — finish it to transcribe.</p><div class="row-gap"><button type="button" class="primary small" data-act="finish" data-id="${esc(r.id)}">Finish and transcribe</button></div>`
-      : `<p class="muted fine">${r.err ? esc(r.err) + ' — ' : ''}This one still needs to be transcribed.</p><div class="row-gap"><button type="button" class="primary small" data-act="again" data-id="${esc(r.id)}">Transcribe now</button>${r.audio || r.sid || r.file ? `<button type="button" class="ghost small" data-act="play" data-id="${esc(r.id)}">▶ Listen</button>` : ''}</div>`}
+      : `<p class="muted fine">${r.err ? esc(r.err) + ' — ' : ''}${r.status === 'stopped' ? (A ? 'توقّف حين أُغلق التطبيق. ما سُمع محفوظ، ويكمل من حيث وقف.' : 'It stopped when the app was closed. What was heard is kept, and it goes on from there.') : 'This one still needs to be transcribed.'}</p><div class="row-gap"><button type="button" class="primary small" data-act="again" data-id="${esc(r.id)}">${r.status === 'stopped' ? (A ? 'أكمِل' : 'Carry on') : 'Transcribe now'}</button>${r.audio || r.sid || r.file ? `<button type="button" class="ghost small" data-act="play" data-id="${esc(r.id)}">▶ Listen</button>` : ''}</div>`}
       <div class="row-gap" style="margin-top:6px"><button type="button" class="link small danger" data-act="del" data-id="${esc(r.id)}">Delete</button></div>
     </div>` : ''}
   </div>`;
@@ -173,11 +189,11 @@ function wire(sc, list) {
     if (a === 'again') {
       let f = r.file || r.audio;
       if (!f && r.sid) f = ((await window.JundRecorder?.sessions?.()) || []).find(s => s.id === r.sid)?.file;
-      if (r.yt) { J.show('new'); J.startYouTube?.(r.yt); return; }
+      if (r.yt) { J.show('new'); J.startYouTube?.(r.yt); return; }   // the parts already heard are kept (hearYouTube)
       if (!f) { toast('The sound is no longer on this phone — add the file again.'); return; }
       const file = f instanceof File ? f : new File([f], (r.name || 'recording') + '.mp3', { type: f.type });
       if (r.sid) file._sid = r.sid;
-      if (!r.id.startsWith('rec:')) await del(r.id);
+      if (!r.id.startsWith('rec:')) file._txid = r.id;
       J.show('new'); await J.addFiles([file]); const u = $('#unit'); if (u && !u.value) u.value = r.name;
     }
     if (a === 'del') {
@@ -205,6 +221,18 @@ async function fileFor(id) {
 }
 // the words of a job that was fully heard (only its notes were missing)
 const wordsOf = async id => { const r = id ? await get(id).catch(() => null) : null; return r?.status === 'done' ? r.text || '' : ''; };
-window.JundRecs = { fileFor, wordsOf, started, finished, keepText, linkNote, audioFor: async id => { if (!id) return null; const it = await get(id).catch(() => null); return it?.audio || null; }, open: () => { cleanup().finally(paint); }, summary, paint };
+// for the assistant: what is really happening with recordings, files and YouTube links right now, in plain lines
+async function activity() {
+  const now = Date.now(), min = t => Math.max(0, Math.round((now - t) / 60000)), s = steps(), ago = t => min(t) < 60 ? `${min(t)} min ago` : `${Math.round(min(t) / 60)} h ago`;
+  return (await all().catch(() => [])).filter(it => it.status !== 'done' || now - (it.at || it.created) < 864e5).slice(0, 8).map(it => {
+    const what = it.kind === 'youtube' ? 'YouTube' : it.kind === 'photos' ? 'photos' : 'recording';
+    return `- ${what} "${String(it.name).slice(0, 80)}": ` + (it.status === 'done' ? `transcribed ${ago(it.at || it.created)}${it.noteId ? ', notes saved' : ', notes not made yet'}`
+      : it.status === 'working' ? `working now, started ${ago(it.begun || it.created)}${onServer(it.id) ? ', on the server (goes on with the app closed)' : ', on the phone (stops if the app is closed)'}${s[it.id] ? `; last step ${ago(s[it.id].at)}: ${s[it.id].s}` : ''}`
+      : it.status === 'stopped' ? 'STOPPED when the app was closed; he can carry on in Notes → Recordings, nothing heard is lost'
+      : `FAILED: ${String(it.err || 'not finished').slice(0, 160)}; he can try again in Notes → Recordings`);
+  }).join('\n');
+}
+window.JundRecs = { step, activity, fileFor, wordsOf, started, finished, keepText, linkNote, audioFor: async id => { if (!id) return null; const it = await get(id).catch(() => null); return it?.audio || null; }, open: () => { cleanup().finally(paint); }, summary, paint };
+setTimeout(() => wake().catch(() => {}), 300);
 setTimeout(() => cleanup().catch(() => {}), 5000);
 })();

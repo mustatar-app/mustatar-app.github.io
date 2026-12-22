@@ -55,7 +55,7 @@ async function paint() {
     </div>
 
     <div class="card"><div class="card-h">${window.ZadLang === 'ar' ? 'تسجيلات لم تُكتب' : 'Recordings not transcribed'}${c.recs.length ? ` · ${c.recs.length}` : ''}</div>
-      ${c.recs.length ? c.recs.map(r => `<div class="pd-row"><span><b dir="auto">${esc(r.name)}</b><small class="muted">${r.status === 'working' ? 'Transcribing now…' : r.status === 'cut' ? 'Recording cut off' : r.status === 'failed' ? 'Stopped before the end' : 'Not transcribed yet'}</small></span></div>`).join('') + '<button type="button" class="ghost small" data-go="recordings">Open Recordings</button>'
+      ${c.recs.length ? c.recs.map(r => `<div class="pd-row"><span><b dir="auto">${esc(r.name)}</b><small class="muted">${r.status === 'working' ? 'Transcribing now…' : r.status === 'cut' ? 'Recording cut off' : ['failed', 'stopped'].includes(r.status) ? 'Stopped before the end' : 'Not transcribed yet'}</small></span></div>`).join('') + '<button type="button" class="ghost small" data-go="recordings">Open Recordings</button>'
         : '<p class="muted fine">All recordings are transcribed. ✓</p>'}
     </div>
 

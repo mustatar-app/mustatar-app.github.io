@@ -3,7 +3,7 @@ the new home-screen widgets (drawn into pictures to look at), the phone's calend
 Run by .github/workflows/phone-test.yml:  cd tests && python3 phone_more_test.py
 """
 import base64, io, json, os, sys, time
-from phone_test import Page, adb, check, wait, failures, PKG
+from phone_test import Page, adb, check, wait, failures, shot, PKG
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "phone-shots")
 os.makedirs(OUT, exist_ok=True)
@@ -198,6 +198,24 @@ def main():
     adb("shell", "input", "keyevent", "KEYCODE_BACK"); time.sleep(2)
     scr = page.js("[...document.querySelectorAll('.screen')].find(s => !s.hidden)?.id")
     check(scr == "screen-assistant", f"the phone's back button goes from Calendar to Today, inside the app ({scr})")
+
+    # 4e. what should pop up does pop up, by a finger's touch, on the phone itself (the owner, 22 December: "it doesn't pop up")
+    page.tap("#as-att"); time.sleep(1.5); shot("plus-chat")
+    n = page.js("document.querySelectorAll('.px.in [data-k]').length")
+    check(isinstance(n, int) and n >= 6, f"the ＋ in the chat opens the choices ({n})")
+    adb("shell", "input", "keyevent", "KEYCODE_BACK"); time.sleep(1.5)
+    check(page.js("document.querySelectorAll('.px.in').length") == 0, "the phone's back button closes them")
+    page.tap(".tabbar [data-nav=library]"); time.sleep(1.5); shot("notes-all")
+    page.tap("#one-plus"); time.sleep(1.5); shot("plus-notes")
+    n = page.js("document.querySelectorAll('.px.in [data-k]').length")
+    check(isinstance(n, int) and n >= 6, f"the ＋ on Notes opens the same choices ({n})")
+    adb("shell", "input", "keyevent", "KEYCODE_BACK"); time.sleep(1.5)
+    page.js("localStorage.setItem('jn_dailyWord','true'); localStorage.removeItem('jn_dailySeen'); true")
+    adb("shell", "am", "force-stop", PKG); page = start(); time.sleep(4); shot("word-of-the-day")
+    check(page.js("!!document.querySelector('dialog.dw[open]')"), "the word of the day comes up by itself when the app is opened")
+    page.tap("dialog.dw .dw-x"); time.sleep(1.5); shot("today")
+    check(not page.js("!!document.querySelector('dialog.dw[open]')"), "and closes with one touch")
+    page.js("localStorage.setItem('jn_dailyWord','false'); true")
 
     # 5. fitness: Health Connect is there, permission can be given, and the last 7 days can be read
     st = page.js("JundNative.ask({ action: 'healthStatus' }, 20000)", timeout=30)

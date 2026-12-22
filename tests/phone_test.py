@@ -105,6 +105,19 @@ class Page:
             self.connect()
             return self.js(expr, timeout, again=False)
 
+    def tap(self, sel):
+        """a finger's touch in the middle of the first visible element that matches"""
+        at = self.js("(() => { const e = [...document.querySelectorAll(%s)].find(x => x.getClientRects().length); if (!e) return null; const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()" % json.dumps(sel))
+        if not isinstance(at, list):
+            return False
+        for kind, pts in (("touchStart", [{"x": at[0], "y": at[1]}]), ("touchEnd", [])):
+            self.n += 1
+            self.ws.send(json.dumps({"id": self.n, "method": "Input.dispatchTouchEvent", "params": {"type": kind, "touchPoints": pts}}))
+            while json.loads(self.ws.recv()).get("id") != self.n:
+                pass
+            time.sleep(0.08)
+        return True
+
 def wait(page, expr, secs=30):
     for _ in range(secs * 2):
         v = page.js(expr)

@@ -393,7 +393,7 @@ async function paintRead() {
       <button type="button" class="q-listen" id="q-listen">${svg(IC.play, 16)} ${L('Listen', 'استمع')} · ${esc(A() ? R[1] : R[2])}</button>
       ${s !== 1 && s !== 9 ? '<p class="q-bas" lang="ar">بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ</p>' : ''}</header>
     <div class="q-body${block ? ' with-tr' : ''}" id="q-body">${html}</div>
-    <nav class="q-nextprev">${s > 1 ? `<button type="button" class="ghost" data-go-s="${s - 1}">${A() ? '›' : '‹'} ${esc(sName(s - 1))}</button>` : '<span></span>'}${s < 114 ? `<button type="button" class="primary" data-go-s="${s + 1}">${esc(sName(s + 1))} ${A() ? '‹' : '›'}</button>` : ''}</nav>
+    <nav class="q-nextprev">${s > 1 ? `<button type="button" class="ghost" data-go-s="${s - 1}">‹ ${esc(sName(s - 1))}</button>` : '<span></span>'}${s < 114 ? `<button type="button" class="primary" data-go-s="${s + 1}">${esc(sName(s + 1))} ›</button>` : ''}</nav>
     ${tr ? `<p class="muted fine q-src">${L('Translation of the meanings', 'ترجمة المعاني')}: ${esc((TR.find(t => t[0] === st.tr) || [])[2] || '')}</p>` : ''}${tf ? `<p class="muted fine q-src">${L('Tafsir al-Muyassar — King Fahd Complex for the Printing of the Holy Quran', 'التفسير الميسّر — مجمع الملك فهد لطباعة المصحف الشريف')}</p>` : ''}`;
   $('#q-back', sc).onclick = () => back();
   $('#q-find', sc).onclick = () => { view = 'list'; paint().then(() => $('#q-q')?.focus()); };

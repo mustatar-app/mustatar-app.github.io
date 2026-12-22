@@ -79,7 +79,7 @@ function paint() {
   s.dir = A() ? 'rtl' : 'ltr';
   const now = h.now();
   const tabRoot = asTab && cur === 'worship';
-  s.innerHTML = `${tabRoot ? '' : `<button type="button" class="link hub-back" id="hub-back">${A() ? '›' : '‹'} ${backTo()[1]}</button>`}
+  s.innerHTML = `${tabRoot ? '' : `<button type="button" class="link hub-back" id="hub-back">‹ ${backTo()[1]}</button>`}
     <h1 class="screen-title">${h.t()}</h1><p class="muted hub-sub">${h.sub()}</p>
     ${now ? `<div class="hub-now"><span class="hub-dot"></span>${esc(now)}</div>` : ''}
     <div class="hub-list">${h.parts.map(p => { const b = p.badge?.() || 0; return `<button type="button" class="hub-row" data-k="${p.k}"><span class="hub-ic">${svg(IC[p.ic])}</span>

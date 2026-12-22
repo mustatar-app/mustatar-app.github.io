@@ -2382,7 +2382,6 @@ body.sr-open { overflow: hidden; }
 .az-notes { margin-top: 14px; color: var(--ink-2); font-size: .9rem; line-height: 1.8; } .az-notes summary { cursor: pointer; color: var(--accent); font-weight: 600; }
 .az-home { display: flex; align-items: center; gap: 10px; width: 100%; padding: 12px 14px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); text-align: start; }
 .az-home b { flex: 1; } .az-home small { color: var(--ink-2); } .az-home .az-chev { color: var(--ink-2); font-size: 1.2rem; }
-[dir="ltr"] .az-home .az-chev { transform: scaleX(-1); }
 /* Today, his way */
 .hm-edit-row { display: flex; justify-content: center; margin: -4px 0 12px; }
 .hm-edit { font-size: .87rem; color: var(--ink-2) !important; }
@@ -3126,3 +3125,10 @@ body.nav2 .top-back { place-items: center; align-self: center; margin: 0 !import
 @media (prefers-reduced-motion: reduce) { .in-land path { animation: none; } }
 @media (max-height: 520px) { .in-land { display: none; } #intro .in-c { margin-bottom: 0; } }
 #intro .in-tag { text-wrap: balance; max-width: 21em; }
+/* the grey line under a name in a row or card is ordinary weight (inside a button it took the button's bold), and Plan's
+   first row is a card like the others */
+button small, .hub-row small, .me-card small, .card small { font-weight: 400; }
+#screen-calendar .plan-line { border: 1px solid var(--line); border-radius: 16px; background: var(--surface); padding: 13px 14px; margin-bottom: 16px; }
+/* counting a dhikr: nothing shows through the bar of buttons, and the counter is a circle with no box */
+.azf-bar { background: var(--bg); border-radius: 20px 20px 0 0; box-shadow: 0 -10px 18px -10px color-mix(in srgb, var(--ink) 22%, transparent), 0 90px 0 var(--bg); }
+.azf-count { background: none; border: 0; box-shadow: none; }

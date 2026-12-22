@@ -211,7 +211,7 @@ function homeLayout() {
   window.JundAdhkar?.paintToday?.();
   // the most important step today, from his goals
   const gl = $('#gl-today'), f = sh.goal ? window.JundGoals?.frog?.() : null, A = window.ZadLang === 'ar';
-  if (gl) { gl.hidden = !f; if (f) { gl.innerHTML = `<button type="button" class="az-home gl-home" id="gl-today-b"><span>🎯</span><b dir="auto">${esc(f.text)}</b><small>${A ? 'أهم شيء اليوم' : 'Most important today'}</small><span class="az-chev">‹</span></button>`; $('#gl-today-b').onclick = () => window.JundGoals.open(); } }
+  if (gl) { gl.hidden = !f; if (f) { gl.innerHTML = `<button type="button" class="az-home gl-home" id="gl-today-b"><span>🎯</span><b dir="auto">${esc(f.text)}</b><small>${A ? 'أهم شيء اليوم' : 'Most important today'}</small><span class="az-chev">›</span></button>`; $('#gl-today-b').onclick = () => window.JundGoals.open(); } }
   // overview (a draft, off unless he turns it on): his day in one line
   const ov = $('#ov-today');
   if (ov) { ov.hidden = !sh.overview; if (sh.overview) {

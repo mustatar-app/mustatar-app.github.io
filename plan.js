@@ -65,14 +65,14 @@ function resetIn(k) {
 function card(el) {
   if (!el) return;
   const p = plan(), u = use();
-  if (p === 'owner') { el.innerHTML = `<button type="button" class="pl-line" id="pl-open"><span class="pl-name"><b>${L('Owner', 'المالك')}</b><small>${L('No limits on this phone', 'بلا حدود على هذا الهاتف')}</small></span><span class="mx-chev">${AR ? '‹' : '›'}</span></button>`; $('#pl-open', el).onclick = usage; return; }
+  if (p === 'owner') { el.innerHTML = `<button type="button" class="pl-line" id="pl-open"><span class="pl-name"><b>${L('Owner', 'المالك')}</b><small>${L('No limits on this phone', 'بلا حدود على هذا الهاتف')}</small></span><span class="mx-chev">›</span></button>`; $('#pl-open', el).onclick = usage; return; }
   const top = KEYS.map(k => [k, pctOf(k, u)]).sort((a, b) => b[1] - a[1])[0];
   const full = KEYS.filter(k => pctOf(k, u) >= 100);
   el.innerHTML = `<button type="button" class="pl-line" id="pl-open">
       <span class="pl-name"><b>${L('Your use', 'استخدامك')} <span class="pl-free">${L('Free', 'مجاني')}</span></b>
         <small>${full.length ? L('A limit is reached — tap to see when it comes back', 'وصلت أحد الحدود — اضغط لترى متى يعود') : L(`Usage: ${top[1]}% of your most-used limit`, `الاستخدام: ${num(top[1])}٪ من أكثر حدّ استخدامًا`)}</small>
         <span class="pl-bar"><i style="width:${top[1]}%"${top[1] >= 100 ? ' class="full"' : ''}></i></span></span>
-      <span class="mx-chev">${AR ? '‹' : '›'}</span></button>`;
+      <span class="mx-chev">›</span></button>`;
   $('#pl-open', el).onclick = usage;
 }
 

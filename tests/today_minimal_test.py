@@ -29,7 +29,7 @@ async def main():
         tops = await pg.evaluate("[...document.querySelectorAll('.topbar button, .topbar .icon-btn')].filter(e => e.offsetParent).map(e => e.id)")
         check(sorted(tops) == ['dr-open', 'top-search'], f"top bar: menu and search only ({tops})")
         await pg.evaluate("document.querySelector('#as-att').click()"); await pg.wait_for_timeout(400)
-        check(await pg.evaluate("[...document.querySelectorAll('.px .px-big')].map(b => b.dataset.k).join()") == 'rec,scan,note,up', "+ shows four big buttons: record, photo, note, file")
+        check(await pg.evaluate("[...document.querySelectorAll('.px .px-big')].map(b => b.dataset.k).join()") == 'rec,up,scan,link,note,list,voice,task', "+ shows the same eight buttons as everywhere: turn into notes, or write it yourself")
         await pg.evaluate("document.querySelector('.px').click(); 1"); await pg.wait_for_timeout(300)
         await pg.evaluate("JN.show('me')"); await pg.wait_for_timeout(400)
         heads = await pg.evaluate("[...document.querySelectorAll('#screen-me .me-hub b')].map(h => h.innerText)")

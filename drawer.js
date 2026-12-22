@@ -45,12 +45,13 @@ function build() {
           <div class="dr-list" id="dr-chats"></div></details>
         <details class="dr-sec" hidden><summary class="dr-h">${L('Recent notes', 'آخر الملاحظات')}</summary><div class="dr-list" id="dr-recent"></div></details>
       </div>
-      <div class="dr-foot"><button type="button" class="dr-item" data-to="habit"><span class="dr-ic">${svg(IC.habit)}</span><span class="dr-t">${L('Add a habit', 'أضف عادة')}</span></button><button type="button" class="dr-item" data-to="settings"><span class="dr-ic">${svg(IC.gear)}</span><span class="dr-t">${L('Settings', 'الإعدادات')}</span></button></div>
+      <div class="dr-foot"><button type="button" class="dr-item" id="dr-work"><span class="dr-ic">${svg(IC.rec)}</span><span class="dr-t">${L('Recordings and files', 'التسجيلات والملفات')}</span><small id="dr-recs"></small></button><button type="button" class="dr-item" data-to="habit"><span class="dr-ic">${svg(IC.habit)}</span><span class="dr-t">${L('Add a habit', 'أضف عادة')}</span></button><button type="button" class="dr-item" data-to="settings"><span class="dr-ic">${svg(IC.gear)}</span><span class="dr-t">${L('Settings', 'الإعدادات')}</span></button></div>
     </aside>`;
   document.body.appendChild(el);
   el.addEventListener('click', e => { if (e.target === el) close(); });
   $('.dr-x', el).onclick = close;
   $('.dr-new', el).onclick = () => { A()?.newChat(); J.show('assistant'); close(); setTimeout(() => $('#as-text')?.focus(), 200); };
+  $('#dr-work', el).onclick = () => { close(); window.JundRecs?.show(); };
   $('[data-to="settings"]', el).onclick = () => { J.show('settings'); close(); };
   el.querySelectorAll('[data-nav-to]').forEach(b => b.onclick = () => { J.show(b.dataset.navTo); close(); });
   el.querySelectorAll('[data-hub]').forEach(b => b.onclick = () => { close(); window.JundHub?.open(b.dataset.hub); });
@@ -74,7 +75,7 @@ async function fill() {
   window.JundInbox?.badge?.();
   { const hs = window.JundHabits?.all() || [], d = new Date(), t = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, e = $('#dr-hab', el); if (e) e.textContent = hs.length ? `${hs.filter(h => h.days?.[t]).length}/${hs.length}` : ''; }
   window.JundPending?.count().then(n => { const e = $('#dr-left', el); if (e) e.textContent = n || ''; }).catch(() => {});
-  window.JundRecs?.summary().then(s => { const e = $('#dr-recs', el); if (e) e.textContent = s.left.length ? s.left.length + ' left' : ''; }).catch(() => {});
+  window.JundRecs?.summary().then(s => { const e = $('#dr-recs', el); if (e) e.textContent = s.left.length ? L(s.left.length + ' left', 'بقي ' + J.ar(s.left.length)) : ''; }).catch(() => {});
   // projects: one per subject, with how many notes it has
   const ls = await J.allLessons();
   const by = new Map();

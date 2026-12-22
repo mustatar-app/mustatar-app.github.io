@@ -91,7 +91,7 @@ async def main():
 
         await page.evaluate("document.querySelector('[data-nav=\"library\"]').click()")
         await page.wait_for_timeout(500)
-        await page.evaluate("document.querySelector('[data-go=\"new\"]').click()")
+        await page.evaluate("JN.fullPage({})")
         await page.wait_for_timeout(800)
         await page.evaluate("document.querySelector('#transcript').closest('details').open = true")
         await page.fill("#custom-subject", "Meetings")
@@ -144,7 +144,7 @@ async def main():
         await page.evaluate("JN.show('assistant')"); await page.wait_for_timeout(300)
         await page.evaluate("document.querySelector('#as-att').click()")
         await page.wait_for_timeout(400)
-        check(await page.evaluate("!!document.querySelector('.px.in.px-chat') && getComputedStyle(document.querySelector('.px [data-k=attach]')).display !== 'none' && document.querySelectorAll('.px .px-big').length === 4 && document.querySelectorAll('.px .mx-row').length === 10 && !!document.querySelector('.px [data-k=note]') && !!document.querySelector('.px [data-k=studio]') && !!document.querySelector('.px [data-k=timer]') && !!document.querySelector('.px [data-k=count]')"), "the chat's ＋ opens the add sheet: files to this chat first, then record, photo, note, file, and the rest under More")
+        check(await page.evaluate("!!document.querySelector('.px.in.px-chat') && getComputedStyle(document.querySelector('.px [data-k=attach]')).display !== 'none' && document.querySelectorAll('.px .px-big').length === 8 && document.querySelectorAll('.px .mx-row').length === 7 && !!document.querySelector('.px [data-k=note]') && !!document.querySelector('.px [data-k=studio]') && !!document.querySelector('.px [data-k=timer]') && !!document.querySelector('.px [data-k=count]')"), "the chat's ＋ opens the add sheet: files to this chat first, then record, photo, note, file, and the rest under More")
         await page.evaluate("JundNav.closeSheet()")
         await page.wait_for_timeout(300)
         await page.evaluate("document.querySelector('.tabbar [data-nav=\"me\"]').click()")

@@ -1656,7 +1656,7 @@ body.kp-selecting .kp-card:not(.sel) .kp-chk { opacity: .35; transform: none; ba
 .kp-remchip { display: inline-flex; align-items: center; gap: 5px; }
 .kp-remx { border: 0; background: none; color: inherit; padding: 0 2px; font-size: .8rem; opacity: .7; }
 .kp-lbls svg { vertical-align: -1px; }
-#toast .tst-act { margin-inline-start: 10px; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 700; padding: 4px 6px; flex: none; }
+#toast .tst-act { margin-inline-start: 10px; border: 0; background: none; color: inherit; text-decoration: underline; text-underline-offset: 4px; font: inherit; font-weight: 700; padding: 4px 6px; flex: none; }
 /* the tick and the pin sit at the top corner on the app's end side: keep the first line of text clear of them, whatever its language */
 .kp-card .kp-t, .kp-card .kp-first { padding-inline: 0; }
 html:not([dir="rtl"]) .kp-card .kp-t, html:not([dir="rtl"]) .kp-card .kp-first { padding-right: 24px; }
@@ -3027,3 +3027,28 @@ body.q-pages { overflow: hidden; }
 :root[data-nature][data-glass] :is(.card, .hm-card, .pt-card, .ov-card, .tl-fold, .lb-card:not([data-c]), .lb-card[data-c=""], .kp-card[data-c=""], .mx-group, .pl-line, .settings-sec, .ci-card, .as-dock .as-input, .dr-panel, .tabbar) { background-color: color-mix(in srgb, var(--surface) 90%, transparent) !important; -webkit-backdrop-filter: none; backdrop-filter: none; }
 :root:root:root[data-nature][data-glass] .tabbar { background-color: color-mix(in srgb, var(--surface) 97%, transparent) !important; }
 @media (prefers-reduced-motion: reduce) { #app-bg-layer b, #app-bg-layer i { animation: none; } .bl-leaf { display: none; } }
+
+/* ---------- the one ＋ and the list of work ---------- */
+.one-plus { display: none; position: fixed; z-index: 45; inset-inline-end: 18px; bottom: calc(92px + env(safe-area-inset-bottom, 0px)); width: 58px; height: 58px; min-height: 0; padding: 0; place-items: center; border: 0; border-radius: 20px; background: var(--accent); color: var(--on-accent, #fff); box-shadow: 0 8px 24px rgb(0 0 0 / .28); touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; transition: transform .15s; }
+.one-plus:active { transform: scale(.94); }
+body[data-screen="library"]:not(.kp-selecting) .one-plus, body[data-screen="calendar"] .one-plus { display: grid; }
+body.vx-open .one-plus, body.q-reading .one-plus { display: none; }
+body[data-screen="library"] #screen-library, body[data-screen="calendar"] #screen-calendar { padding-bottom: 190px; }
+.px-panel { display: flex; flex-direction: column; }
+.px-g { order: 2; } .px[data-first="make"] .px-g[data-g="make"], .px[data-first="write"] .px-g[data-g="write"] { order: 1; } .px-more { order: 3; } .px-chatrow, .px-grip { order: 0; } .px-grip { align-self: center; flex: none; }
+.px-h { display: block; margin: 10px 4px 2px; font-size: .8rem; font-weight: 600; color: var(--ink-2); }
+.px-big b { text-align: center; line-height: 1.25; }
+.work-line .spin { width: 16px; height: 16px; border-radius: 50%; border: 2.5px solid color-mix(in srgb, var(--ink) 18%, transparent); border-top-color: var(--saffron, var(--accent)); animation: work-spin .9s linear infinite; }
+@keyframes work-spin { to { transform: rotate(1turn); } }
+.work-line strong, .work-line small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .work-line strong { color: var(--ink); font-size: .92rem; font-weight: 600; } .work-line small { margin-top: 2px; font-size: .8rem; }
+.work-line em { flex: none; font-style: normal; font-size: .78rem; padding: 2px 8px; border-radius: 99px; background: var(--surface-2, color-mix(in srgb, var(--ink) 8%, transparent)); }
+.rx { position: relative; } .rx-step { grid-column: 1 / -1 !important; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .rx-step:empty { display: none; }
+.rx-open { display: block; width: calc(100% - 28px); margin: 0 14px 12px; min-height: 40px; border-radius: 12px; border: 1px solid var(--line); background: transparent; color: var(--ink); font-weight: 600; }
+.wk textarea, .wk input:not([type=number]) { width: 100%; box-sizing: border-box; } .wk #wk-how { margin-top: 10px; }
+.wk-files { list-style: none; margin: 4px 0 10px; padding: 0; max-height: 30vh; overflow: auto; } .wk-files li { padding: 9px 12px; margin-bottom: 6px; border-radius: 12px; background: var(--surface-2, var(--surface)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.wk-pages { display: flex; align-items: center; gap: 8px; margin: 0 2px 12px; } .wk-pages[hidden] { display: none; } .wk-pages input { width: 5.2em; }
+.wk-kind { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 10px; padding: 4px; border-radius: 14px; background: var(--surface-2, color-mix(in srgb, var(--ink) 7%, transparent)); }
+.wk-kind button { min-height: 40px; padding: 0 6px; white-space: nowrap; font-size: .92rem; border: 0; border-radius: 11px; background: transparent; color: var(--ink-2); font-weight: 600; } .wk-kind button.on { background: var(--surface); color: var(--ink); box-shadow: 0 1px 4px rgb(0 0 0 / .14); }
+.wk-err { margin: 10px 2px 0; color: var(--danger, #C9423B); font-size: .88rem; } .wk-b { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; margin-top: 14px; } .wk-b .primary { grid-column: 1 / -1; min-height: 48px; } .wk-b .ghost { grid-row: 2; }
+@media (prefers-reduced-motion: reduce) { .work-line .spin { animation-duration: 4s; } }
+.wk-more { display: block; margin: 12px auto 0; font-size: .84rem; color: var(--ink-2); }

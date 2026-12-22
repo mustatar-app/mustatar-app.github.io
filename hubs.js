@@ -59,7 +59,7 @@ const HUBS = {
     ] },
   tools: { ic: 'tools', t: () => L('My tools', 'أدواتي'), sub: () => L('Studio, recordings, the alarm and your chats.', 'الاستوديو والتسجيلات والمنبّه ومحادثاتك.'), now: () => '',
     parts: [
-      { k: 'mic', ic: 'mic', t: () => L('Recordings & meetings', 'التسجيلات والاجتماعات'), s: () => L('Every recording, its notes and minutes', 'كل تسجيل وملاحظاته ومحضره'), go: () => J.show('recordings'), screen: 'recordings' },
+      { k: 'mic', ic: 'mic', t: () => L('Recordings and files', 'التسجيلات والملفات'), s: () => L('Every recording, its notes and minutes', 'كل تسجيل وملاحظاته ومحضره'), go: () => J.show('recordings'), screen: 'recordings' },
       { k: 'studio', ic: 'studio', t: () => L('Studio', 'الاستوديو'), s: () => L('Text on photos and videos, subtitles', 'نص على الصور والفيديو، وترجمة مكتوبة'), go: () => J.show('studio'), screen: 'studio' },
       { k: 'alarm', ic: 'alarm', t: () => L('Alarm', 'المنبّه'), s: () => { const n = (window.JundAlarm?.all?.() || []).filter(a => a.on !== false).length; return n ? L(`${n} on`, `${N(n)} مفعّل`) : L('Rings even when the app is closed', 'يرن حتى والتطبيق مغلق'); }, go: () => window.JundAlarm?.open() },
       { k: 'lock', ic: 'lock', t: () => L('Focus lock', 'قفل التركيز'), s: () => L('Stay in Mustatar, phone silent', 'ابقَ في مستطر والهاتف صامت'), go: () => window.JundLock?.open() },

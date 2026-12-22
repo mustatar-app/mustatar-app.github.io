@@ -35,12 +35,12 @@ function help() {
       <li>${L('No “Drive” in the list? Install the Google Drive app and sign in once.', 'لا يظهر «Drive» في القائمة؟ ثبّت تطبيق Google Drive وسجّل الدخول مرة واحدة.')}</li></ol></div>
     <div class="dv-sec"><b>${L('Bring from Drive into Mustatar', 'الإحضار من Drive إلى مستطر')}</b><ol>
       <li>${L('In Drive: ⋮ on the file → Share → General access: “Anyone with the link” → Copy link.', 'في Drive: ⋮ على الملف ← مشاركة ← الوصول العام: «أي شخص لديه الرابط» ← نسخ الرابط.')}</li>
-      <li>${L('In Mustatar: ＋ → Paste a link, and paste it. Recordings, videos, PDFs and Google Docs all work.', 'في مستطر: ＋ ← الصق رابطًا، والصقه. التسجيلات والفيديو وPDF ومستندات Google كلها تعمل.')}</li>
+      <li>${L('In Mustatar: ＋ → Link or text, and paste it. Recordings, videos, PDFs and Google Docs all work.', 'في مستطر: ＋ ← رابط أو نص، والصقه. التسجيلات والفيديو وPDF ومستندات Google كلها تعمل.')}</li>
       <li>${L('Or: Choose files → Drive. A Google Doc must first be downloaded as Word (File → Download → .docx).', 'أو: اختر الملفات ← Drive. مستند Google يُنزّل أولًا بصيغة Word (ملف ← تنزيل ← ‎.docx).')}</li></ol></div>
     <button type="button" class="primary" style="width:100%" id="dv-link">${L('Paste a Drive link now', 'الصق رابط Drive الآن')}</button>`;
   document.body.appendChild(d); d.addEventListener('close', () => d.remove()); d.showModal();
   $('#dv-x', d).onclick = () => d.close();
-  $('#dv-link', d).onclick = () => { d.close(); J.show('new'); setTimeout(() => $('#yt')?.focus(), 80); };
+  $('#dv-link', d).onclick = () => { d.close(); window.JundWork?.panel(); };
 }
 window.JundDrive = { save, help };
 })();

@@ -208,7 +208,7 @@
 
   <!-- library -->
   <section class="screen" id="screen-library" hidden>
-    <div class="row-between"><h1 class="screen-title">Notes</h1><button type="button" class="primary" data-go="new">+ New notes</button></div>
+    <div class="row-between"><h1 class="screen-title">Notes</h1></div>
     <div class="lib-ask-row"><input id="lib-search" class="search" type="search" dir="auto" placeholder="Search your notes"><button type="button" class="ghost lib-ask" id="lib-ask">✦ Ask my notes</button></div>
     <div id="cloud-status" class="muted"></div>
     <div class="card" hidden><div class="card-h">Recordings</div><div id="rec-list"></div></div>
@@ -224,7 +224,7 @@
   <section class="screen" id="screen-calendar" hidden>
     <div class="row-between">
       <h1 class="screen-title">Calendar</h1>
-      <span class="row-gap" style="margin:0"><button type="button" class="ghost" id="exam-plan">Plan an exam</button><button type="button" class="primary" id="ev-add">+ Add</button></span>
+      <span class="row-gap" style="margin:0"><button type="button" class="ghost" id="exam-plan">Plan an exam</button><button type="button" class="primary" id="ev-add" hidden>+ Add</button></span>
     </div>
 
     <!-- four clear views (like Google Calendar and Todoist): Agenda (everything coming, day by day), Tasks (every task
@@ -594,6 +594,7 @@
 <script src="dictate.js"></script>
 <script src="ical.js"></script>
 <script src="recordings.js"></script>
+<script src="work.js"></script>
 <script src="inbox.js"></script>
 <script src="pending.js"></script>
 <script src="busy.js"></script>

@@ -128,9 +128,6 @@ function mount() {
   head.insertAdjacentHTML('afterend', `<div class="seg" id="lib-seg" role="tablist"><button type="button" role="tab" data-seg="keep">${t('My notes', 'ملاحظاتي')}</button><button type="button" role="tab" data-seg="files">${t('Lessons and files', 'الدروس والملفات')}</button></div>
     <div id="keep"><div class="kp-search"><input id="kp-q" type="search" dir="auto" placeholder="${t('Search your notes', 'ابحث في ملاحظاتك')}"><button type="button" class="kp-ib" id="kp-layout"></button></div>
       <div class="kp-chips" id="kp-chips"></div>
-      <div class="kp-take" id="kp-take"><button type="button" class="kp-take-t" id="kp-take-t">${t('Take a note…', 'اكتب ملاحظة…')}</button>
-        <button type="button" class="kp-ib" id="kp-take-list" aria-label="${t('New list', 'قائمة جديدة')}">${I(IC.list)}</button>
-        <button type="button" class="kp-ib" id="kp-take-mic" aria-label="${t('Voice note', 'ملاحظة صوتية')}">${I(IC.mic)}</button></div>
       <div id="kp-grid" class="kp-wrap"></div></div>`);
   // the files part: everything that was already on the screen
   const files = document.createElement('div'); files.id = 'lib-files';
@@ -143,9 +140,6 @@ function mount() {
   $('#kp-q').addEventListener('input', e => { query = e.target.value.trim(); paint(); });
   const lay = () => { const one = store.get('kpList', false); $('#kp-grid').classList.toggle('list', one); const b = $('#kp-layout'); b.innerHTML = I(one ? IC.grid : IC.rows); b.setAttribute('aria-label', one ? t('Grid view', 'عرض شبكي') : t('List view', 'عرض قائمة')); };
   $('#kp-layout').onclick = () => { store.set('kpList', !store.get('kpList', false)); lay(); }; lay();
-  $('#kp-take-t').onclick = () => edit(null);
-  $('#kp-take-list').onclick = () => edit(null, { list: true });
-  $('#kp-take-mic').onclick = () => edit(null, { voice: true });
   $('#kp-sel-x').onclick = clearSel;
   $$('#kp-selbar [data-sa]').forEach(b => b.onclick = () => selAction(b.dataset.sa, b));
   $('#kp-aibtn').onclick = () => aiSheet([...selected]);
@@ -175,7 +169,6 @@ async function paint() {
   chips.innerHTML = [['notes', t('All', 'الكل')], ...L.map(l => [l, '# ' + l]), ['archive', t('Archive', 'الأرشيف')], ['trash', t('Bin', 'المحذوفات')]]
     .map(([k, v]) => `<button type="button" class="chip${view === k ? ' on' : ''}" data-v="${esc(k)}" dir="auto">${esc(v)}</button>`).join('');
   $$('[data-v]', chips).forEach(b => b.onclick = () => { view = b.dataset.v; clearSel(); paint(); });
-  $('#kp-take').hidden = view === 'trash' || view === 'archive';
   const list = shown(), grid = $('#kp-grid');
   const pinned = list.filter(n => n.pinned && view !== 'trash'), rest = list.filter(n => !(n.pinned && view !== 'trash'));
   const sec = (title, l) => l.length ? `${title ? `<div class="kp-h">${title}</div>` : ''}<div class="kp-grid">${l.map(card).join('')}</div>` : '';
@@ -940,13 +933,7 @@ async function run(k, list, d, own = '') {
   }
   if (k === 'study') {
     d.close(); clearSel();
-    J.show('new');
-    setTimeout(() => {
-      const ta = $('#transcript'); if (!ta) return;
-      ta.value = list.map(x => [x.title ? '# ' + x.title : '', x.text || '', ...(x.items || []).map(i => '- ' + i.t)].filter(Boolean).join('\n')).join('\n\n');
-      ta.dispatchEvent(new Event('input', { bubbles: true })); ta.focus();
-      toast(t('Your notes are in. Choose the subject, then tap Make notes.', 'ملاحظاتك هنا. اختر المادة ثم اضغط «اصنع الملاحظات».'));
-    }, 120);
+    window.JundWork?.panel({ text: list.map(x => [x.title ? '# ' + x.title : '', x.text || '', ...(x.items || []).map(i => '- ' + i.t)].filter(Boolean).join('\n')).join('\n\n') });
     return;
   }
   const busy = $('#kp-busy', d), acts = $('#kp-acts', d), form = $('#kp-own', d);

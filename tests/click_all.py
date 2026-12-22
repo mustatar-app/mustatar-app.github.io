@@ -98,7 +98,7 @@ async def run(p, lang):
             if pg.url.split('#')[0].split('?')[0] != BASE.split('?')[0]:
                 await pg.goto(BASE); await pg.wait_for_timeout(1200)
     # the bottom bar, ＋ sheet rows and Me rows
-    for k in ["attach", "rec", "up", "scan", "yt", "paste", "task", "habit", "focus"]:
+    for k in ["attach", "rec", "up", "scan", "link", "note", "list", "voice", "task", "habit", "alarm", "timer", "count", "focus", "lock", "studio"]:
         await reset("assistant")
         before = len(errs)
         await pg.evaluate("document.querySelector('#as-att').click()"); await pg.wait_for_timeout(300)

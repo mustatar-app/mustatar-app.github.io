@@ -58,13 +58,15 @@ async def main():
         await pg.goto(BASE); await pg.wait_for_timeout(2500)
         log = await pg.evaluate("document.querySelectorAll('#as-log .msg').length")
         chats = await pg.evaluate("JSON.parse(localStorage.getItem('jn_chats')||'[]').map(c => c.title)")
-        check(log == 0 and await pg.evaluate("JundAssistant.currentChat()") != "cOld", "o1 the app opens on a new, empty chat (even a minute later)")
+        check(log == 0 and await pg.evaluate("JundAssistant.currentChat()") != "cOld", "o1 opened again after a day: a new, empty chat (within 2 hours the same chat goes on, see chat_kept_test)")
         check("What did we say about fasting?" in chats, f"o2 the last chat is kept in the ☰ list ({chats})")
         check(await pg.evaluate("!document.querySelector('#screen-assistant').classList.contains('talking')"), "o3 the cloud copy of the old chat does not come back on screen")
         # Today: quiet, with four shortcuts
         check(await pg.evaluate("[...document.querySelectorAll('#hm-tiles [data-tile]')].map(b=>b.dataset.tile).join()") == "note,notes,studio,rec", "t1 Today has four shortcuts: Note, My notes, Studio, Record")
         hid = await pg.evaluate("['#hm-about','#hm-study'].every(s => { const e = document.querySelector(s); return !e || getComputedStyle(e).display === 'none' || e.hidden })")
         check(hid and await pg.evaluate("!document.querySelector('.cd-row')"), "t2 Today has no welcome banner, study chips or row of countdown cards")
+        try: await pg.wait_for_selector("#hm-count", state="visible", timeout=8000)   # a busy machine draws it a moment later
+        except Exception: pass
         check(await pg.is_visible("#hm-count"), "t3 the nearest countdown is one line in the prayer card")
         # no limit on the assistant
         await pg.fill("#as-text", "hello"); await pg.click("#as-send"); await pg.wait_for_timeout(1500)

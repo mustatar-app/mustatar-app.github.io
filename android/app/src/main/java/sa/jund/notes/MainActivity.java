@@ -772,9 +772,10 @@ public class MainActivity extends Activity {
         if (web == null) { super.onBackPressed(); return; }
         web.evaluateJavascript("(window.JundHardBack ? window.JundHardBack() : 'old')", v -> {
             String r = v == null ? "" : v.replace("\"", "");
-            if ("done".equals(r)) return;
-            if ("old".equals(r) && web.canGoBack()) { web.goBack(); return; }
-            moveTaskToBack(true);
+            if ("exit".equals(r)) { moveTaskToBack(true); return; }
+            if ("old".equals(r)) { if (web.canGoBack()) web.goBack(); else moveTaskToBack(true); return; }
+            // anything else (handled, or the page failed to answer): stay in the app, never close it by mistake
+            if (!"done".equals(r)) web.evaluateJavascript("try{window.JN&&JN.show('assistant')}catch(e){}", null);
         });
     }
 

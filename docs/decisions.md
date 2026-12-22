@@ -1,0 +1,16 @@
+# Decisions
+
+Newest first. One line each: date, what, why.
+
+| Date | Decision | Why |
+|---|---|---|
+| 2026-12-22 | Reopening the app within 2 hours continues the same chat; later it opens a fresh page with a "Continue the chat" row for a day | People felt the app forgot their work. Replaces "always a new chat" |
+| 2026-12-22 | The Mushaf pages are never switched off because of one failed download | A single offline moment changed the setting for good |
+| 2026-12-22 | Every call to the server has a time limit: 30 s, 2 min for sending notes, 5 min for AI and sound | On weak internet the app waited for ever |
+| 2026-12-22 | "Start of the Hijri year" / «بداية السنة الهجرية», not "Islamic New Year" | The owner's wording: it is a date, not a celebration |
+| 2026-12-22 | The repository stays public | Free checks and hosting; it holds no keys. A private one would pass the free minutes |
+| 2026-12-22 | Order of work: safety and quick fixes, prayer times and offline Quran, one place for all jobs, new Notes and menus, Google Play, then iPhone | The final plan agreed after an outside review |
+| 2026-12-22 | iPhone: the same app in a Capacitor shell with native widgets and alarms, after Google Play | One code base; a bare website shell is refused by Apple |
+| 2026-12-05 | Five tabs: Today, Notes, Plan, Worship (optional), Me | Too many entries before |
+| 2026-12-05 | The sound of a recording stays on the phone 7 days after its notes, 30 days if it never became notes | So a person can listen again |
+| 2026-12-05 | Free AI first (Groq, Cloudflare); Claude only when the server allows it, within a daily limit | Cost |

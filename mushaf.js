@@ -359,7 +359,7 @@ async function read(s, a) {
 }
 async function paintRead() {
   const st0 = set();
-  if (st0.mode === 'mushaf' && st0.pages !== false) return paintPages();
+  if (st0.mode === 'mushaf' && st0.pages !== false && !pagesFailed) return paintPages();
   document.body.classList.remove('q-pages');
   settle();
   const sc = screen(), st = set(), { s } = cur, [ar, lat, mean, type, n] = M.s[s - 1], vs = T[s - 1][1], mk = marks();
@@ -412,6 +412,8 @@ async function paintRead() {
 /* ---------- the printed Mushaf: page by page in the King Fahd Complex script (Madinah Mushaf 1441H, QCF4),
    turned right to left like a real copy. Each page's font is read only when that page is reached, then kept. ---------- */
 const MP = () => get('data/mushaf.json');
+let pagesFailed = false;                // the pages could not be read (offline, first time): text for this visit only
+addEventListener('online', () => { pagesFailed = false; });
 const fontsOn = new Map();
 const fontName = n => n ? 'QCF4_Hafs_' + String(n).padStart(2, '0') : 'QCF4_QBSML';
 function pageFont(n) {
@@ -436,7 +438,7 @@ let pageObs = null, pageNow = 0, pageT = 0;
 async function paintPages() {
   settle(2500);
   const sc = screen(), mp = await MP().catch(() => null);
-  if (!mp) { toast(L('The Mushaf pages need the internet the first time.', 'صفحات المصحف تحتاج الإنترنت أول مرة.')); saveSet({ pages: false }); return paintRead(); }
+  if (!mp) { toast(L('The Mushaf pages need the internet the first time — showing the text for now.', 'صفحات المصحف تحتاج الإنترنت أول مرة — يُعرض النص الآن.')); pagesFailed = true; return paintRead(); }
   const start = cur.page || await versePage(cur.s, cur.a || 1);
   document.body.classList.add('q-reading', 'q-pages');
   const st = set();
@@ -950,7 +952,12 @@ const player = {
 
 /* ---------- open, back, sync ---------- */
 function open(s, a, mode) { screen(); if (mode) saveSet({ mode }); if (s) return read(s, a); view = 'list'; cur = null; J.show('quran'); paint(); scrollTo(0, 0); }
-addEventListener('mustatar-screen', () => { document.body.classList.toggle('q-reading', isOpen() && view === 'read'); });
+addEventListener('mustatar-screen', () => {
+  const reading = isOpen() && view === 'read';
+  document.body.classList.toggle('q-reading', reading);
+  // the page view locks the screen's scrolling; leaving the Quran by a tab, a notification or the menu must unlock it
+  if (!reading || !$('#mp')) document.body.classList.remove('q-pages');
+});
 // bookmarks and the reading place saved by other phones (already brought down by the app's sync)
 function loadCloud() {
   try {

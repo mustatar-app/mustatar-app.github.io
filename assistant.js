@@ -21,13 +21,20 @@ let log = store.get('assistantLog', []).map(wake);
 let chatId = store.get('chatId') || ('c' + Date.now().toString(36));
 // past conversations, newest first: [{ id, title, t, log }]
 const chats = () => store.get('chats', []);
+// what a chat is called in the list: its first words, and a link by what it is, never the address itself
+function titleOf(first) {
+  const s = String(first || '').replace(/^📎[^\n]*\n/, '📎 ').trim(), A = window.ZadLang === 'ar';
+  const u = /^(?:📎\s*)?(https?:\/\/\S+)$/.exec(s)?.[1]; if (!u) return s.slice(0, 60);
+  if (/youtu\.?be/i.test(u)) return A ? 'مقطع يوتيوب' : 'YouTube video';
+  try { return (A ? 'رابط: ' : 'Link: ') + new URL(u).hostname.replace(/^www\./, ''); } catch { return s.slice(0, 60); }
+}
 function saveChat(when = Date.now()) {
   if (!log.length) return;
   const prev = chats().find(c => c.id === chatId), all = chats().filter(c => c.id !== chatId);
   const first = log.find(m => m.who === 'me')?.text || 'Chat';
   // the one-line summary stays while the chat is unchanged
   const summary = prev?.summary && (prev.log || []).length === Math.min(60, log.length) ? prev.summary : undefined;
-  all.unshift({ id: chatId, title: first.replace(/^📎[^\n]*\n/, '📎 ').slice(0, 60), t: summary ? prev.t : when, log: log.slice(-60), ...(summary ? { summary } : {}), ...(scope.length ? { scope } : {}) });
+  all.unshift({ id: chatId, title: titleOf(first), t: summary ? prev.t : when, log: log.slice(-60), ...(summary ? { summary } : {}), ...(scope.length ? { scope } : {}) });
   store.set('chats', all.slice(0, 50));
 }
 // notes picked in My notes for this chat (Ask about them / Quiz me): the answers come from these
@@ -224,7 +231,7 @@ function prayerCard() {
   const t = window.JundFeatures?.timesFor?.(iso(now)), tm = window.JundFeatures?.timesFor?.(iso(new Date(+now + 864e5)));
   const NAMES = AR ? { Fajr: 'الفجر', Sunrise: 'الشروق', Dhuhr: 'الظهر', Asr: 'العصر', Maghrib: 'المغرب', Isha: 'العشاء' } : { Fajr: 'Fajr', Sunrise: 'Sunrise', Dhuhr: 'Dhuhr', Asr: 'Asr', Maghrib: 'Maghrib', Isha: 'Isha' };
   const toM = v => { const [h, m] = String(v || '').split(':').map(Number); return Number.isFinite(h) && Number.isFinite(m) ? h * 60 + m : null; };
-  const fmt = v => { const m = toM(v); if (m == null) return '—'; const h = Math.floor(m / 60), mm = String(m % 60).padStart(2, '0'); return DIG(`${(h % 12) || 12}:${mm}`) + (AR ? (h < 12 ? ' ص' : ' م') : (h < 12 ? ' am' : ' pm')); };
+  const fmt = v => { const m = toM(v); if (m == null) return '—'; const h = Math.floor(m / 60), mm = String(m % 60).padStart(2, '0'); return DIG(`${(h % 12) || 12}:${mm}`) + `<em>${AR ? (h < 12 ? ' ص' : ' م') : (h < 12 ? ' am' : ' pm')}</em>`; };
   const hijri = (() => {
     try {
       const h = window.JundFeatures?.hijriParts?.(now); if (!h) return '';
@@ -239,9 +246,11 @@ function prayerCard() {
   if (!next) next = 'Fajr';
   const left = nextM - mins, lh = Math.floor(left / 60), lm = left % 60;
   const leftTxt = AR ? `بعد ${lh ? DIG(lh) + ' س ' : ''}${DIG(lm)} د` : `in ${lh ? lh + 'h ' : ''}${lm}m`;
-  // the day as a line (from Fajr to Isha): a tick for each prayer, the part already lived in saffron, now as a dot
-  const f0 = toM(t.Fajr), f1 = toM(t.Isha), span = Math.max(60, f1 - f0), pos = m => Math.max(0, Math.min(100, (m - f0) / span * 100));
-  const lineHtml = f0 != null && f1 != null ? `<div class="pt-line" aria-hidden="true"><i class="pt-done" style="width:${pos(mins).toFixed(1)}%"></i>${list.map(n => `<i class="pt-tick${toM(t[n]) <= mins ? ' past' : ''}" style="inset-inline-start:${pos(toM(t[n])).toFixed(1)}%"></i>`).join('')}${mins >= f0 && mins <= f1 ? `<i class="pt-now" style="inset-inline-start:${pos(mins).toFixed(1)}%"></i>` : ''}</div>` : '';
+  // the day as a line: each prayer's point stands exactly over its name, and "now" moves between the two it is between
+  // (in proportion to the time between them; before Fajr and after Isha it is in the ends of the line)
+  const at = list.map(n => toM(t[n])), mid = i => i * 20 + 10;
+  const pos = m => { const i = at.filter(x => x <= m).length - 1, a = i < 0 ? 0 : at[i], b = i === 4 ? 1440 : at[i + 1], x0 = i < 0 ? 0 : mid(i), x1 = i === 4 ? 100 : mid(i + 1); return x0 + (x1 - x0) * Math.min(1, Math.max(0, (m - a) / Math.max(1, b - a))); };
+  const lineHtml = at.every(x => x != null) ? `<div class="pt-line" aria-hidden="true"><i class="pt-done" style="width:${pos(mins).toFixed(1)}%"></i>${at.map((m, i) => `<i class="pt-tick${m <= mins ? ' past' : ''}" style="inset-inline-start:${mid(i)}%"></i>`).join('')}<i class="pt-now" style="inset-inline-start:${pos(mins).toFixed(1)}%"></i></div>` : '';
   return `<div class="pt-card"><div class="pt-top"><span class="pt-next"><b>${NAMES[next]}</b> ${leftTxt}</span><span class="pt-date">${esc(greg)}${hijri ? `<br>${esc(hijri)}` : ''}</span></div>
     ${lineHtml}<div class="pt-row">${list.map(n => { const m = toM(t[n]), past = m != null && m <= mins && n !== next; return `<span class="pt-p${n === next && toM(t[n]) > mins ? ' next' : ''}${past ? ' past' : ''}"><small>${NAMES[n]}</small><b>${fmt(t[n])}</b></span>`; }).join('')}</div></div>`;
 }
@@ -1060,7 +1069,7 @@ function listen() {
 const owns = id => !!id && log.some(m => m.txids?.includes(id) && (m.working || m.interrupted));
 // work on a recording goes on by itself when the app opens again (twice at most, then only when asked)
 setTimeout(() => { const m = log.at(-1); if (m?.interrupted && m.txids?.length && (m.tries || 0) < 2 && navigator.onLine) carryOn(true); }, 1500);
-window.JundAssistant = { rest, owns, carryOn, open() { if (!built) build(); render(); }, home: () => renderHome(), context, chats, newChat, openChat, deleteChat, withNotes, scope: () => scope, currentChat: () => chatId,
+window.JundAssistant = { titleOf, rest, owns, carryOn, open() { if (!built) build(); render(); }, home: () => renderHome(), context, chats, newChat, openChat, deleteChat, withNotes, scope: () => scope, currentChat: () => chatId,
   addTalk(turns) { if (!turns?.length) return; turns.forEach(t => log.push({ who: t.who === 'me' ? 'me' : 'ai', text: t.text })); persist(); render(); } };
 J.cloud.getData('assistant').then(r => {
   // a chat saved from another phone goes into the ☰ list; the screen stays on the new, empty chat

@@ -9,7 +9,7 @@ const AR = window.ZadLang === 'ar';
 const L = (en, ar) => AR ? ar : en;
 const $ = (s, r = document) => r.querySelector(s);
 const A = () => window.JundAssistant;
-let el;
+let el, folder = '';
 
 function build() {
   // the ☰ button, at the start of the top bar
@@ -32,9 +32,10 @@ function build() {
     left: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
     bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
     studio: '<rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M8 16l3-8 3 8M9 13.5h4"/>',
-    habit: '<path d="M5 12.5l4 4L19 7"/>', gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+    habit: '<path d="M5 12.5l4 4L19 7"/>', folder: '<path d="M3.5 7a2 2 0 0 1 2-2h4l2 2.2h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/>', gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
     search: '<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>', plus: '<path d="M12 5v14M5 12h14"/>',
   };
+  folder = svg(IC.folder); el.dir = AR ? 'rtl' : 'ltr';
   el.innerHTML = `<aside class="dr-panel" role="dialog" aria-modal="true" aria-label="${L('Menu', 'القائمة')}">
       <div class="dr-top"><span class="dr-logo" aria-hidden="true">${window.JundMark?.svg?.(30) || '<img src="icon-192.png" alt="" width="30" height="30">'}</span><b>${L('Mustatar', 'مستطر')}</b><button type="button" class="icon-btn dr-x" aria-label="${L('Close', 'إغلاق')}">✕</button></div>
       <button type="button" class="primary dr-new">${svg(IC.plus)} ${L('New chat', 'محادثة جديدة')}</button>
@@ -82,7 +83,7 @@ async function fill() {
   ls.forEach(l => { const n0 = l.subject?.name || L('Other', 'أخرى'), n = AR && n0 === 'General' ? 'عام' : AR && n0 === 'Other subject' ? 'مادة أخرى' : n0; const p = by.get(n) || { n, raw: n0, c: 0, last: '' }; p.c++; if (l.date > p.last) p.last = l.date; by.set(n, p); });
   const ps = [...by.values()].sort((a, b) => b.last.localeCompare(a.last));
   $('#dr-projects', el).innerHTML = ps.length
-    ? ps.slice(0, 6).map(p => `<button type="button" class="dr-item" data-p="${esc(p.raw || p.n)}"><span class="dr-ic">▣</span><span class="dr-t" dir="auto">${esc(p.n)}</span><small>${p.c}</small></button>`).join('')
+    ? ps.slice(0, 6).map(p => `<button type="button" class="dr-item" data-p="${esc(p.raw || p.n)}"><span class="dr-ic">${folder}</span><span class="dr-t" dir="auto">${esc(p.n)}</span><small>${p.c}</small></button>`).join('')
     : `<div class="dr-empty">${L('Your subjects appear here when you make notes.', 'تظهر موادك هنا عندما تصنع ملاحظات.')}</div>`;
   if (ps.length > 6) $('#dr-projects', el).insertAdjacentHTML('beforeend', `<button type="button" class="dr-item dr-all" data-all="lib"><span class="dr-ic"></span><span class="dr-t">${L(`All ${ps.length} projects`, `كل المشاريع (${ps.length})`)}</span></button>`);
   const all = $('[data-all]', el); if (all) all.onclick = () => { J.show('library'); close(); };
@@ -102,8 +103,8 @@ function paintChats() {
   const cs = (A()?.chats() || []).filter(c => !q || [c.title, c.summary, ...(c.log || []).map(m => m.text)].join(' ').toLowerCase().includes(q)), cur = A()?.currentChat();
   const day = t => new Date(t).toLocaleDateString(AR ? 'ar-SA' : 'en-GB', { day: 'numeric', month: 'short' });
   $('#dr-chats', el).innerHTML = cs.length
-    ? cs.map(c => { const tip = c.summary || [...(c.log || [])].reverse().find(m => m.who !== 'me' && m.text && !m.working)?.text || '';
-        return `<div class="dr-row${c.id === cur ? ' on' : ''}"><button type="button" class="dr-item dr-chat" data-c="${esc(c.id)}"><span class="dr-t" dir="auto"><b>${esc(c.title)}</b>${tip ? `<small dir="auto">${esc(String(tip).replace(/\s+/g, ' ').slice(0, 90))}</small>` : ''}</span><small class="dr-day">${day(c.t)}</small></button><button type="button" class="dr-del" data-d="${esc(c.id)}" aria-label="${L('Delete', 'حذف')}">✕</button></div>`; }).join('')
+    ? cs.map(c => { const tip = [c.summary, [...(c.log || [])].reverse().find(m => m.who !== 'me' && m.text && !m.working)?.text].find(x => x && !/interrupted before it|did not finish|قوطع|لم يكتمل/i.test(x)) || '';   // what the chat is about, never a line about a fault
+        return `<div class="dr-row${c.id === cur ? ' on' : ''}"><button type="button" class="dr-item dr-chat" data-c="${esc(c.id)}"><span class="dr-t"><b dir="auto">${esc(A()?.titleOf?.(c.title) || c.title)}</b>${tip ? `<small dir="auto">${esc(String(tip).replace(/[*#_`]/g, '').replace(/\s+/g, ' ').slice(0, 90))}</small>` : ''}</span><small class="dr-day">${day(c.t)}</small></button><button type="button" class="dr-del" data-d="${esc(c.id)}" aria-label="${L('Delete', 'حذف')}">✕</button></div>`; }).join('')
     : `<div class="dr-empty">${q ? L('No chat has that.', 'لا محادثة فيها ذلك.') : L('Your chats will be kept here.', 'ستُحفظ محادثاتك هنا.')}</div>`;
   el.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { A()?.openChat(b.dataset.c); J.show('assistant'); close(); });
   el.querySelectorAll('[data-d]').forEach(b => b.onclick = async () => { if (await window.JundConfirm(L('Delete this chat?', 'حذف هذه المحادثة؟'), { danger: true, yes: L('Delete', 'حذف') })) { A()?.deleteChat(b.dataset.d); paintChats(); } });

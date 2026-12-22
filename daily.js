@@ -130,7 +130,7 @@ const SAYINGS = [
 // one a day, a verse and a saying in turn, the themes going round
 const ALL = []; for (let i = 0; i < Math.max(VERSES.length, SAYINGS.length); i++) { if (VERSES[i]) ALL.push({ v: VERSES[i] }); if (SAYINGS[i]) ALL.push({ s: SAYINGS[i] }); }
 const dayNo = () => { const d = new Date(); return Math.floor((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())) / 864e5); };
-const todayKey = () => new Date().toISOString().slice(0, 10);
+const todayKey = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };   // the phone's own day, not London's
 
 // the reader's language: 'ar' = Arabic only (verses get al-Muyassar), otherwise a translation code (English by default)
 const lang = () => store.get('readLang', null) || (store.get('quranSet', {})?.tr) || 'en';
@@ -168,7 +168,8 @@ async function item(k) {
 
 let off = 0;
 async function open(auto) {
-  const k = dayNo() + off, it = await item(k).catch(() => null); if (!it) return;
+  const k = dayNo() + off, it = await item(k).catch(() => null); if (!it) return false;
+  if (auto && document.querySelector('dialog[open], .wl, .vx.ow')) return false;
   $('dialog.dw')?.remove();
   const d = document.createElement('dialog'); d.className = 'dw'; d.dir = A() ? 'rtl' : 'ltr'; d.setAttribute('data-noi18n', '');
   const th = THEMES[it.theme] || THEMES.heart;
@@ -202,6 +203,7 @@ async function open(auto) {
     const t = `${it.ar}\n— ${it.by}\n[${it.src}]${it.mean ? '\n\n' + it.mean : ''}\n\n${L('— via the Mustatar app', '— بواسطة تطبيق مستطر')}`;
     try { if (navigator.share) await navigator.share({ text: t }); else { await navigator.clipboard.writeText(t); window.JundCal?.toast?.(L('✓ Copied', '✓ نُسخت')); } } catch {}
   };
+  return true;
 }
 // choosing the language, in our own sheet
 function langSheet(after) {
@@ -220,7 +222,7 @@ function maybe() {
   if (navigator.webdriver && !store.get('dailyForce')) return;      // automated checks of other screens are not interrupted
   setTimeout(() => {
     if (document.querySelector('dialog[open], .wl, .vx.ow') || document.hidden) return;
-    store.set('dailySeen', todayKey()); open(true);
+    open(true).then(ok => { if (ok) store.set('dailySeen', todayKey()); });   // counted as seen only when it is on the screen
   }, 1800);
 }
 addEventListener('load', maybe);

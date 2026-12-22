@@ -1745,8 +1745,8 @@ html[dir="rtl"] .kp-card .kp-t, html[dir="rtl"] .kp-card .kp-first { padding-lef
 .kp-sh-edit input::after { content: ''; position: absolute; top: 3px; inset-inline-start: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: inset-inline-start .2s; }
 .kp-sh-edit input:checked { background: var(--accent); } .kp-sh-edit input:checked::after { inset-inline-start: 21px; }
 /* the logo as a small tile (side menu): the dark tile of the app icon with the living mark on it */
-.mk-tile { display: inline-grid; place-items: center; border-radius: 24%; background: linear-gradient(#1f1f24, #0b0b0d); flex: none; }
-.mk-tile .mk .mk-p { stroke: #f4f4f6; } .mk-tile .mk .mk-d { fill: #8ccbff; }
+.mk-tile { display: inline-grid; place-items: center; border-radius: 24%; background: linear-gradient(#1C2547, #0D1222); flex: none; }
+.mk-tile .mk .mk-p { stroke: #F4F2EC; } .mk-tile .mk .mk-d { fill: #E9A23B; }
 .dr-logo { display: inline-flex; }
 /* ---------- the welcome when the app opens ---------- */
 #intro { position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center; background: radial-gradient(120% 80% at 50% 38%, #1f1f24 0%, #0b0b0d 70%); color: #f4f4f6; transition: opacity .36s ease, transform .36s ease; }

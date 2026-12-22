@@ -3022,14 +3022,14 @@ async function renderLibrary() {
   if (libSub && !subs[libSub]) libSub = '';
   const shown = libSub ? all.filter(l => l.subject.id === libSub) : all;
   const preview = l => { const n = l.notes || {}; const sec = (n.sections || [])[0]; const b = (sec?.blocks || []).map(x => x.text || (x.items || []).join(' · ')).join(' '); return String(n.subtitle || n.summary || b || '').replace(/[*#_>`]/g, '').slice(0, 220); };
-  const when = d => new Date(d).toLocaleDateString(A ? 'ar-SA-u-ca-gregory' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  const when = d => new Date(d).toLocaleDateString(A ? 'ar-SA-u-ca-gregory' : 'en-GB', { day: 'numeric', month: 'short', ...(new Date(d).getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }) });
   const unitName = u => A ? String(u || '').replace(/^Recording (\d+ \w+) (\d+:\d+)$/, (m, d, t) => `تسجيل ${d} ${t}`) : u;
   list.innerHTML = `${Object.keys(subs).length > 1 ? `<div class="lb-subs" data-noi18n><button type="button" class="chip${libSub ? '' : ' on'}" data-sub="">${LL('All', 'الكل')} <small>${ar(all.length)}</small></button>${Object.entries(subs).map(([id, x]) => `<button type="button" class="chip${libSub === id ? ' on' : ''}" data-sub="${esc(id)}" dir="auto">${esc(subName(x.name))} <small>${ar(x.n)}</small></button>`).join('')}</div>` : ''}
     ${libSub && shown.length > 1 ? `<button type="button" class="ghost small book-btn" data-book="${esc(libSub)}">${LL(`Make the subject book (${shown.length} lessons)`, `اصنع كتاب المادة (${ar(shown.length)} دروس)`)}</button>` : ''}
     <div class="lb-grid" data-noi18n>${shown.map(l => `<article class="kp-card lb-card" data-c="${esc(l.color || '')}"${l.bg && window.JundBg ? ` style="${window.JundBg.style(l.bg)}"` : ''}>
-      <button type="button" class="lb-open" data-open="${l.id}" dir="auto">${l.draft ? `<span class="tag">${LL('Draft', 'مسودة')}</span> ` : ''}<b>${esc(l.notes?.title || unitName(l.unit))}</b>${preview(l) ? `<span class="lb-pre">${esc(preview(l))}</span>` : ''}
-        <small><span class="lb-sub">${esc(subName(l.subject.name))}</span> · ${when(l.date)}</small></button>
-      <button type="button" class="icon-btn lb-more" data-more="${l.id}" aria-label="${LL('More', 'المزيد')}">⋮</button></article>`).join('')}</div>`;
+      <button type="button" class="lb-open" data-open="${l.id}">${l.draft ? `<span class="tag">${LL('Draft', 'مسودة')}</span> ` : ''}<b dir="auto">${esc(l.notes?.title || unitName(l.unit))}</b>${preview(l) ? `<span class="lb-pre" dir="auto">${esc(preview(l))}</span>` : ''}</button>
+      <div class="lb-foot"><span class="lb-meta"><b class="lb-sub" dir="auto">${esc(subName(l.subject.name))}</b><small>${when(l.date)}</small></span>
+        <button type="button" class="icon-btn lb-more" data-more="${l.id}" aria-label="${LL('More', 'المزيد')}"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5.5" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="12" cy="18.5" r="1.7"/></svg></button></div></article>`).join('')}</div>`;
   $$('[data-sub]', list).forEach(b => b.onclick = () => { libSub = b.dataset.sub; renderLibrary(); });
   $$('[data-open]', list).forEach(b => b.onclick = async () => openLesson(await idb.get(b.dataset.open)));
   $$('[data-book]', list).forEach(b => b.onclick = () => makeBook(b.dataset.book));

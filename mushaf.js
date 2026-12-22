@@ -450,10 +450,10 @@ async function paintPages() {
       <button type="button" class="q-ib" id="q-find" aria-label="${L('Search', 'بحث')}">${svg(IC.search)}</button>
       <button type="button" class="q-ib" id="q-set" aria-label="${L('Reading settings', 'إعدادات القراءة')}">${svg(IC.gear)}</button></div>
     <div class="mp-wrap" id="mp" dir="rtl" tabindex="0" aria-label="${L('Mushaf pages. Press Enter to show or hide the tools.', 'صفحات المصحف. اضغط Enter لإظهار الأدوات أو إخفائها.')}">${Array.from({ length: 604 }, (_, i) => `<section class="mp-pg" data-p="${i + 1}"></section>`).join('')}</div>
-    <div class="mp-bar mp-down">${tips < 5 ? `<p class="mp-tip">${L('Tap the page to show or hide these. While they show, tap a verse for its meaning.', 'المس الصفحة لإظهار هذه الأدوات أو إخفائها. وهي ظاهرة: المس الآية لمعناها.')}</p>` : ''}
+    <div class="mp-bar mp-down">
       <div class="mp-slide"><output id="mp-at" for="mp-range"></output><input type="range" id="mp-range" dir="rtl" min="1" max="604" step="1" value="${start}" aria-label="${L('Go to a page', 'انتقل إلى صفحة')}"></div>
       <div class="mp-row">${modeBar(st)}<button type="button" class="q-ib" id="mp-moon" aria-label="${L('Light or dark page', 'صفحة فاتحة أو داكنة')}">${svg(IC.moon)}</button></div></div></div>`;
-  if (tips < 5) store.set('mushafTips', tips + 1);
+  if (!tips) { store.set('mushafTips', 1); window.JundCal?.toast?.(L('Tap the page to show or hide the tools', 'المس الصفحة لإظهار الأدوات أو إخفائها'), 5000); }
   $('#q-back', sc).onclick = () => back();
   $('#q-find', sc).onclick = () => { document.body.classList.remove('q-pages'); view = 'list'; paint().then(() => $('#q-q')?.focus()); };
   $('#q-ribbtn', sc).onclick = () => ribbonSheet(cur.s, cur.a || 1);
@@ -485,7 +485,7 @@ async function paintPages() {
   await fillPage(start);
   goPage(start, true);
   // the tools show for a moment on opening, so everyone knows they are there; touching them keeps them
-  clearTimeout(barsT); barsT = setTimeout(() => { if (wrap.isConnected) bars(false); }, tips < 5 ? 5000 : 2500);
+  clearTimeout(barsT); barsT = setTimeout(() => { if (wrap.isConnected) bars(false); }, tips ? 2500 : 5000);
   $$('.mp-bar', sc).forEach(x => ['pointerdown', 'focusin'].forEach(k => x.addEventListener(k, () => clearTimeout(barsT))));
   // watching which page is in view starts only now, so the pages before the one opened are not read for nothing
   pageObs = new IntersectionObserver(es => es.forEach(en => { if (en.isIntersecting && en.intersectionRatio > 0.6) pageShown(+en.target.dataset.p); }), { root: wrap, threshold: [0.6] });
@@ -910,7 +910,7 @@ function settings() {
     <label class="q-set-row"><span>${L('Transliteration (Latin letters)', 'النطق بالحروف اللاتينية')}</span><input type="checkbox" id="q-set-tl" ${st.tl ? 'checked' : ''}></label>
     <label class="q-set-row"><span>${L('Reciter', 'القارئ')}</span><select id="q-set-rec">${RECITERS.map(([k, ar, en]) => `<option value="${k}" ${k === st.rec ? 'selected' : ''}>${A() ? ar : en}</option>`).join('')}</select></label>
     <label class="q-set-row"><span>${L('Repeat each verse', 'كرّر كل آية')}</span><select id="q-set-rep">${[1, 2, 3, 5, 10, 0].map(n => `<option value="${n}" ${n === (st.rep ?? 1) ? 'selected' : ''}>${n === 1 ? L('Once', 'مرة واحدة') : n === 0 ? L('Until I stop it', 'حتى أوقفه') : N(n) + ' ' + L('times', 'مرات')}</option>`).join('')}</select></label>
-    <p class="muted fine">${L('Mushaf: the Arabic alone, page by page like the printed Mushaf. Translation: each verse with its meaning under it. Tafsir: each verse with al-Muyassar under it.', 'المصحف: العربية وحدها صفحة صفحة كالمصحف المطبوع. الترجمة: كل آية ومعناها تحتها. التفسير: كل آية والتفسير الميسّر تحتها.')}</p>`;
+    <p class="muted fine">${L('Tap the page to show or hide the tools; while they show, tap a verse for its meaning. Mushaf: the Arabic alone, page by page like the printed Mushaf. Translation: each verse with its meaning under it. Tafsir: each verse with al-Muyassar under it.', 'المس الصفحة لإظهار الأدوات أو إخفائها، وهي ظاهرة المس الآية لمعناها. المصحف: العربية وحدها صفحة صفحة كالمصحف المطبوع. الترجمة: كل آية ومعناها تحتها. التفسير: كل آية والتفسير الميسّر تحتها.')}</p>`;
   d.insertAdjacentHTML('beforeend', `<p class="muted fine">${L('Mushaf pages: the Madinah Mushaf (1441H), King Fahd Glorious Quran Printing Complex, in its own script.', 'صفحات المصحف: مصحف المدينة النبوية (١٤٤١هـ) بخطّه، من مجمع الملك فهد لطباعة المصحف الشريف.')}</p>`);
   document.body.appendChild(d); d.showModal();
   const done = () => { if (view === 'read') paintRead(); };

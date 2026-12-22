@@ -162,8 +162,8 @@ def main():
     # the real thing: Mustatar closed, wait for the alarm time, it must ring by itself with its own sound
     adb("shell", "input", "keyevent", "KEYCODE_HOME"); time.sleep(1)
     adb("shell", "am", "kill", PKG)
-    wait = max(0, (int(fs.get("nextAt") or 0) / 1000) - time.time()) + 8 if isinstance(fs, dict) else 0
-    print(f"     waiting {int(wait)} s for the alarm with the app closed", flush=True); time.sleep(min(wait, 150))
+    secs = max(0, (int(fs.get("nextAt") or 0) / 1000) - time.time()) + 8 if isinstance(fs, dict) else 0
+    print(f"     waiting {int(secs)} s for the alarm with the app closed", flush=True); time.sleep(min(secs, 150))
     svc = adb("shell", "dumpsys", "activity", "services", "sa.jund.notes.AlarmService")
     notes = adb("shell", "dumpsys", "notification", "--noredact")
     check("isForeground=true" in svc and "mustatar-alarm-v2" in notes, "with Mustatar closed, the alarm rings by itself at its time (its own sound, Stop and Snooze)")

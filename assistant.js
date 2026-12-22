@@ -21,13 +21,13 @@ let log = store.get('assistantLog', []).map(wake);
 let chatId = store.get('chatId') || ('c' + Date.now().toString(36));
 // past conversations, newest first: [{ id, title, t, log }]
 const chats = () => store.get('chats', []);
-function saveChat() {
+function saveChat(when = Date.now()) {
   if (!log.length) return;
   const prev = chats().find(c => c.id === chatId), all = chats().filter(c => c.id !== chatId);
   const first = log.find(m => m.who === 'me')?.text || 'Chat';
   // the one-line summary stays while the chat is unchanged
   const summary = prev?.summary && (prev.log || []).length === Math.min(60, log.length) ? prev.summary : undefined;
-  all.unshift({ id: chatId, title: first.replace(/^📎[^\n]*\n/, '📎 ').slice(0, 60), t: summary ? prev.t : Date.now(), log: log.slice(-60), ...(summary ? { summary } : {}), ...(scope.length ? { scope } : {}) });
+  all.unshift({ id: chatId, title: first.replace(/^📎[^\n]*\n/, '📎 ').slice(0, 60), t: summary ? prev.t : when, log: log.slice(-60), ...(summary ? { summary } : {}), ...(scope.length ? { scope } : {}) });
   store.set('chats', all.slice(0, 50));
 }
 // notes picked in My notes for this chat (Ask about them / Quiz me): the answers come from these
@@ -72,8 +72,11 @@ const SAME_CHAT = 2 * 3600e3;
 (() => {
   if (!log.length) return;
   const last = chats().find(c => c.id === chatId);
-  if (last && Date.now() - last.t < SAME_CHAT) { scope = last.scope || []; return; }
-  const was = chatId; if (!last) saveChat();
+  // a chat kept by an older version may not be in the list yet: its last message tells when it was
+  const at = last?.t || log[log.length - 1].t || 0;
+  if (!last) saveChat(at);
+  if (Date.now() - at < SAME_CHAT) { scope = last?.scope || []; return; }
+  const was = chatId;
   chatId = 'c' + Date.now().toString(36); store.set('chatId', chatId); log = []; store.set('assistantLog', []);
   setTimeout(() => summarize(was), 4000);
 })();

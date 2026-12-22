@@ -48,8 +48,8 @@ async def titles(pg): return await pg.evaluate("[...document.querySelectorAll('#
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(args=["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"])
-        # ---------- a new chat on every open, the old one in ☰; no chat limit ----------
-        old = int(time.time() * 1000) - 60_000
+        # ---------- a new chat when opened the next day, the old one in ☰; no chat limit ----------
+        old = int(time.time() * 1000) - 26 * 3600_000   # yesterday
         seed = f"localStorage.setItem('jn_chatId', JSON.stringify('cOld'));localStorage.setItem('jn_assistantLog', JSON.stringify([{{who:'me',text:'What did we say about fasting?',t:{old}}},{{who:'ai',text:'We said it starts at dawn.',t:{old}}}]));" \
                f"localStorage.setItem('jn_mstData:assistant', JSON.stringify({{saved:{old},log:[{{who:'me',text:'cloud copy'}},{{who:'ai',text:'old'}}]}}));" \
                "const d=new Date().toLocaleDateString('en-CA'); localStorage.setItem('jn_planUse', JSON.stringify({day:d, month:d.slice(0,7), rec:0, msg:400, text:0, yt:0, quiz:0}));"

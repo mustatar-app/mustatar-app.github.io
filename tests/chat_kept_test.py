@@ -67,6 +67,13 @@ async def main():
             await go(); r = await pg.evaluate(row)
             check(not await pg.evaluate(talking) and bool(r) == want, f"{hours} hours later: a fresh page, the last chat {'one tap away' if want else 'only in the list'} ({r!r})")
         check(await pg.evaluate("JundAssistant.chats().some(x => x.title.includes('patience'))"), "the chat is still in the ☰ list")
+        # a chat kept by an older version, not in the list yet: its last message tells when it was
+        for hours, same in ((1, True), (30, False)):
+            await pg.evaluate("""h => { const t = Date.now() - h * 3600e3; localStorage.setItem('jn_chatId', '"cOlder' + h + '"');
+                localStorage.setItem('jn_assistantLog', JSON.stringify([{ who: 'me', text: 'What is sincerity?', t }, { who: 'ai', text: 'Doing it for Allah.', t }])); }""", hours)
+            await go()
+            check(await pg.evaluate(talking) == same and await pg.evaluate("JundAssistant.chats().filter(x => x.title.includes('sincerity')).length") == (1 if same else 2),
+                  f"a chat from an older version, {hours} hours old: {'goes on' if same else 'a fresh page, the chat kept in the list'}")
         # closed while the answer was being written
         state["hang"] = 60
         await pg.fill("#as-text", "Explain gratitude to me"); await pg.click("#as-send"); await pg.wait_for_timeout(900)

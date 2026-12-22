@@ -10,6 +10,9 @@ updates:
     directory: /android
     schedule: { interval: monthly }
     open-pull-requests-limit: 2
+    ignore:   # big jumps of the Android tools are done by hand with the Google Play work
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major', 'version-update:semver-minor']
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: monthly }

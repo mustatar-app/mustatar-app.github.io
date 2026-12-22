@@ -43,7 +43,7 @@ async def main():
             const p = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura-nu-latn', {day:'numeric', month:'numeric'}).formatToParts(new Date(c.date + 'T12:00'));
             const g = t => +p.find(x => x.type === t).value; const want = {ramadan:[9,1], qadr:[9,21], fitr:[10,1], arafah:[12,9], adha:[12,10], hijri:[1,1], ashura:[1,10]}[c.id];
             return want && g('month') === want[0] && g('day') === want[1]; })""")
-        check(ok and all(n in names for n in ["Ramadan", "Eid al-Fitr", "Day of Arafah", "Eid al-Adha", "Islamic New Year"]), "c1 Ramadan, Eid, Arafah… on their Umm al-Qura dates")
+        check(ok and all(n in names for n in ["Ramadan", "Eid al-Fitr", "Day of Arafah", "Eid al-Adha", "Start of the Hijri year"]), "c1 Ramadan, Eid, Arafah… on their Umm al-Qura dates")
         check(all(0 <= x["days"] <= 400 or x.get("inside") for x in L), "c2 every countdown is ahead (or happening now)")
         check("Exam: Fiqh" in names and "Exam: far away" not in names, "c3 exams in the next 60 days show; far ones do not")
         check([x["days"] for x in L] == sorted(x["days"] if not x.get("inside") else -1 for x in L), "c4 nearest first")

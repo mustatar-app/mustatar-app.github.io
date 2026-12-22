@@ -2538,10 +2538,12 @@ body:not(.as-talking) #top-new, body:not(.on-home) #top-new { display: none !imp
 /* boxes: flat paper cards with a thin rule, like index cards — no glow, no gradients */
 :root[data-ink] .card, :root[data-ink] .hm-card, :root[data-ink] .pt-card, :root[data-ink] .ov-card, :root[data-ink] .az-card,
 :root[data-ink] .az-tile, :root[data-ink] .is-tile, :root[data-ink] .is-link, :root[data-ink] .is-ev, :root[data-ink] .px-big,
-:root[data-ink] .lib-item, :root[data-ink] .rs-row, :root[data-ink] .tl-fold, :root[data-ink] .az-home, :root[data-ink] .kp-card {
+:root[data-ink] .lib-item, :root[data-ink] .rs-row, :root[data-ink] .tl-fold, :root[data-ink] .az-home, :root[data-ink] .kp-card:not([data-c]), :root[data-ink] .kp-card[data-c=""] {
   background: var(--surface) !important; border: 1px solid var(--line) !important; box-shadow: none !important; border-radius: 16px;
 }
 :root[data-ink] .ov-card { border-style: solid !important; }
+/* a coloured note keeps its colour in every theme (the theme only sets the plain cards) */
+:root[data-ink] .kp-card[data-c]:not([data-c=""]) { background: var(--kc) !important; border: 1px solid color-mix(in srgb, var(--kc) 70%, var(--line)) !important; box-shadow: none !important; border-radius: 16px; }
 
 /* lists (Me, the + sheet): rows on the page with rules between them */
 :root[data-ink] .mx-group { background: transparent !important; border: 0 !important; border-radius: 0; box-shadow: none !important; }
@@ -2945,3 +2947,13 @@ body.q-pages { overflow: hidden; }
 .mp-foot { text-align: center; font-size: .74rem; color: color-mix(in srgb, currentColor 55%, transparent); padding-top: 2px; }
 .mp-rib { width: 0; display: inline-block; position: relative; }
 .mp-rib svg { position: absolute; top: -.9em; inset-inline-start: -.35em; }
+
+/* ---------- Today: the chat you were in, one tap away ---------- */
+.as-goon { display: flex; align-items: center; gap: 10px; width: 100%; margin: 0 0 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); color: var(--ink); font: inherit; text-align: start; }
+.as-goon[hidden], #screen-assistant.talking .as-goon { display: none; }
+.as-goon b { flex: none; font-size: .86rem; font-weight: 600; }
+.as-goon span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: .86rem; }
+.as-goon i { flex: none; font-style: normal; color: var(--muted); }
+[dir="rtl"] .as-goon i { transform: scaleX(-1); }
+#screen-assistant.resting .as-log { display: none; }
+.as-carry { margin-top: 10px; }

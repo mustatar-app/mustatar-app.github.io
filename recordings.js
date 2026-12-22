@@ -193,6 +193,18 @@ async function summary() {
   const list = await rows().catch(() => []);
   return { left: list.filter(r => r.status !== 'done'), done: list.filter(r => r.status === 'done') };
 }
-window.JundRecs = { started, finished, keepText, linkNote, audioFor: async id => { if (!id) return null; const it = await get(id).catch(() => null); return it?.audio || null; }, open: () => { cleanup().finally(paint); }, summary, paint };
+// the kept sound of a job, named as before so the parts already heard are recognised
+async function fileFor(id) {
+  const r = id && await get(id); if (!r) return null;
+  let f = r.audio;
+  if (!f && r.sid) f = ((await window.JundRecorder?.sessions?.()) || []).find(s => s.id === r.sid)?.file;
+  if (!f) return null;
+  const file = f instanceof File ? f : new File([f], (r.name || 'Recording') + '.mp3', { type: f.type || 'audio/mpeg' });
+  if (r.sid) file._sid = r.sid;
+  file._txid = r.id; return file;
+}
+// the words of a job that was fully heard (only its notes were missing)
+const wordsOf = async id => { const r = id ? await get(id).catch(() => null) : null; return r?.status === 'done' ? r.text || '' : ''; };
+window.JundRecs = { fileFor, wordsOf, started, finished, keepText, linkNote, audioFor: async id => { if (!id) return null; const it = await get(id).catch(() => null); return it?.audio || null; }, open: () => { cleanup().finally(paint); }, summary, paint };
 setTimeout(() => cleanup().catch(() => {}), 5000);
 })();

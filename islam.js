@@ -82,5 +82,7 @@ function ask(q) {
 }
 function open(topic) { screen(); cur = topic && TOPICS.some(t => t.id === topic) ? topic : null; J.show('islam'); paint(); }
 window.addEventListener('mustatar-screen', () => { const s = $('#screen-islam'); if (s && !s.hidden) paint(); });
-window.JundIslam = { open, TOPICS, LINKS };
+// back from a topic goes to the topics, not out of Discover Islam
+function back() { const s = $('#screen-islam'); if (!cur || !s || s.hidden) return false; cur = null; paint(); return true; }
+window.JundIslam = { open, back, TOPICS, LINKS };
 })();

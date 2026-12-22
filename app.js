@@ -655,8 +655,8 @@ async function serverFetch(path, init = {}) {
   }
   return res;
 }
-async function callServer({ system, user, maxTokens = 30000, onText, signal, json = true, deep = false, studyNotes = false, assistant = false, preferBackup = false, claude = false, think = false }) {
-  const res = await serverFetch('/write', { method: 'POST', signal, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ system, user, maxTokens, json, deep, studyNotes, assistant, preferBackup, claude, think }) });
+async function callServer({ system, user, maxTokens = 30000, onText, signal, json = true, deep = false, studyNotes = false, assistant = false, preferBackup = false, claude = false, think = false, careful = false }) {
+  const res = await serverFetch('/write', { method: 'POST', signal, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ system, user, maxTokens, json, deep, studyNotes, assistant, preferBackup, claude, think, careful }) });
   return readStream(res, onText);
 }
 const cutOff = s => s === 'max_tokens' || s === 'incomplete';

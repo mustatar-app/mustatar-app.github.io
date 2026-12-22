@@ -24,7 +24,7 @@ def fake():
             elif "ONE well-organised note" in sysm: out = json.dumps({"title": "Fasting, combined", "text": "**Fasting** is a pillar.\n- Starts at dawn\n- Forgetting does not break it"})
             elif "Do what the user asks" in sysm: out = json.dumps({"title": "Revision plan", "text": "- Monday: fasting\n- Tuesday: hadith terms"})
             elif "Summarise this chat" in sysm: out = "A chat about fasting."
-            elif "general assistant" in sysm or "You can act on his calendar" in sysm:
+            elif "You are Mustatar" in sysm:
                 u = b.get("user", "")
                 if "save this as a note" in u.lower(): out = json.dumps({"reply": "Saved.", "actions": [{"do": "note", "title": "From chat", "text": "Remember the dates"}]})
                 else: out = json.dumps({"reply": "Here is the answer from your notes.", "actions": []})

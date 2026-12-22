@@ -149,7 +149,7 @@ function full(id, color) {
 }
 // a preview button for a picker: a small window for nature, a round one for paper
 const swatch = (id, on) => { const nm = id ? (AR() ? P[id].ar : P[id].en) : (AR() ? 'بلا خلفية' : 'None'), nat = P[id]?.kind === 'nature';
-  return `<button type="button" class="bg-sw${nat || P[id]?.kind === 'wall' ? ' nat' : ''}${on ? ' on' : ''}" data-bg="${id}" style="${nat ? `background-image:${pic(id, true)}` : id ? full(id) : ''}" title="${nm}" aria-label="${nm}">${id ? '' : '⊘'}</button>`; };
+  return `<button type="button" class="bg-sw${nat || P[id]?.kind === 'wall' ? ' nat' : ''}${on ? ' on' : ''}" data-bg="${id}" style="${nat ? `background-image:${pic(id, true)}` : P[id]?.kind === 'tile' ? `background:#F5F4EF ${enc(strong(P[id].svg(P[id].tint)))} center/${Math.min(44, P[id].size / 2)}px` : id ? full(id) : ''}" title="${nm}" aria-label="${nm}">${id ? '' : '⊘'}</button>`; };
 
 /* the whole app: the picture behind everything, alive but quiet: rain falls, leaves pass on the breeze, mist drifts, and
    the picture itself breathes slowly. Nothing moves for people who asked their phone for less motion. */

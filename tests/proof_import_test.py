@@ -57,7 +57,7 @@ async def main():
         pg.on("pageerror", lambda e: errs.append(str(e)))
         await pg.goto(BASE); await pg.wait_for_timeout(1200)
         await pg.click('.tabbar [data-nav="library"]'); await pg.wait_for_timeout(400)
-        check(await pg.is_visible("#kp-bring"), "i1 empty My notes offers Bring your notes")
+        check(await pg.is_visible("#nt-bring"), "i1 an empty Notes page offers Bring your notes")
         await pg.click('.tabbar [data-nav="me"]'); await pg.wait_for_timeout(300)
         await pg.evaluate("JundHub.open('tools')"); await pg.wait_for_timeout(300)
         await pg.click('.hub-row[data-k="bring"]'); await pg.wait_for_timeout(300)

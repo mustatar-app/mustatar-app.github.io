@@ -118,7 +118,7 @@ function screen() {
 let cur = null, q = '';
 async function paint() {
   const s = screen(); if (s.hidden) return;
-  s.dir = 'rtl';
+  s.dir = AR() ? 'rtl' : 'ltr';   // the page follows the app's language; the dhikr itself is always right to left
   const b = await load().catch(() => null);
   if (!b) { s.innerHTML = `<p class="muted">${L('Could not load the adhkar. Check the internet once, then they work offline.', 'تعذّر تحميل الأذكار. اتصل بالإنترنت مرة واحدة، ثم تعمل دون إنترنت.')}</p>`; return; }
   if (cur) return paintSet(s, b);
@@ -130,7 +130,7 @@ async function paint() {
     <div class="az-quick"><button type="button" class="az-qb" id="az-tsb">📿 ${L('Tasbeeh', 'المسبحة')}</button><button type="button" class="az-qb" id="az-fav-set">⭐ ${L('My adhkar', 'أذكاري')}${favs().length ? ` <small>${num(favs().length)}</small>` : ''}</button><button type="button" class="az-qb" id="az-qibla">🧭 ${L('Qibla', 'القبلة')}</button></div>
     <div class="az-grid">${FEATURED.map(f => { const d = p.sets[f.id]; return `<button type="button" class="az-tile ${d?.done ? 'done' : ''}" data-set="${f.id}"><span class="az-ic">${f.ic}</span><b>${AR() ? f.ar : f.en}</b>${d?.done ? '<small>✓</small>' : d?.n ? `<small>${num(d.n)}/${num(d.of)}</small>` : ''}</button>`; }).join('')}</div>
     <input id="az-q" type="search" dir="rtl" placeholder="${L('Search all of Hisn al-Muslim…', 'ابحث في حصن المسلم كله…')}" value="${esc(q)}">
-    <div class="az-all">${(q ? hits : all).map(k => `<button type="button" class="az-row" data-sec="${esc(k)}">${esc(k)}</button>`).join('') || `<p class="muted">${L('Nothing found.', 'لا نتائج.')}</p>`}</div>
+    <div class="az-all">${(q ? hits : all).map(k => `<button type="button" class="az-row" data-sec="${esc(k)}" dir="rtl">${esc(k)}</button>`).join('') || `<p class="muted">${L('Nothing found.', 'لا نتائج.')}</p>`}</div>
     <p class="muted fine">${L('From “Hisn al-Muslim” by Sa‘id ibn ‘Ali ibn Wahf al-Qahtani.', 'من كتاب «حصن المسلم» لسعيد بن علي بن وهف القحطاني.')}</p>`;
   $$('[data-set]', s).forEach(x => x.onclick = () => { cur = { id: x.dataset.set }; paint(); });
   $$('[data-sec]', s).forEach(x => x.onclick = () => { cur = { id: 'sec', sec: [x.dataset.sec], title: x.dataset.sec }; paint(); });
@@ -167,7 +167,7 @@ function paintSet(s, b) {
   if (!items.length) { s.innerHTML = `<div class="az-top"><button type="button" class="ghost small" id="az-back">‹ ${L('Back', 'رجوع')}</button><b class="az-title">⭐ ${esc(title)}</b><span></span></div><p class="muted az-empty">${L('Tap ☆ on any dhikr to keep it here.', 'اضغط ☆ على أي ذكر ليُحفظ هنا.')}</p>`; $('#az-back', s).onclick = () => { cur = null; paint(); }; return; }
   if (cur.j == null) cur.j = Math.max(0, items.findIndex((x, j) => leftOf(x, j) > 0)); if (cur.j >= items.length) cur.j = 0;
   const head = `<div class="az-top"><button type="button" class="ghost small" id="az-back">‹ ${L('Back', 'رجوع')}</button><b class="az-title">${f?.ic || (isFavSet ? '⭐' : '📖')} ${esc(title)}</b>
-      <span class="az-tools"><button type="button" class="az-tb" id="az-smaller" aria-label="${L('Smaller text', 'خط أصغر')}">A−</button><button type="button" class="az-tb" id="az-bigger" aria-label="${L('Bigger text', 'خط أكبر')}">A+</button><button type="button" class="az-tb" id="az-view" aria-label="${view === 'one' ? L('Show as a list', 'اعرضها قائمة') : L('One at a time', 'واحدًا واحدًا')}">${view === 'one' ? '☰' : '▭'}</button></span></div>
+      <span class="az-tools"><button type="button" class="az-tb" id="az-smaller" dir="ltr" aria-label="${L('Smaller text', 'خط أصغر')}">A−</button><button type="button" class="az-tb" id="az-bigger" dir="ltr" aria-label="${L('Bigger text', 'خط أكبر')}">A+</button><button type="button" class="az-tb" id="az-view" aria-label="${view === 'one' ? L('Show as a list', 'اعرضها قائمة') : L('One at a time', 'واحدًا واحدًا')}">${view === 'one' ? '☰' : '▭'}</button></span></div>
     <div class="az-bar"><i style="width:${Math.round(doneN() / items.length * 100)}%"></i></div>`;
   const finish = () => { if (st.done) { window.JundCal?.toast(L('✓ Done. May Allah accept it.', '✓ تمّت. تقبّل الله منك.'), 3000); window.JundAdhkar?.paintToday?.(); } };
   // one count: returns how many are left for that dhikr
@@ -191,21 +191,21 @@ function paintSet(s, b) {
   };
   const tail = `${isWird ? `<button type="button" class="link az-more" id="az-hisn">${L('The full morning and evening adhkar from Hisn al-Muslim', 'أذكار الصباح والمساء كاملة من حصن المسلم')}</button>` : ''}
     <div class="az-foot"><button type="button" class="link" id="az-reset">${L('Start again', 'ابدأ من جديد')}</button></div>
-    ${secs.length ? `<details class="az-notes"><summary>${L('Sources and virtues', 'المصادر والفضل')}</summary>${secs.map(k => (b[k].footnote || []).map(n => `<p>${esc(n)}</p>`).join('')).join('')}</details>` : ''}`;
+    ${secs.length ? `<details class="az-notes"><summary>${L('Sources and virtues', 'المصادر والفضل')}</summary>${secs.map(k => (b[k].footnote || []).map(n => `<p dir="rtl">${esc(n)}</p>`).join('')).join('')}</details>` : ''}`;
 
   if (view === 'one') {   // ---------- one at a time: tap anywhere on it to count; it moves on by itself ----------
     const j = cur.j, x = items[j], left = leftOf(x, j), done = x.n === 0 ? said(j) : x.n - Math.max(0, left);
     s.innerHTML = `${head}
       <div class="azf ${left <= 0 && x.n !== 0 ? 'done' : ''}" id="azf" role="button" tabindex="0" aria-label="${L('Tap to count', 'اضغط لتعدّ')}">
         <div class="azf-pos">${num(j + 1)} ${L('of', 'من')} ${num(items.length)}${x.g ? ` · ${esc(x.g)}` : ''}</div>
-        <p class="az-text" lang="ar">${esc(x.t)}</p>${x.src ? `<p class="az-src">${esc(x.src)}</p>` : ''}
+        <p class="az-text" lang="ar" dir="rtl">${esc(x.t)}</p>${x.src ? `<p class="az-src" dir="auto">${esc(x.src)}</p>` : ''}
         <div class="azf-hint">${x.n === 0 ? L('As many times as you like', 'عدد مفتوح، كما تشاء') : x.n > 1 ? L(`${x.n} times — tap anywhere`, `${num(x.n)} مرات — اضغط في أي مكان`) : L('Tap anywhere when you have said it', 'اضغط في أي مكان إذا قلته')}</div>
       </div>
       <div class="azf-bar">
         <button type="button" class="az-tb" id="az-fav" aria-label="${L('Keep in my adhkar', 'احفظ في أذكاري')}">${isFav(x.t) ? '★' : '☆'}</button>
-        <button type="button" class="az-tb" id="az-prev" aria-label="${L('Previous', 'السابق')}" ${j ? '' : 'disabled'}>›</button>
+        <button type="button" class="az-tb" id="az-prev" aria-label="${L('Previous', 'السابق')}" ${j ? '' : 'disabled'}>‹</button>
         <button type="button" class="azf-count" id="az-count" aria-label="${L('Count', 'عدّ')}">${ring(x.n === 0 ? 0 : done, x.n || 1)}<b>${x.n === 0 ? (said(j) ? num(said(j)) : '+') : left <= 0 ? '✓' : num(left)}</b></button>
-        <button type="button" class="az-tb" id="az-next" aria-label="${L('Next', 'التالي')}" ${j < items.length - 1 ? '' : 'disabled'}>‹</button>
+        <button type="button" class="az-tb" id="az-next" aria-label="${L('Next', 'التالي')}" ${j < items.length - 1 ? '' : 'disabled'}>›</button>
         <button type="button" class="az-tb" id="az-share" aria-label="${L('Share', 'شارك')}">↗</button>
       </div>${tail}`;
     wire();
@@ -222,16 +222,16 @@ function paintSet(s, b) {
     $('#az-prev', s).onclick = () => go(j - 1); $('#az-next', s).onclick = () => go(j + 1);
     $('#az-fav', s).onclick = e => { const on = toggleFav(x); e.currentTarget.textContent = on ? '★' : '☆'; window.JundCal?.toast(on ? L('Kept in My adhkar', 'حُفظ في أذكاري') : L('Removed from My adhkar', 'أُزيل من أذكاري'), 2000); };
     $('#az-share', s).onclick = async () => { const text = x.t + (x.src ? '\n— ' + x.src : ''); try { await navigator.share({ text }); } catch { try { await navigator.clipboard.writeText(text); window.JundCal?.toast(L('Copied', 'نُسخ'), 1500); } catch {} } };
-    // swipe to the next or previous (Arabic: the next one comes from the left)
+    // swipe to the next or previous, the same way as the arrows (Arabic: the next one comes from the left)
     let x0 = null; const card = $('#azf', s);
     card.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; }, { passive: true });
-    card.addEventListener('touchend', e => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0; x0 = null; if (Math.abs(dx) > 60) { card.onclick = null; setTimeout(() => card.onclick = tap, 50); go(dx > 0 ? j + 1 : j - 1); } }, { passive: true });
+    card.addEventListener('touchend', e => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0; x0 = null; if (Math.abs(dx) > 60) { card.onclick = null; setTimeout(() => card.onclick = tap, 50); go(dx > 0 === AR() ? j + 1 : j - 1); } }, { passive: true });
     return;
   }
   // ---------- as a list ----------
   s.innerHTML = `${head}<p class="muted fine az-count">${num(doneN())} / ${num(items.length)}</p>
-    <div class="az-list">${items.map((x, j) => { const left = leftOf(x, j), hd = x.g && x.g !== items[j - 1]?.g ? `<h3 class="az-g">${esc(x.g)}</h3>` : ''; return `${hd}<div class="az-card ${left <= 0 && x.n !== 0 ? 'done' : ''}" data-j="${j}">
-      <p class="az-text" lang="ar">${esc(x.t)}</p>${x.src ? `<p class="az-src">${esc(x.src)}</p>` : ''}
+    <div class="az-list">${items.map((x, j) => { const left = leftOf(x, j), hd = x.g && x.g !== items[j - 1]?.g ? `<h3 class="az-g" dir="auto">${esc(x.g)}</h3>` : ''; return `${hd}<div class="az-card ${left <= 0 && x.n !== 0 ? 'done' : ''}" data-j="${j}">
+      <p class="az-text" lang="ar" dir="rtl">${esc(x.t)}</p>${x.src ? `<p class="az-src" dir="auto">${esc(x.src)}</p>` : ''}
       <div class="az-row2"><button type="button" class="az-tb az-star" data-fav="${j}">${isFav(x.t) ? '★' : '☆'}</button><button type="button" class="az-tap ${x.n === 0 ? 'open' : ''}" data-tap="${j}" aria-label="${L('Count', 'عدّ')}">${x.n === 0 ? (said(j) ? num(said(j)) : '+') : left <= 0 ? '✓' : num(left)}</button></div></div>`; }).join('')}</div>${tail}`;
   wire();
   $$('[data-fav]', s).forEach(btn => btn.onclick = () => { const on = toggleFav(items[Number(btn.dataset.fav)]); btn.textContent = on ? '★' : '☆'; });
@@ -246,7 +246,7 @@ function paintSet(s, b) {
 /* ---------- the tasbeeh: a free counter, tap anywhere ---------- */
 const PHRASES = ['سُبْحَانَ اللَّهِ', 'الْحَمْدُ لِلَّهِ', 'اللَّهُ أَكْبَرُ', 'لَا إِلَهَ إِلَّا اللَّهُ', 'أَسْتَغْفِرُ اللَّهَ', 'اللَّهُمَّ صَلِّ عَلَى مُحَمَّدٍ', 'سُبْحَانَ اللَّهِ وَبِحَمْدِهِ'];
 function tasbeeh() {
-  const d = document.createElement('dialog'); d.className = 'tsb'; d.dir = 'rtl'; d.setAttribute('data-noi18n', '');
+  const d = document.createElement('dialog'); d.className = 'tsb'; d.dir = AR() ? 'rtl' : 'ltr'; d.setAttribute('data-noi18n', '');
   const st = { ...{ i: 0, target: 33, n: 0 }, ...(store.get('tasbeehNow', {}) || {}) };
   const save = () => store.set('tasbeehNow', st);
   const day = () => { const all = store.get('tasbeeh', {}) || {}; return all[today()] || 0; };
@@ -275,7 +275,7 @@ function tasbeeh() {
 const opts = () => ({ morning: 20, evening: 15, sleep: '', ...(store.get('adhkarRemind', {}) || {}) });
 function settings() {
   const o = opts();
-  const d = document.createElement('dialog'); d.className = 'cf-dlg'; d.dir = 'rtl'; d.setAttribute('data-noi18n', '');
+  const d = document.createElement('dialog'); d.className = 'cf-dlg'; d.dir = AR() ? 'rtl' : 'ltr'; d.setAttribute('data-noi18n', '');
   const sel = (id, v, list) => `<select id="${id}">${list.map(([k, t]) => `<option value="${k}" ${String(k) === String(v) ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
   const after = p => [[0, L('Off', 'إيقاف')], [5, L(`5 min after ${p}`, `بعد ${p} بـ ٥ دقائق`)], [15, L(`15 min after ${p}`, `بعد ${p} بـ ١٥ دقيقة`)], [20, L(`20 min after ${p}`, `بعد ${p} بـ ٢٠ دقيقة`)], [30, L(`30 min after ${p}`, `بعد ${p} بـ ٣٠ دقيقة`)], [60, L(`1 hour after ${p}`, `بعد ${p} بساعة`)]];
   d.innerHTML = `<b class="cf-t">${L('Adhkar reminders', 'تذكير الأذكار')}</b>
@@ -314,7 +314,7 @@ function paintToday() {
   if (!show || !which || st?.done) { host.hidden = true; return; }
   const f = FEATURED.find(x => x.id === which);
   host.hidden = false;
-  host.innerHTML = `<button type="button" class="az-home" id="az-open"><span>${f.ic}</span><b>${AR() ? f.ar : f.en}</b>${st?.n ? `<small>${num(st.n)}/${num(st.of)}</small>` : `<small>${L('Start', 'ابدأ')}</small>`}<span class="az-chev">‹</span></button>`;
+  host.innerHTML = `<button type="button" class="az-home" id="az-open"><span>${f.ic}</span><b>${AR() ? f.ar : f.en}</b>${st?.n ? `<small>${num(st.n)}/${num(st.of)}</small>` : `<small>${L('Start', 'ابدأ')}</small>`}<span class="az-chev">›</span></button>`;
   $('#az-open', host).onclick = () => open(which);
 }
 function open(id) { screen(); cur = id && (FEATURED.some(f => f.id === id) || id === 'fav') ? { id } : null; J.show('adhkar'); paint(); }

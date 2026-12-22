@@ -57,13 +57,11 @@ const HUBS = {
       { k: 'pin', ic: 'pin', t: () => L('Prayer times & alerts', 'أوقات الصلاة والتنبيه'), s: () => $('#prayer-place')?.selectedOptions?.[0]?.textContent || L('Choose your city', 'اختر مدينتك'), go: () => { J.show('settings'); setTimeout(() => { const c = $('#prayer-place')?.closest('details,.card'); if (c) { if (c.tagName === 'DETAILS') c.open = true; c.scrollIntoView({ block: 'start', behavior: 'smooth' }); } }, 120); } },
       { k: 'islam', ic: 'islam', t: () => L('Discover Islam', 'تعرّف على الإسلام'), s: () => L('Short answers from trusted sources, in your language', 'إجابات قصيرة من مصادر موثوقة، بلغتك'), go: () => window.JundIslam?.open(), screen: 'islam' },
     ] },
-  tools: { ic: 'tools', t: () => L('My tools', 'أدواتي'), sub: () => L('Studio, recordings, the alarm and your chats.', 'الاستوديو والتسجيلات والمنبّه ومحادثاتك.'), now: () => '',
+  tools: { ic: 'tools', t: () => L('My tools', 'أدواتي'), sub: () => L('The alarm, focus lock, and bringing your work here.', 'المنبّه وقفل التركيز ونقل أعمالك إلى هنا.'), now: () => '',
+    // one home for each thing: recordings are in Notes, Studio is on Me, chats are in the ☰ menu
     parts: [
-      { k: 'mic', ic: 'mic', t: () => L('Recordings and files', 'التسجيلات والملفات'), s: () => L('Every recording, its notes and minutes', 'كل تسجيل وملاحظاته ومحضره'), go: () => J.show('recordings'), screen: 'recordings' },
-      { k: 'studio', ic: 'studio', t: () => L('Studio', 'الاستوديو'), s: () => L('Text on photos and videos, subtitles', 'نص على الصور والفيديو، وترجمة مكتوبة'), go: () => J.show('studio'), screen: 'studio' },
       { k: 'alarm', ic: 'alarm', t: () => L('Alarm', 'المنبّه'), s: () => { const n = (window.JundAlarm?.all?.() || []).filter(a => a.on !== false).length; return n ? L(`${n} on`, `${N(n)} مفعّل`) : L('Rings even when the app is closed', 'يرن حتى والتطبيق مغلق'); }, go: () => window.JundAlarm?.open() },
       { k: 'lock', ic: 'lock', t: () => L('Focus lock', 'قفل التركيز'), s: () => L('Stay in Mustatar, phone silent', 'ابقَ في مستطر والهاتف صامت'), go: () => window.JundLock?.open() },
-      { k: 'chat', ic: 'chat', t: () => L('Assistant chats', 'محادثات المساعد'), s: () => { const n = window.JundAssistant?.chats?.().length || 0; return n ? L(`${n} chats`, `${N(n)} محادثة`) : L('Your conversations with Mustatar', 'محادثاتك مع مستطر'); }, go: () => window.JundDrawer?.open() },
       { k: 'bring', ic: 'bring', t: () => L('Bring your work', 'انقل أعمالك'), s: () => L('From Google Keep, Drive, Evernote, Notion…', 'من Google Keep وDrive وEvernote وNotion…'), go: () => window.JundImport?.open() },
     ] },
 };
@@ -81,7 +79,7 @@ function paint() {
   s.dir = A() ? 'rtl' : 'ltr';
   const now = h.now();
   const tabRoot = asTab && cur === 'worship';
-  s.innerHTML = `${tabRoot ? '' : `<button type="button" class="link hub-back" id="hub-back">${A() ? '›' : '‹'} ${backTo()[1]}</button>`}
+  s.innerHTML = `${tabRoot ? '' : `<button type="button" class="link hub-back" id="hub-back">‹ ${backTo()[1]}</button>`}
     <h1 class="screen-title">${h.t()}</h1><p class="muted hub-sub">${h.sub()}</p>
     ${now ? `<div class="hub-now"><span class="hub-dot"></span>${esc(now)}</div>` : ''}
     <div class="hub-list">${h.parts.map(p => { const b = p.badge?.() || 0; return `<button type="button" class="hub-row" data-k="${p.k}"><span class="hub-ic">${svg(IC[p.ic])}</span>

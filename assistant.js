@@ -211,7 +211,7 @@ function homeLayout() {
   window.JundAdhkar?.paintToday?.();
   // the most important step today, from his goals
   const gl = $('#gl-today'), f = sh.goal ? window.JundGoals?.frog?.() : null, A = window.ZadLang === 'ar';
-  if (gl) { gl.hidden = !f; if (f) { gl.innerHTML = `<button type="button" class="az-home gl-home" id="gl-today-b"><span>🎯</span><b dir="auto">${esc(f.text)}</b><small>${A ? 'أهم شيء اليوم' : 'Most important today'}</small><span class="az-chev">‹</span></button>`; $('#gl-today-b').onclick = () => window.JundGoals.open(); } }
+  if (gl) { gl.hidden = !f; if (f) { gl.innerHTML = `<button type="button" class="az-home gl-home" id="gl-today-b"><span>🎯</span><b dir="auto">${esc(f.text)}</b><small>${A ? 'أهم شيء اليوم' : 'Most important today'}</small><span class="az-chev">›</span></button>`; $('#gl-today-b').onclick = () => window.JundGoals.open(); } }
   // overview (a draft, off unless he turns it on): his day in one line
   const ov = $('#ov-today');
   if (ov) { ov.hidden = !sh.overview; if (sh.overview) {
@@ -219,7 +219,7 @@ function homeLayout() {
     const hb = store.get('habits', []) || [], hdone = hb.filter(h => h.days?.[td]).length, gs = (window.JundGoals?.all?.() || []).filter(g => g.status !== 'done');
     const avg = gs.length ? Math.round(gs.reduce((a, g) => a + (window.JundGoals.progress(g) || 0), 0) / gs.length * 100) : 0;
     ov.innerHTML = `<div class="ov-card"><b>${A ? 'نظرة عامة على يومك' : 'Your day at a glance'}</b>
-      <div class="ov-grid"><span><b>${DIG(ev.filter(e => e.done).length + '/' + ev.length)}</b><small>${A ? 'مهام اليوم' : 'tasks today'}</small></span><span><b>${DIG(hdone + '/' + hb.length)}</b><small>${A ? 'عادات' : 'habits'}</small></span><span><b>${DIG(gs.length)}</b><small>${A ? 'أهداف' : 'goals'}</small></span><span><b>${A ? DIG(avg) + '٪' : avg + '%'}</b><small>${A ? 'تقدّم الأهداف' : 'goal progress'}</small></span></div></div>`;
+      <div class="ov-grid"><span><b>${DIG(ev.filter(e => e.done).length + '/' + ev.length)}</b><small>${A ? 'مهام اليوم' : 'tasks today'}</small></span><span><b>${DIG(hdone + '/' + hb.length)}</b><small>${A ? 'عادات' : 'habits'}</small></span><span><b>${DIG(gs.length)}</b><small>${A ? 'أهداف' : 'goals'}</small></span><span><b>${A ? DIG(avg) + '٪' : avg + '%'}</b><small>${A ? 'تقدّم الأهداف' : 'progress'}</small></span></div></div>`;
   } }
   const ed = $('#hm-edit'); if (ed) ed.onclick = () => window.JundHomeEdit?.();
 }

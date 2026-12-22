@@ -112,38 +112,27 @@ const IC = {
   rows: '<rect x="4" y="4" width="16" height="7" rx="1.5"/><rect x="4" y="13" width="16" height="7" rx="1.5"/>',
 };
 
-/* ---------- the Notes screen: My notes | Lessons and files ---------- */
+/* ---------- My notes, a tab of the Notes page (notes.js has the head: the title, the search and the tabs) ---------- */
 let view = 'notes', query = '', selected = new Set(), paintTimer = 0;
-const seg = () => store.get('libSeg', 'keep');
-function setSeg(s) {
-  store.set('libSeg', s);
-  const scr = $('#screen-library'); if (!scr) return;
-  scr.classList.toggle('seg-keep', s === 'keep'); scr.classList.toggle('seg-files', s !== 'keep');
-  $$('#lib-seg [data-seg]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.seg === s)));
-  if (s === 'keep') paint(); else clearSel();
-}
+const seg = () => store.get('notesTab', 'all');
+function setSeg(s) { window.JundNotes ? window.JundNotes.setSeg(s) : store.set('notesTab', s); }
+function tab(s) { if (s === 'keep') paint(); else clearSel(); const b = $('#kp-layout'); if (b) b.hidden = s !== 'keep'; }
 function mount() {
   const scr = $('#screen-library'); if (!scr || $('#keep')) return;
-  const head = scr.querySelector('.row-between');
-  head.insertAdjacentHTML('afterend', `<div class="seg" id="lib-seg" role="tablist"><button type="button" role="tab" data-seg="keep">${t('My notes', 'ملاحظاتي')}</button><button type="button" role="tab" data-seg="files">${t('Lessons and files', 'الدروس والملفات')}</button></div>
-    <div id="keep"><div class="kp-search"><input id="kp-q" type="search" dir="auto" placeholder="${t('Search your notes', 'ابحث في ملاحظاتك')}"><button type="button" class="kp-ib" id="kp-layout"></button></div>
-      <div class="kp-chips" id="kp-chips"></div>
+  scr.insertAdjacentHTML('beforeend', `<div id="keep"><div class="kp-top"><div class="kp-chips" id="kp-chips"></div><button type="button" class="kp-ib" id="kp-layout"></button></div>
       <div id="kp-grid" class="kp-wrap"></div></div>`);
   // the files part: everything that was already on the screen
   const files = document.createElement('div'); files.id = 'lib-files';
-  [...scr.children].filter(x => !['row-between', 'seg'].some(c => x.classList.contains(c)) && x.id !== 'keep' && x.id !== 'lib-seg').forEach(x => files.appendChild(x));
+  [...scr.children].filter(x => !['nt-head', 'nt-all', 'keep'].includes(x.id)).forEach(x => files.appendChild(x));
   scr.appendChild(files);
   scr.insertAdjacentHTML('beforeend', `<div class="kp-selbar" id="kp-selbar" hidden><button type="button" class="kp-ib" id="kp-sel-x" aria-label="${t('Cancel', 'إلغاء')}">${I(IC.x)}</button><b id="kp-sel-n"></b><span class="kp-sp"></span>
       <button type="button" class="kp-ib" data-sa="pin">${I(IC.pin)}</button><button type="button" class="kp-ib" data-sa="color" aria-label="${t('Colour', 'اللون')}">${I(IC.palette)}</button><button type="button" class="kp-ib" data-sa="label" aria-label="${t('Label', 'تصنيف')}">${I(IC.label)}</button><button type="button" class="kp-ib" data-sa="archive">${I(IC.archive)}</button><button type="button" class="kp-ib" data-sa="trash" aria-label="${t('Delete', 'حذف')}">${I(IC.trash)}</button><button type="button" class="kp-ib" data-sa="all" aria-label="${t('Select all', 'تحديد الكل')}">${I(IC.all)}</button></div>
     <button type="button" class="kp-aibtn" id="kp-aibtn" hidden>${I(IC.ai, 18)}<span id="kp-aibtn-t"></span></button>`);
-  $$('#lib-seg [data-seg]').forEach(b => b.onclick = () => setSeg(b.dataset.seg));
-  $('#kp-q').addEventListener('input', e => { query = e.target.value.trim(); paint(); });
   const lay = () => { const one = store.get('kpList', false); $('#kp-grid').classList.toggle('list', one); const b = $('#kp-layout'); b.innerHTML = I(one ? IC.grid : IC.rows); b.setAttribute('aria-label', one ? t('Grid view', 'عرض شبكي') : t('List view', 'عرض قائمة')); };
   $('#kp-layout').onclick = () => { store.set('kpList', !store.get('kpList', false)); lay(); }; lay();
   $('#kp-sel-x').onclick = clearSel;
   $$('#kp-selbar [data-sa]').forEach(b => b.onclick = () => selAction(b.dataset.sa, b));
   $('#kp-aibtn').onclick = () => aiSheet([...selected]);
-  setSeg(seg());
 }
 
 // what shows: notes / a label / archive / bin, then the search
@@ -159,7 +148,7 @@ function shown() {
   }).sort((a, b) => (b.updated || 0) - (a.updated || 0));
 }
 const labels = () => [...new Set((notes || []).filter(n => !n.trashed).flatMap(n => n.labels || []))].sort((a, b) => a.localeCompare(b));
-function paintSoon() { clearTimeout(paintTimer); paintTimer = setTimeout(paint, 60); }
+function paintSoon() { clearTimeout(paintTimer); paintTimer = setTimeout(paint, 60); window.JundNotes?.soon(); }
 async function paint() {
   if (!$('#keep') || seg() !== 'keep') return;
   await load();
@@ -987,7 +976,7 @@ async function search(q, max = 3) {
   return notes.filter(n => !n.trashed).map(n => { const tx = plain(n).toLowerCase(); let s = 0; for (const w of ws) if (tx.includes(w)) s++; return { n, s }; })
     .filter(x => x.s >= (ws.length <= 2 ? 1 : 2)).sort((a, b) => b.s - a.s).slice(0, max).map(x => ({ title: x.n.title, text: plain(x.n) }));
 }
-function newNote(opts = {}) { J.show('library'); setSeg('keep'); return edit(null, opts); }
+function newNote(opts = {}) { J.show('library'); if (seg() !== 'all') setSeg('keep'); return edit(null, opts); }   // on All it stays on All: the new note is on top there
 // the back button: close the editor or stop picking
 function back() { if (selected.size && !$('#screen-library')?.hidden) { clearSel(); return true; } return false; }
 document.addEventListener('click', e => { if (e.target.closest?.('.tabbar [data-nav]') && selected.size) clearSel(); }, true);
@@ -995,5 +984,5 @@ window.addEventListener('mustatar-screen', () => selBar());
 
 mount();
 load().then(() => paint());
-window.JundKeep = { capture, load, all: async () => (await load()).slice(), raw: async id => { await load(); return id ? notes.find(x => x.id === id) || null : notes.slice(); }, fromCloud, imgFromCloud, img: id => DB.img(id), allImg: () => DB.allImg(), putImg: x => DB.putImg(x), shareLink, save, remove, addMany, edit, newNote, search, plain, back, open: () => { J.show('library'); setSeg('keep'); }, setSeg, aiSheet };
+window.JundKeep = { capture, load, all: async () => (await load()).slice(), raw: async id => { await load(); return id ? notes.find(x => x.id === id) || null : notes.slice(); }, fromCloud, imgFromCloud, img: id => DB.img(id), allImg: () => DB.allImg(), putImg: x => DB.putImg(x), shareLink, save, remove, addMany, edit, newNote, search, tab, find: q => { query = q; paint(); }, plain, back, open: () => { J.show('library'); setSeg('keep'); }, setSeg, aiSheet };
 })();

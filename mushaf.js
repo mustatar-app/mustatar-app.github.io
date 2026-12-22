@@ -393,7 +393,7 @@ async function paintRead() {
       <button type="button" class="q-listen" id="q-listen">${svg(IC.play, 16)} ${L('Listen', 'استمع')} · ${esc(A() ? R[1] : R[2])}</button>
       ${s !== 1 && s !== 9 ? '<p class="q-bas" lang="ar">بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ</p>' : ''}</header>
     <div class="q-body${block ? ' with-tr' : ''}" id="q-body">${html}</div>
-    <nav class="q-nextprev">${s > 1 ? `<button type="button" class="ghost" data-go-s="${s - 1}">${A() ? '›' : '‹'} ${esc(sName(s - 1))}</button>` : '<span></span>'}${s < 114 ? `<button type="button" class="primary" data-go-s="${s + 1}">${esc(sName(s + 1))} ${A() ? '‹' : '›'}</button>` : ''}</nav>
+    <nav class="q-nextprev">${s > 1 ? `<button type="button" class="ghost" data-go-s="${s - 1}">‹ ${esc(sName(s - 1))}</button>` : '<span></span>'}${s < 114 ? `<button type="button" class="primary" data-go-s="${s + 1}">${esc(sName(s + 1))} ›</button>` : ''}</nav>
     ${tr ? `<p class="muted fine q-src">${L('Translation of the meanings', 'ترجمة المعاني')}: ${esc((TR.find(t => t[0] === st.tr) || [])[2] || '')}</p>` : ''}${tf ? `<p class="muted fine q-src">${L('Tafsir al-Muyassar — King Fahd Complex for the Printing of the Holy Quran', 'التفسير الميسّر — مجمع الملك فهد لطباعة المصحف الشريف')}</p>` : ''}`;
   $('#q-back', sc).onclick = () => back();
   $('#q-find', sc).onclick = () => { view = 'list'; paint().then(() => $('#q-q')?.focus()); };
@@ -756,7 +756,7 @@ function wrapWords(ctx, words, maxW, space) {
 }
 async function card({ s, from, to, style = 'paper', trCode = '', via = true }) {
   await ready();
-  await Promise.all(['60px "Mustatar Quran"', '600 30px "IBM Plex Sans Arabic"', '400 34px "IBM Plex Sans Arabic"'].map(f => document.fonts?.load?.(f, 'بسم الله').catch(() => {})));
+  await Promise.all(['60px "Mustatar Quran"', '600 30px "Vazirmatn"', '400 34px "Vazirmatn"', '400 34px "Inter"'].map(f => document.fonts?.load?.(f, 'بسم الله').catch(() => {})));
   const C = CARDS[style] || CARDS.paper, W = 1080, pad = 70, inner = W - pad * 2;
   const vs = T[s - 1][1].slice(from - 1, to), chars = vs.join(' ').length;
   const size = chars < 120 ? 66 : chars < 300 ? 58 : chars < 600 ? 50 : chars < 1000 ? 44 : 38, lh = Math.round(size * 1.95);
@@ -767,7 +767,7 @@ async function card({ s, from, to, style = 'paper', trCode = '', via = true }) {
   vs.forEach((v, i) => { for (const w of v.split(/\s+/).filter(Boolean)) toks.push({ t: w, w: ctx.measureText(w).width }); toks.push({ n: from + i, w: mw }); });
   const lines = wrapWords(ctx, toks, inner - 20, space);
   // the meaning, if asked
-  let tlines = [], tdir = 'ltr', tfont = '400 34px "IBM Plex Sans Arabic", system-ui, sans-serif', tname = '';
+  let tlines = [], tdir = 'ltr', tfont = '400 34px "Inter", "Vazirmatn", system-ui, sans-serif', tname = '';
   if (trCode) {
     const tr = await trans(trCode).catch(() => null);
     if (tr) {
@@ -803,7 +803,7 @@ async function card({ s, from, to, style = 'paper', trCode = '', via = true }) {
       if (t.n) {
         const cx = x - t.w / 2, cy = y - size * 0.33, r = t.w * 0.44;
         ctx.strokeStyle = C.line; ctx.lineWidth = 2.5; ctx.fillStyle = C.frame; ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = C.line; ctx.textAlign = 'center'; ctx.font = `600 ${Math.round(size * (String(t.n).length > 2 ? 0.36 : 0.42))}px "IBM Plex Sans Arabic", sans-serif`;
+        ctx.fillStyle = C.line; ctx.textAlign = 'center'; ctx.font = `600 ${Math.round(size * (String(t.n).length > 2 ? 0.36 : 0.42))}px "Inter", "Vazirmatn", sans-serif`;
         ctx.fillText(arN(t.n), cx, cy + size * 0.15);
       } else {
         ctx.fillStyle = C.ink; ctx.textAlign = 'right'; ctx.direction = 'rtl'; ctx.font = `${size}px "Mustatar Quran", "Amiri Quran", serif`;
@@ -817,7 +817,7 @@ async function card({ s, from, to, style = 'paper', trCode = '', via = true }) {
   // the meaning in a soft box
   if (tlines.length) {
     ctx.fillStyle = C.box; rrect(ctx, pad, y, inner, tH, 26); ctx.fill();
-    ctx.fillStyle = C.line; ctx.font = '600 26px "IBM Plex Sans Arabic", sans-serif'; ctx.direction = tdir; ctx.textAlign = tdir === 'rtl' ? 'right' : 'left';
+    ctx.fillStyle = C.line; ctx.font = '600 26px "Inter", "Vazirmatn", sans-serif'; ctx.direction = tdir; ctx.textAlign = tdir === 'rtl' ? 'right' : 'left';
     ctx.fillText(tname, tdir === 'rtl' ? W - pad - 40 : pad + 40, y + 50);
     ctx.fillStyle = C.boxInk; ctx.font = tfont; let ty = y + 110;
     for (const l of tlines) { ctx.fillText(l.map(t => t.t).join(' '), tdir === 'rtl' ? W - pad - 40 : pad + 40, ty); ty += 54; }
@@ -830,7 +830,7 @@ async function card({ s, from, to, style = 'paper', trCode = '', via = true }) {
     ctx.save(); ctx.translate(tx, ty); ctx.scale(tile / 512, tile / 512); ctx.translate(14, 8); ctx.lineCap = 'round';
     ctx.strokeStyle = '#F4F2EC'; ctx.lineWidth = 40; ctx.stroke(MARK_P); ctx.globalAlpha = 0.3; ctx.lineWidth = 26; ctx.stroke(MARK_L); ctx.globalAlpha = 1;
     ctx.fillStyle = '#E9A23B'; ctx.beginPath(); ctx.arc(112, 282, 25, 0, 7); ctx.fill(); ctx.restore();
-    ctx.fillStyle = C.muted; ctx.textAlign = 'center'; ctx.direction = A() ? 'rtl' : 'ltr'; ctx.font = '500 28px "IBM Plex Sans Arabic", sans-serif';
+    ctx.fillStyle = C.muted; ctx.textAlign = 'center'; ctx.direction = A() ? 'rtl' : 'ltr'; ctx.font = '500 28px "Inter", "Vazirmatn", sans-serif';
     ctx.fillText(L('via the Mustatar app', 'بواسطة تطبيق مستطر'), W / 2, ty + tile + 48);
   }
   return cv;

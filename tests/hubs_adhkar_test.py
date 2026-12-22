@@ -52,6 +52,19 @@ async def main():
         await pg.click('#az-view'); await pg.wait_for_timeout(300)
         check(await pg.locator('.az-list .az-card').count() == 1, "the same adhkar can be read as a list")
         await pg.evaluate("localStorage.setItem('jn_adhkarView', JSON.stringify('one'))")
+        # the page follows the app's language; the dhikr itself is always right to left; the arrows point the way they go
+        for l in ('en', 'ar'):
+            c2 = await b.new_context(service_workers="block", viewport={"width": 390, "height": 844})
+            await c2.add_init_script("localStorage.setItem('jn_uiLang', JSON.stringify('%s')); localStorage.setItem('jn_welcomed','true'); localStorage.setItem('jn_opened','true'); localStorage.setItem('jn_dailyWord','false')" % l)
+            p2 = await c2.new_page(); await p2.goto(BASE); await p2.wait_for_timeout(1500)
+            await p2.evaluate("JundHub.open('worship')"); await p2.wait_for_timeout(300)
+            await p2.evaluate("JundAdhkar.open('morning')"); await p2.wait_for_timeout(700)
+            r = await p2.evaluate('''(() => { const x = q => { const r = document.querySelector('#screen-adhkar ' + q).getBoundingClientRect(); return r.left + r.width / 2; };
+              const s = getComputedStyle(document.querySelector('.azf-bar')).backgroundColor;
+              return { backLeft: x('#az-back') < 195, prevLeft: x('#az-prev') < x('#az-next'), prev: document.querySelector('#az-prev').textContent, dhikr: getComputedStyle(document.querySelector('.az-text')).direction, solid: !/rgba|\\//.test(s) }; })()''')
+            en = l == 'en'
+            check(r == {'backLeft': en, 'prevLeft': en, 'prev': '‹', 'dhikr': 'rtl', 'solid': True}, f"{l}: Back and the arrows stand on the side of the language, the dhikr is right to left, nothing shows through the bar ({r})")
+            await c2.close()
         # tasbeeh and Qibla
         await pg.evaluate("JundAdhkar.tasbeeh()"); await pg.wait_for_timeout(300)
         for _ in range(4): await pg.click('#tsb-tap'); await pg.wait_for_timeout(60)

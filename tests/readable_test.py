@@ -31,9 +31,9 @@ MEASURE = """() => { const lin = v => { v /= 255; return v <= .03928 ? v / 12.92
     return { id: c.querySelector('[data-open]').dataset.open, worst: +worst.toFixed(2), onPic: ph ? low > R.bottom - ph + 1 : false, onDots: words.some(w => hit(w.getBoundingClientRect ? box(w) : [], mb) && w.getBoundingClientRect().bottom > m.top + 2), paper: /background-image/.test(c.getAttribute('style') || '') }; }); }"""
 SEED = "async ls => { for (const l of ls) await __jn.idb.put(l); }"
 
-async def app(b, lang="en", now=None, store=None):
-    c = await b.new_context(viewport={"width": 360, "height": 740}, service_workers="block", timezone_id="Asia/Riyadh", color_scheme="dark")
-    st = {"welcomed": True, "opened": True, "uiLang": lang, "libSeg": "files", **(store or {})}
+async def app(b, lang="en", now=None, store=None, w=360):
+    c = await b.new_context(viewport={"width": w, "height": 740}, service_workers="block", timezone_id="Asia/Riyadh", color_scheme="dark")
+    st = {"welcomed": True, "opened": True, "uiLang": lang, "notesTab": "files", **(store or {})}
     await c.add_init_script("for (const [k, v] of Object.entries(%s)) if (localStorage.getItem('jn_' + k) === null) localStorage.setItem('jn_' + k, JSON.stringify(v));" % json.dumps(st))
     await c.route(re.compile(r"aladhan|fonts\.g|workers\.dev|quranenc"), lambda r: r.abort())
     pg = await c.new_page(); pg.errs = []; pg.on("pageerror", lambda e: pg.errs.append(str(e)))
@@ -67,6 +67,10 @@ async def main():
             for at, want in (("03:10", ["now", 0, 1, 2, 3, 4]), ("12:57", [0, 1, "now", 2, 3, 4]), ("16:30", [0, 1, 2, "now", 3, 4]), ("23:30", [0, 1, 2, 3, 4, "now"])):
                 c, pg = await app(b, lang, f"2026-12-22T{at}:00+03:00"); r = await pg.evaluate(LINE); o = r["order"][::-1] if lang == "ar" else r["order"]
                 check(r["off"] < 2 and o == want and not r["touch"], f"{lang} · {at}: each point is over its prayer, now is in its place, the times do not touch ({r})"); await c.close()
+
+        for lang, w, size in (("en", 320, "m"), ("en", 360, "xl"), ("ar", 320, "xl")):
+            c, pg = await app(b, lang, "2026-12-22T12:57:00+03:00", {"textSize": size}, w); r = await pg.evaluate(LINE)
+            check(r["off"] < 2 and not r["touch"], f"{lang} · {w} wide, words {size}: the five times do not touch ({r})"); await c.close()
 
         # 3 the ☰ menu: Arabic and English names begin at the same edge; a link is named by what it is
         chats = [{"id": f"c{i}", "title": t, "t": 1766395000000 - i, "summary": s, "log": [{"who": "me", "text": "x"}]} for i, (t, s) in enumerate([

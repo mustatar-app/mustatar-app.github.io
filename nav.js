@@ -49,7 +49,7 @@ const IC = {
   bring: '<path d="M12 4v11m0 0-4-4m4 4 4-4M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>',
 };
 const svg = k => `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${IC[k]}</svg>`;
-const chev = `<span class="mx-chev" aria-hidden="true">${AR ? '‹' : '›'}</span>`;
+const chev = `<span class="mx-chev" aria-hidden="true">›</span>`;   // the browser turns it round in Arabic by itself
 const row = (k, t, sub, extra = '') => `<button type="button" class="mx-row" data-k="${k}"><span class="mx-ic">${svg(IC[k] ? k : 'tools')}</span><span class="mx-t"><b>${t}</b>${sub ? `<small>${sub}</small>` : ''}</span>${extra ? `<span class="mx-x">${extra}</span>` : ''}${chev}</button>`;
 
 /* ---------- the ＋ sheet: the same on every tab; only the group that comes first follows the tab ---------- */

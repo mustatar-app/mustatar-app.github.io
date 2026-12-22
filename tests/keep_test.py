@@ -75,9 +75,9 @@ async def main():
         check(await pg.evaluate("!/Assistant messages/.test(document.body.innerText)"), "o5 the plan card no longer counts assistant messages")
         # ---------- My notes ----------
         await pg.click('.tabbar [data-nav="library"]'); await pg.wait_for_timeout(400)
-        check(await pg.is_visible("#keep") and await pg.evaluate("document.querySelector('#lib-seg [aria-selected=true]').dataset.seg") == "keep", "k1 Notes opens on My notes")
+        check(await pg.is_visible("#nt-all") and not await pg.is_visible("#keep") and await pg.evaluate("document.querySelector('#lib-seg [aria-selected=true]').dataset.seg") == "all", "k1 Notes opens on All")
         await pg.click('#lib-seg [data-seg="files"]'); await pg.wait_for_timeout(200)
-        check(await pg.is_visible("#library-list") and not await pg.is_visible("#keep"), "k2 Lessons and files is one tap away")
+        check(await pg.is_visible("#library-list") and not await pg.is_visible("#keep"), "k2 Lessons is one tap away")
         await pg.click('#lib-seg [data-seg="keep"]')
         # a text note, saved as you type
         await pg.click("#one-plus"); await pg.wait_for_timeout(300); await pg.click('.px [data-k="note"]'); await pg.wait_for_timeout(300); await pg.wait_for_timeout(300)
@@ -108,9 +108,9 @@ async def main():
         check(await pg.evaluate("document.querySelector('.kp-h')?.textContent") == "Pinned" and await pg.evaluate("document.querySelector('#kp-grid .kp-card').dataset.c") == "sand", "k7 pinned notes come first, in their colour")
         await pg.click('#kp-chips [data-v="Fiqh"]'); await pg.wait_for_timeout(200)
         check(await titles(pg) == ["Fasting"], "k8 a label filters the board")
-        await pg.click('#kp-chips [data-v="notes"]'); await pg.fill("#kp-q", "milk"); await pg.wait_for_timeout(200)
+        await pg.click('#kp-chips [data-v="notes"]'); await pg.fill("#lib-search", "milk"); await pg.wait_for_timeout(200)
         check(await titles(pg) == ["Shopping"], "k9 search finds words inside notes and lists")
-        await pg.fill("#kp-q", ""); await pg.wait_for_timeout(200)
+        await pg.fill("#lib-search", ""); await pg.wait_for_timeout(200)
         # a voice note: speak, and the words are written in
         await pg.click("#one-plus"); await pg.wait_for_timeout(300); await pg.click('.px [data-k="voice"]'); await pg.wait_for_timeout(300); await pg.wait_for_timeout(1300)
         check(await pg.is_visible("#kp-rec"), "k10 voice note: recording shows with Done and Cancel")
@@ -215,8 +215,8 @@ async def main():
         check(not await pg.evaluate(f"JundCal.events().some(e => e.keep === {json.dumps(a)})"), "u4 removing the reminder takes it off the calendar")
         await pg.click("#kp-ed-back"); await pg.wait_for_timeout(300)
         await pg.click("#kp-layout"); await pg.wait_for_timeout(150)
-        cols = await pg.evaluate("getComputedStyle(document.querySelector('#kp-grid .kp-grid')).columnCount")
-        check(cols == "1", "u5 one tap switches to a list view")
+        cols = await pg.evaluate("getComputedStyle(document.querySelector('#kp-grid .kp-grid')).gridTemplateColumns.trim().split(/\\s+/).length")
+        check(cols == 1, "u5 one tap switches to a list view")
         await pg.click("#kp-layout")
         # ---------- sync and backup ----------
         await pg.evaluate("localStorage.setItem('jn_mstToken', JSON.stringify('t')); localStorage.setItem('jn_mstPending', '{}')")
@@ -236,7 +236,7 @@ async def main():
         # Arabic
         await pg.evaluate("JundKeep.open()"); await pg.wait_for_timeout(400)
         txt = await pg.inner_text("#screen-library")
-        check("ملاحظاتي" in txt and "المحذوفات" in txt and "الدروس والملفات" in txt, "r1 My notes is in Arabic")
+        check("ملاحظاتي" in txt and "المحذوفات" in txt and "الدروس" in txt and "التسجيلات" in txt, "r1 My notes is in Arabic")
         tiles = await pg.evaluate("[...document.querySelectorAll('#hm-tiles .hm-tile')].map(t => [...t.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim()).join('|')")
         check(tiles == "ملاحظة|ملاحظاتي|الاستوديو|تسجيل", f"r2 Today's shortcuts in Arabic ({tiles})")
         await c.close(); await b.close()

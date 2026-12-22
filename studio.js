@@ -60,7 +60,7 @@ function loadFonts() {
   if (fontsLoaded) return Promise.resolve();
   fontsLoaded = true;
   const l = document.createElement('link'); l.rel = 'stylesheet';
-  l.href = 'https://fonts.googleapis.com/css2?family=Reem+Kufi:wght@700&family=Aref+Ruqaa:wght@700&family=Lalezar&family=Caveat:wght@700&family=Special+Elite&family=Playfair+Display:wght@700&family=Anton'
+  l.href = 'https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Reem+Kufi:wght@700&family=Aref+Ruqaa:wght@700&family=Lalezar&family=Caveat:wght@700&family=Special+Elite&family=Playfair+Display:wght@700&family=Anton'
     + '&family=Cairo:wght@700&family=Poppins:wght@700&family=Tajawal:wght@700&family=Montserrat:wght@700&family=Scheherazade+New:wght@700&family=Lora:wght@700'
     + '&family=Changa:wght@700&family=Oswald:wght@700&family=El+Messiri:wght@700&family=Marhey:wght@600&family=Pacifico&family=Rakkas&family=Bebas+Neue&display=swap';
   document.head.appendChild(l);

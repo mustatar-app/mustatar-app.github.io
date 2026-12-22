@@ -63,14 +63,16 @@ async def main():
         check(len(st2) == 1 and st2[0]['text'].count('heard piece') == 3 and st2[0]['job'], "reopening the app brings back the recording the server finished, in the list of work")
         check(await pg.evaluate("document.body.dataset.screen") == "assistant", "and the screen is not taken away for it")
         # the same recording road from the ＋: heard by the server, notes from its words
+        subprocess.run(["ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", "sine=frequency=440:duration=175", "-ac", "1", "-b:a", "32k", "/tmp/jobs-app-2.mp3", "-y"], check=True)   # another file: words already heard are never asked for twice
         n = len(CALLS); await pg.evaluate("JundRecs.all().then(l => l.forEach(x => JundWork.stop(x.id)))"); await pg.wait_for_timeout(800)
-        await pg.set_input_files("#px-file", AUDIO) if await pg.query_selector("#px-file") else await pg.evaluate("JundNav.openSheet()")
-        if not await pg.query_selector("#work-panel"): await pg.set_input_files("#px-file", AUDIO)
+        await pg.set_input_files("#px-file", "/tmp/jobs-app-2.mp3") if await pg.query_selector("#px-file") else await pg.evaluate("JundNav.openSheet()")
+        if not await pg.query_selector("#work-panel"): await pg.set_input_files("#px-file", "/tmp/jobs-app-2.mp3")
         await pg.click("#wk-go"); it = None
         for _ in range(60):
             await pg.wait_for_timeout(1000); it = await pg.evaluate("JundRecs.all().then(l => l.sort((a, b) => b.created - a.created)[0]).then(x => ({s: x.status, text: x.text || '', work: !!x.work}))")
             if it["text"]: break
-        check(it["work"] and it["text"].count("heard piece") == 3 and len(CALLS) > n, f"a recording added with the ＋ is heard by the server too ({it['s']}, {len(CALLS) - n} calls)")
+        jobs = await pg.evaluate("JSON.parse(localStorage.getItem('jn_srvJobs') || '{}')")
+        check(it["work"] and it["text"].count("heard piece") == 3 and len(CALLS) - n >= 3 and len(jobs) >= 1, f"a recording added with the ＋ is heard by the server too ({it['s']}, {len(CALLS) - n} calls)")
         check(not errs, "no page errors " + "; ".join(errs[:2]))
         await b.close()
     srv.shutdown()

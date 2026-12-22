@@ -3247,6 +3247,9 @@ async function renderLearned() {
 // everyone moves to it once, and the classic looks stay in Settings → Theme
 if ((store.get('designV', 0) || 0) < 2) { const th = store.get('theme', ''); if (!th || /^calm/.test(th) || (store.get('designV', 0) || 0) < 1) store.set('theme', 'mustatar'); store.set('appBg', ''); store.set('designV', 2); }
 function applyTheme() {
+  dressTheme(); window.JundBg?.draw(); window.JundBg?.paintSetting();
+}
+function dressTheme() {
   const pick = store.get('theme', 'mustatar');
   if (/^mustatar/.test(pick)) {
     const night = pick === 'mustatar-night' || (pick === 'mustatar' && !matchMedia('(prefers-color-scheme: light)').matches);
@@ -3259,9 +3262,10 @@ function applyTheme() {
   delete document.documentElement.dataset.ink;
   let t = pick === 'auto' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'navy') : pick;
   // a wallpaper decides day or night so words stay readable on it
-  const wall = store.get('appBg', '');
+  const wall = pick === 'nature' ? store.get('appBg', '') || 'meadow' : store.get('appBg', '');
+  if (pick === 'nature') t = 'light';
   if (wall === 'nightsky') t = 'navy'; else if (wall === 'desert') t = 'light';
-  const glass = /^glass/.test(t) || wall === 'nightsky' || wall === 'desert';
+  const glass = /^glass/.test(t) || pick === 'nature' || wall === 'nightsky' || wall === 'desert';
   if (t === 'glass') t = 'navy'; else if (t === 'glass-light') t = 'light';
   document.documentElement.dataset.theme = t;
   if (glass) document.documentElement.dataset.glass = /^glass/.test(pick) ? 'own' : 'wall'; else delete document.documentElement.dataset.glass;

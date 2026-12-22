@@ -41,10 +41,16 @@ async def main():
         ok("chapter 3" in r["out"] and "24-25" in r["out"], "narrow spaces and odd hyphens become ordinary ones", repr(r["out"]))
         f = await pg.evaluate("async () => { const f = await JundSources.find({ words: ['أكمل الآية: ومن يتق الله يجعل له'], verses: [] }); return [f.verses[0].s, f.verses[0].a, f.verses[0].his]; }")
         ok(f[:2] == [65, 2] and f[2], "the verse he began is found first", f)
+        r = await go("قال ﷺ:\n[[h646]]\nوقال أيضًا:\n[[h45]]\nعن ابي هريره رضي الله عنه ان رسول الله ﷺ قال: ليس الشديد بالصرعه، انما الشديد الذي يملك نفسه عند الغضب\nفاهدأ قبل أن ترد.")
+        ok(r["out"].count("الصرعة") == 1 and "الصرعه" not in r["out"] and "وقال أيضًا" not in r["out"] and "فاهدأ" in r["out"], "the same hadith under two numbers, or copied out again, is shown once", r["out"])
+        r = await go("[[2:153]]\n[[13:28]]\n[[65:3]]\nوقال تعالى:\n[[39:10]]\nهذا يكفي."); ok(r["out"].count("﴿") == 3 and "يكفي" in r["out"], "three texts at the most", r["out"])
         r = await go("Praise Him with this:\n[[2:99999]] then go on.", lang="en"); ok("Praise Him" not in r["out"] and "go on" in r["out"].lower(), "a text that is not there takes its lead-in with it", r["out"])
         r = await go("أكثر من «أستغفر الله» كما كان النبي ﷺ يستغفر."); ok("«أستغفر الله»" in r["out"] and not r["bad"], "words of remembrance are said, not looked up", r)
         f = await pg.evaluate("async () => { const f = await JundSources.find({ words: ['I get angry quickly'] }); return [f.hadith.slice(0, 2).map(h => h.n), f.verses[0].s, f.verses[0].a]; }")
         ok(646 in f[0] and f[1:] == [3, 134], "a question about anger brings the texts about anger", f)
+        await pg.evaluate("() => { const C = JundCal, d = C.today(); for (const x of ['Revise chapter 3', 'Call the bank', 'مراجعة الفصل الثاني']) C.add({ title: x, date: d, time: '', type: 'task', repeat: 'none', remind: -1, notes: '' }); }")
+        g = await pg.evaluate("() => { const T = a => a && JundCal.events().find(e => e.id === a.id)?.title, F = JundBrain.finished; return [T(F('I finished revising chapter 3', [])), T(F('خلصت مراجعة الفصل الثاني', [])), F('I finished revising chapter 3', [{ do: 'done', id: 'x' }]), F('I finished my coffee', []), F('هل خلصت مراجعة الفصل الثاني؟', [])]; }")
+        ok(g == ["Revise chapter 3", "مراجعة الفصل الثاني", None, None, None], "“I finished …” ticks the thing itself, and nothing else", g)
         # what the assistant says it did, times it read, and the language
         g = await pg.evaluate("""() => { const B = JundBrain, day = 'NOW: Wednesday, time 09:10\\nDAYS\\nWednesday: 11:00 Call the bank [e4]; 16:00 lesson [e2]'; return [
           B.undone('أضفتُ الموعد', [], 'عندي موعد بكرة'), B.undone('أضفتُ الموعد', [{ do: 'add' }], 'عندي موعد بكرة'), B.undone('Here is a plan', [], 'split Surah al-Mulk over 5 days'), B.undone('Start small', [], 'how do I split my study over days?'),

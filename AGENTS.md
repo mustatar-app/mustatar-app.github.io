@@ -35,4 +35,5 @@ idea is wrong or costly.
 19. Raise the cache number in `sw.js` with each release, and add new files to its list.
 20. Islamic content comes only from the Quran and authentic Sunnah with the reference. Never invent a hadith or a number,
     give no personal fatwa, and take Hijri dates from `JundFeatures.hijriParts`, never by hand.
-21. If two rules disagree, or a rule and the code disagree, stop and ask.
+21. Decoration is real nature (greenery, rain, breeze, water, sky). Never lanterns, candles, crescents or mosque drawings.
+22. If two rules disagree, or a rule and the code disagree, stop and ask.

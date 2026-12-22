@@ -4,6 +4,9 @@ Newest first. One line each: date, what, why.
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-23 | One family of thin line icons in the worship pages, the countdowns and the lesson's tools; no coloured emoji pictures there | The owner: no crescents, mosques or beads as decoration, and a calmer look |
+| 2026-12-23 | "My plan" inside the Plan tab is called "Goals and habits" / «أهدافي وعاداتي» | Two things had the same name |
+| 2026-12-23 | The ring around a button shows only while moving with keys, never after a touch | It looked like a fault on the phone |
 | 2026-12-23 | A living sky behind the whole app, following the prayers of the day, with weathers and real sounds to choose; a person seen from behind, without a face, who can be hidden | The owner: the app should not feel dead; deep moving colour, a little cinematic, real nature. Drawn by our own code, no library and no outside service |
 | 2026-12-23 | The sky never moves at the cost of the phone: 8 to 30 pictures a second, still when the battery is low or less motion is asked for, and it can be turned off | Battery and older phones |
 | 2026-12-23 | The name stays Mustatar (مستطر) | The owner's decision after the search for other names |

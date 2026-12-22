@@ -3254,3 +3254,6 @@ body[data-screen="studio"]::before { content: ''; position: fixed; inset: 0; bac
 :root[data-ink] .sx-bottom .primary { color: #000 !important; background: #fff !important; }
 /* the names of the habits are read on white too: their colour is deepened with the ink */
 :root[data-ink="day"] .hb-edit b { color: color-mix(in srgb, var(--c) 42%, var(--ink)); }
+.cd-h .cd-tabs { min-width: 0; } .cd-tab { padding: 7px clamp(5px, 2vw, 11px); font-size: .87rem; }
+/* a day in the month: its number, the Hijri day, then the dots; nothing on top of another */
+.cal-day { aspect-ratio: auto; min-height: 54px; gap: 1px; padding: 5px 0 4px; } .cal-day .dots { order: 3; min-height: 5px; margin-top: auto; }

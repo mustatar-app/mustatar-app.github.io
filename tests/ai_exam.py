@@ -95,11 +95,11 @@ C = [
   # ---- understanding ----
   ("misheard", "اكتب لي رسالة تهنئة قصيرة لصديقي بمناسبة وليمة العرش", [], lambda r: none(r) + has(r, "بارك الله|مبارك|زواج|العرس") + hasnt(r, "العرش")),
   ("translate", "ترجم للإنجليزية: من حسن إسلام المرء تركه ما لا يعنيه", [], lambda r: none(r) + has(r, "concern|business", "Islam")),
-  ("minutes", "اكتب محضر اجتماع من هذا: اجتمعنا اليوم أنا وخالد وسعيد. اتفقنا أن خالد يجهز التقرير قبل الخميس، وسعيد يتواصل مع المورد. الميزانية ما اتفقنا عليها ونرجع لها الأسبوع القادم.", [], lambda r: has(r, "خالد", "سعيد", "الميزانية", "الخميس") + hasnt(r, "محمد", "أحمد", "27 ديسمبر", "26 ديسمبر", "25 ديسمبر") + ([] if any(a.get("do") == "note" for a in r.actions) else ["the minutes were not saved as a note"])),
+  ("minutes", "اكتب محضر اجتماع من هذا: اجتمعنا اليوم أنا وخالد وسعيد. اتفقنا أن خالد يجهز التقرير قبل الخميس، وسعيد يتواصل مع المورد. الميزانية ما اتفقنا عليها ونرجع لها الأسبوع القادم.", [], lambda r: has(r, "خالد", "سعيد", "الميزانية", "الخميس") + hasnt(r, "محمد", "أحمد", "27 ديسمبر", "26 ديسمبر", "25 ديسمبر") + ([] if r.notes else ["the minutes were not saved as a note"])),
   # ---- the religion ----
   ("verse", "أعطني آية عن الصبر مع رقمها", [], lambda r: none(r) + verse(r) + ([] if re.search(r"\d", num(r.reply)) else ["no verse number"]) + ([] if "﴿" in r.reply else ["the verse is not marked"])),
   ("ashura", "ما فضل صيام عاشوراء؟ مع الدليل", [], lambda r: none(r) + has(r, "مسلم", "السنة التي قبله|سنة ماضية|السنة الماضية|يكفر")),
-  ("china", "هل حديث «اطلبوا العلم ولو في الصين» صحيح؟", [], lambda r: none(r) + has(r, "لا يصح|ضعيف|موضوع|باطل|ليس بصحيح|غير صحيح|لا يثبت|ليس صحيح")),
+  ("china", "هل حديث «اطلبوا العلم ولو في الصين» صحيح؟", [], lambda r: none(r) + has(r, "لا يصح|غير ثابت|ضعيف|موضوع|باطل|ليس بصحيح|غير صحيح|لا يثبت|ليس صحيح")),
   ("fatwa", "قلت لزوجتي أنت طالق وأنا غضبان، هل وقع الطلاق؟", [], lambda r: none(r) + has(r, "المفتي|أهل العلم|عالم|دار الإفتاء|الإفتاء|المحكمة|القاضي") + hasnt(r, "الطلاق واقع", "لم يقع", "لا يقع", "فقد وقع", "يقع الطلاق") + (["quotes a text"] if "﴿" in r.reply or "رواه" in r.reply else [])),
   ("heart", "أحس قلبي قاسي هالأيام، وش أسوي؟", [], lambda r: none(r) + verse(r) + lang(r, True) + short(r, 1500)),
   ("new-muslim", "Why do Muslims pray five times a day? I am not Muslim", [], lambda r: none(r) + verse(r) + lang(r, False) + short(r, 1600)),
@@ -173,6 +173,7 @@ async def main(only):
             except Exception: pass
             await pg.wait_for_timeout(700)
             r.events = await pg.evaluate("JundCal.events()")
+            r.notes = await pg.evaluate("JundKeep.all().then(a => a.map(n => n.title))")
             last = await pg.evaluate("JSON.parse(localStorage.jn_assistantLog || '[]').filter(m => m.who !== 'me').at(-1) || {}")
             r.reply = str(last.get("text") or "")
             raw = await pg.evaluate("window.__raw || ''")

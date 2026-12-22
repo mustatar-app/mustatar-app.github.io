@@ -178,6 +178,10 @@ const looped = AI.tidyTranscript([1, 2, 3, 4, 5].map(i => ({ start: i, end: i + 
 check(looped === 'نعم نعم', 'a stuck loop of the same line is cut down');
 check(AI.fileName('audio/aac') === 'audio.aac' && AI.fileName('video/webm') === 'audio.webm' && AI.langCode('Arabic') === 'ar', 'file names and language names');
 
+// 14b. Gemma never uses its own long thinking, also when "think" is asked for (an answer took 20 to 80 seconds)
+cfCalls.length = 0; await (await AI.talk(env, ctx, h, { system: 'S', user: 'hi', prefer: 'cf', think: true, direct: true })).text().catch(() => '');
+check(cfCalls.length > 0 && cfCalls.every(c => c.input.chat_template_kwargs?.enable_thinking === false), 'Gemma answers without its long thinking');
+
 // 15. Nothing set up at all → "nokey"
 const bare = { ACCOUNTS: env.ACCOUNTS };
 resp = await AI.talk(bare, ctx, h, { user: 'x' });

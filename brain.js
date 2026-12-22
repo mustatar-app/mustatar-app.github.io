@@ -131,7 +131,16 @@ function tidy(reply) {
 }
 // what the message does not ask for is not done: a note only when he says to save, whatever the AI proposes
 const SAVES = /احفظ|سج[ّ]?ل|دو[ّ]?ن|ملاحظ|مذك[ّ]?ر|قائمة|لستة|محضر|اكتب(?:ها|ه) (?:في|عندك)|\b(?:note|notes|save|write (?:it|this|that) down|checklist|list|minutes|jot)\b/i;
-const wanted = (acts, said) => (Array.isArray(acts) ? acts : []).filter(a => a?.do !== 'note' || SAVES.test(String(said)));
+const FOREVER = /نهائي|للأبد|دائم|لم أعد|ما عاد|انتهى الدرس|احذف (?:درس|الدرس|مادة)|\b(?:forever|for good|permanently|no longer|drop|every week|all of them|delete the)\b/i;
+const wanted = (acts, said) => (Array.isArray(acts) ? acts : []).filter(a => a?.do !== 'note' || SAVES.test(String(said))).map(a => {
+  // "cancel my lessons on those days" is never the end of a weekly lesson: that one day is skipped, the lesson stays
+  if (a?.do !== 'delete' || FOREVER.test(String(said))) return a;
+  const cal = window.JundCal, e = cal?.events?.().find(x => x.id === a.id); if (e?.repeat !== 'weekly') return a;
+  let d = cal.today(); for (let i = 0; i < 8; i++, d = cal.addDays(d, 1)) if (cal.on(d).some(x => x.id === e.id)) return { do: 'skip', id: e.id, date: /^\d{4}-\d\d-\d\d$/.test(a.date || '') ? a.date : d };
+  return a;
+});
+// a weaker AI can fall into saying the same words over and over
+const looping = r => { const w = String(r || '').split(/\s+/).filter(Boolean), c = {}; for (let i = 0; i + 4 <= w.length; i++) { const k = w.slice(i, i + 4).join(' '); if ((c[k] = (c[k] || 0) + 1) > 4) return true; } return false; };
 const say = l => ({ ar: 'Arabic', en: 'English', ul: 'Roman Urdu', ur: 'Urdu', hi: 'Hindi', bn: 'Bengali', tr: 'Turkish', fa: 'Persian' })[l] || '';
 const writing = q => WRITES.test(String(q));
 // he speaks about how he feels
@@ -146,7 +155,8 @@ function wrongLang(reply, q) {
 // what he asked for has to be in the actions, not only in the words
 const CLAIMS = /(?:^|[\s«])(?:أضفت|سجّ?لت|نقلت|حذفت|عدّ?لت|ألغيت|ضبطت)|\bI(?:'ve|’ve| have)? (?:added|moved|deleted|removed|scheduled|set|cancell?ed|marked)\b|^(?:Added|Moved|Deleted|Scheduled|Done)\b/;
 const SPLIT = /(?:^|\s)(?:قس[ّ]?م|وز[ّ]?ع)\s|\b(?:split|divide)\b/i;
-const undone = (reply, acts, q) => !(acts || []).length && !/(?:كيف|how|لا تضف|don'?t add|مجرد سؤال)/i.test(q) && (CLAIMS.test(String(reply || '')) || (SPLIT.test(q) && /(?:يوم|أيام|days?|أسبوع|week)/i.test(q)));
+const OFF = /ما [أا]بغى دروس|بدون دروس|[أا]لغ[ِي]* (?:دروس|الدروس)|cancel (?:my|all|the) (?:lessons|classes)|no (?:lessons|classes) (?:on|this|next)/i;
+const undone = (reply, acts, q) => !(acts || []).length && !/(?:كيف|how|لا تضف|don'?t add|مجرد سؤال)/i.test(q) && (CLAIMS.test(String(reply || '')) || OFF.test(q) || (SPLIT.test(q) && /(?:يوم|أيام|days?|أسبوع|week)/i.test(q)));
 // a time in the answer that stands nowhere in his calendar, his prayers or his words: read wrongly
 function strangeTimes(reply, ctx, q) {
   const k = (h, m) => `${+h % 12}:${m}`, lat = s => String(s || '').replace(/[٠-٩]/g, d => d.charCodeAt(0) - 0x660), all = s => [...lat(s).matchAll(/\b(\d{1,2}):(\d\d)\b/g)].map(m => k(m[1], m[2]));
@@ -162,5 +172,5 @@ function finished(q, acts) {
   const t = window.JundCal?.today?.() || '', open = (window.JundCal?.events?.() || []).filter(e => !e.done && !e.ext && e.repeat !== 'weekly' && e.date && e.date <= t).map(e => { const x = w(e.title); return { e, n: x.filter(y => said.has(y)).length / (x.length || 1) }; }).filter(x => x.n >= .6).sort((a, b) => b.n - a.n);
   return open.length && !(open[1] && open[1].n === open[0].n) ? { do: 'done', id: open[0].e.id } : null;
 }
-window.JundBrain = { finished, undone, strangeTimes, dayQuestion, system, days, prayers, lang, tidy, wanted, say, writing, feeling, minutes, wrongLang };
+window.JundBrain = { looping, finished, undone, strangeTimes, dayQuestion, system, days, prayers, lang, tidy, wanted, say, writing, feeling, minutes, wrongLang };
 })();

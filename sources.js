@@ -179,7 +179,8 @@ async function audit(text, said = '', religion = false) {
   if (religion) {
     // words of a verse or a hadith written without any mark: marked, so that the true text and its place are shown
     await load();
-    for (const r of runs(t.replace(/\[\[[^\]]*\]\]/g, m => ' '.repeat(m.length)), 4).filter(r => !/[﴿«"“]\s*$/.test(t.slice(0, r.from)) && !bones(said).includes(bones(t.slice(r.from, r.to))) || r.s && r.words >= 5).sort((a, b) => b.from - a.from)) {
+    // (five words at least, and twenty letters: a few ordinary words together are not a verse)
+    for (const r of runs(t.replace(/\[\[[^\]]*\]\]/g, m => ' '.repeat(m.length)), 5).filter(r => bones(t.slice(r.from, r.to)).length >= 15 && !/[﴿«"“]\s*$/.test(t.slice(0, r.from))).sort((a, b) => b.from - a.from)) {
       const before = t.slice(0, r.from), open = (before.match(/[﴿«“]/g) || []).length > (before.match(/[﴾»”]/g) || []).length; if (open) continue;   // inside a quotation: seen to below
       t = before + `«${t.slice(r.from, r.to)}»` + t.slice(r.to);
     }
@@ -198,7 +199,8 @@ async function audit(text, said = '', religion = false) {
     if (!/[\u0621-\u064A]{3}/.test(plain(q))) { if (!plainQuote && NEAR.test(near) && !(mine && mine.includes(b)) && !said.includes(q)) bad.push(m[0].replace(/\s*[([][^)\]]*[)\]]$/, '')); continue; }
     if (DHIKR.has(b)) continue;                                                  // «أستغفر الله»: said, not quoted
     let mark = '';
-    if (b.length >= 9) { for (const su of Q) { const i = su.b.findIndex(v => v.includes(b)); if (i >= 0) { mark = `[[${su.s}:${i + 1}]]`; break; } const whole = su.b.join(''), at = b.length > 24 ? whole.indexOf(b) : -1; if (at >= 0) { let k = 0, x = 0; while (k + su.b[x].length <= at) k += su.b[x++].length; let y = x, e = k + su.b[x].length; while (e < at + b.length && y + 1 < su.b.length) e += su.b[++y].length; mark = `[[${su.s}:${x + 1}-${y + 1}]]`; break; } }
+    if (b.length >= 9) { const in_ = Q.flatMap(su => su.b.map((v, i) => v.includes(b) ? { s: su.s, a: i + 1, n: v.length } : null).filter(Boolean)).sort((x, y) => x.n - y.n)[0]; if (in_) mark = `[[${in_.s}:${in_.a}]]`;   // the verse that is nearest to being just these words
+      else for (const su of Q) { const i = su.b.findIndex(v => v.includes(b)); if (i >= 0) { mark = `[[${su.s}:${i + 1}]]`; break; } const whole = su.b.join(''), at = b.length > 24 ? whole.indexOf(b) : -1; if (at >= 0) { let k = 0, x = 0; while (k + su.b[x].length <= at) k += su.b[x++].length; let y = x, e = k + su.b[x].length; while (e < at + b.length && y + 1 < su.b.length) e += su.b[++y].length; mark = `[[${su.s}:${x + 1}-${y + 1}]]`; break; } }
       if (!mark) { const h = H.find(x => x.b.includes(b)) || (b.length > 44 && H.find(x => x.b.includes(b.slice(0, 30)))); if (h) mark = `[[h${h.n}]]`; } }
     if (b.length > 4 && mine.includes(b) && !(mark && religion && mark[2] !== 'h')) continue;   // his own words, said back to him
     if (mark) t = t.slice(0, m.index) + mark + t.slice(m.index + m[0].length); else if (!plainQuote) bad.push(m[0].replace(/\s*[([][^)\]]*[)\]]$/, ''));
@@ -215,5 +217,13 @@ const own = q => personal(q) && (CUE.test(q) || CUE_EN.test(q));
 const CASE = {
   ar: 'هذه من المسائل التي لا يُجاب فيها إلا بعد سماع ما حدث كاملًا: ما قيل بالضبط، والحال وقتها، وما كان قبل ذلك. لهذا لا أعطيك فيها حكمًا، لا بكذا ولا بخلافه.\n\n**ما تفعله اليوم:**\n- اسأل جهة الفتوى الرسمية في بلدك (في السعودية: الرئاسة العامة للبحوث العلمية والإفتاء)، أو المحكمة في الطلاق والميراث.\n- اكتب الآن ما قيل وما حدث كما هو، قبل أن تنسى شيئًا منه.\n- اهدأ، ولا تبنِ على ظنّك شيئًا حتى تسمع الجواب.\n\nأسأل الله أن ييسّر أمرك ويصلح حالك.',
   en: 'This is a case that can only be answered by someone who hears all of it: the exact words, the state you were in, and what came before. So I will not give you a ruling on it, neither one way nor the other.\n\n**What to do today:**\n- Ask the official fatwa body of your country (in Saudi Arabia: the General Presidency of Scholarly Research and Ifta), or a scholar you trust; for divorce and inheritance, the court.\n- Write down now exactly what was said and what happened, before you forget any of it.\n- Stay calm, and build nothing on a guess until you have the answer.\n\nMay Allah make it easy for you and put your affairs right.' };
-window.JundSources = { own, CASE, load, runs, find, findHadith, findVerses, forAI, islamic, personal, fill, audit, drop, verse, hadith, plain };
+// «أكمل الآية: ومن يتق الله يجعل له»: found in the Mushaf by the app itself
+async function complete(q) {
+  const t = String(q); if (!/(?:[أا]كمل|كم[ّ]?ل|تكملة|[أا]تم[ّ]?)\s.{0,14}(?:ال)?[آا]ي|complete the (?:verse|ayah)/i.test(t)) return '';
+  await load(); const r = runs(t, 3)[0]; if (!r?.s) return '';
+  const said = bones(t.slice(r.from, r.to)), all = Q.flatMap(su => su.v.map((v, i) => ({ s: su.s, a: i + 1, b: su.b[i], n: v.length }))).filter(x => x.b.includes(said)).sort((x, y) => x.n - y.n).slice(0, 3); if (!all.length) return '';
+  const en = !/[\u0621-\u064A]{3}.*[\u0621-\u064A]{3}/.test(t.replace(t.slice(r.from, r.to), '')), body = await fill(all.map(x => `[[${x.s}:${x.a}]]`).join('\n'), en ? 'en' : 'ar');
+  return (en ? (all.length > 1 ? 'These words come in more than one verse:' : 'The verse is:') : (all.length > 1 ? 'وردت هذه الكلمات في أكثر من آية:' : 'الآية كاملة:')) + '\n' + body;
+}
+window.JundSources = { complete, own, CASE, load, runs, find, findHadith, findVerses, forAI, islamic, personal, fill, audit, drop, verse, hadith, plain };
 })();

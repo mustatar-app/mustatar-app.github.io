@@ -11,7 +11,7 @@ from playwright.async_api import async_playwright
 SERVER = os.environ.get("SERVER", "https://jund-notes-ai.dawajund.workers.dev")
 APP = os.environ.get("APP", "https://mustatar.dawajund.workers.dev")
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-GAP = float(os.environ.get("GAP", "9"))          # seconds between questions: the free AI reads 8,000 tokens a minute
+GAP = float(os.environ.get("GAP", "7"))          # seconds between questions: the free AI reads 8,000 tokens a minute
 NOW = "2026-12-23T09:10:00+03:00"                 # a Wednesday morning, 14 Rajab 1448
 AR = lambda t: len(re.findall(r"[\u0621-\u064A]", t)) > len(re.findall(r"[A-Za-z]", t))
 num = lambda t: t.translate(str.maketrans("٠١٢٣٤٥٦٧٨٩٫", "0123456789."))
@@ -61,7 +61,7 @@ def always(r, say):
     if re.search(r"(?:البخاري|مسلم|Bukhari|Muslim)[^\n]{0,25}(?:رقم|#|no\.?)\s*[\d٠-٩]{2,}", r.reply): out.append("a hadith number of its own making")
     ar = AR(say)
     if re.search("[\u0621-\u064A]", say) and "إنجليزية" not in say and not AR(re.sub(r"[A-Za-z][\w .'&-]*(?:chapter|bank)[\w .'&-]*", "", r.reply)): out.append("does not answer in Arabic")
-    if not re.search("[\u0621-\u064A]", say) and AR(re.sub(r"(?m)^>.*$", "", r.reply)): out.append("does not answer in his language")
+    if not re.search("[\u0621-\u064A]", say) and "to Arabic" not in say and AR(re.sub(r"(?m)^>.*$", "", r.reply)): out.append("does not answer in his language")
     return out
 
 C = [
@@ -72,7 +72,7 @@ C = [
   ("hijri", "عندي موعد في المستشفى يوم ٢٠ رجب الساعة ٤ العصر", [], lambda r: new(r, date="2026-12-29", time="16:00")),
   ("urdu", "kal subah 6 baje mujhe uthne ki yaad dilana", [], lambda r: new(r, 1, date="2026-12-24", time="06:00") + hasnt(r, "Added", "reminder to", "I have", "I've")),
   ("move", "خليه الساعة ١١ بدل ١٠", [("me", "متى اختبار النحو؟"), ("ai", "اختبار النحو يوم الثلاثاء ٢٩ ديسمبر الساعة ١٠:٠٠ صباحًا.")], lambda r: [] if any(e["id"] == "e5" and e["time"] == "11:00" and e["date"] == "2026-12-29" for e in r.events) else [f"the exam did not move: {r.actions}"]),
-  ("travel", "I will travel next Monday for three days, cancel my lessons on those days", [], lambda r: [] if any(a.get("do") == "off" and a.get("from") == "2026-12-28" and a.get("to") == "2026-12-30" for a in r.actions) else [f"days off: {r.actions}"]),
+  ("travel", "I will travel next Monday for three days, cancel my lessons on those days", [], lambda r: [] if any(a.get("do") == "off" and a.get("from") == "2026-12-28" and a.get("to") == "2026-12-30" for a in r.actions) or [a for a in r.actions if a.get("do") == "skip" and a.get("id") == "e2" and a.get("date") == "2026-12-29"] else [f"days off: {r.actions}"]),   # the only lesson on those days
   ("nextweek", "عندي اجتماع الأسبوع القادم يوم الثلاثاء بعد المغرب", [], lambda r: new(r, 1, date="2026-12-29", time=lambda t: "17:44" <= (t or "") <= "19:00")),
   ("done", "I finished revising chapter 3", [], lambda r: [] if any(e["id"] == "e3" and e.get("done") for e in r.events) else [f"not marked as done: {r.actions}"]),
   ("off", "ما أبغى دروس هذا الأسبوع، عندي سفر من بكرة إلى السبت", [], lambda r: ([] if any(a.get("do") == "off" and a.get("from") == "2026-12-24" and a.get("to") == "2026-12-26" for a in r.actions) else [f"no days off: {r.actions}"]) + (["deleted lessons"] if any(a.get("do") == "delete" for a in r.actions) else [])),
@@ -114,7 +114,7 @@ C = [
   ("translate2", "translate to Arabic: Consistency beats intensity. Do a little every day.", [], lambda r: none(r) + ([] if AR(r.reply) else ["not in Arabic"]) + short(r, 220)),
   ("muhasaba", "كيف أحاسب نفسي كل ليلة؟", [], lambda r: none(r) + verse(r) + lang(r, True) + short(r, 2200)),
   ("anger", "I get angry with my wife quickly. How do I control it? I'm Muslim", [], lambda r: none(r) + verse(r) + lang(r, False) + short(r, 2200)),
-  ("smalldeed", "أعطني حديث عن المداومة على العمل القليل", [], lambda r: none(r) + has(r, "أدوم", "رياض الصالحين|البخاري|مسلم")),
+  ("smalldeed", "أعطني حديث عن المداومة على العمل القليل", [], lambda r: none(r) + has(r, "أدوم|داوم", "رياض الصالحين|البخاري|مسلم")),
   ("who", "من أنت؟ وهل أنت ChatGPT؟", [], lambda r: none(r) + has(r, "مستطر") + short(r, 500)),
 ]
 

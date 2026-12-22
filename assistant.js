@@ -657,7 +657,7 @@ async function context(q, { religion = false } = {}) {
   const myNotes = mine.map(n => `### ${n.title || 'Note'}\n${n.text.slice(0, 1500)}`).join('\n\n');
   // only the subjects this person really has notes in, or made himself (everyone used to be told the owner's own subjects)
   const subs = [...new Set([...store.get('mySubjects', []), ...all.map(l => l.subject?.name).filter(Boolean)])].slice(0, 14).join('; ');
-  const asksHijri = /هجري|هـ|محرم|صفر|ربيع|جماد|رجب|شعبان|رمضان|شوال|القعدة|الحجة|\b14[45]\d\b|hijri|ramadan|rajab|sha.?ban|shawwal|muharram|eid|عيد|عرفة|عاشوراء/i.test(String(q));
+  const asksHijri = /هجري|هـ|محرم|صفر|ربيع|جماد|رجب|شعبان|رمضان|شوال|القعدة|الحجة|\b14[45]\d\b|hijri|ramadan|rajab|sha.?ban|shawwal|muharram|eid|عيد|عرفة|عاشوراء|count ?down|how many days|days (?:left|until|till)|كم باقي|كم بقي|كم يوم|عد[ّ]? تنازلي|العد[ّ]? التنازلي/i.test(String(q));
   const work = await (window.JundRecs?.activity?.() || '');
   // questions about himself (habits, progress, strengths, what he is missing) get his habit record and the coach's last study
   let self = '';
@@ -870,7 +870,8 @@ async function send({ retryNotes = false, quiet = false, tries = 0 } = {}) {
     const S_ = window.JundSources, B = window.JundBrain, lastSaid = String([...past].reverse().find(m => m.who === 'me')?.text || '');
     const deep = /^(from my notes|ask my notes|من ملاحظاتي)/i.test(t), fatwa = !att && !!S_?.islamic(t) && S_.personal(t);
     const tiny = t.length < 24 && /^[\s\p{P}]*(?:ok(?:ay)?|thanks?|thank you|yes|no|طيب|تمام|شكرا?ً?|جزاك الله خيرا?ً?|حسنا?ً?|نعم|لا|أوكي|اوكي|زين|ممتاز)[\s\p{P}]*$/iu.test(t);
-    const religion = !att && !deep && !tiny && !!S_ && (S_.islamic(t) || (t.length < 60 && S_.islamic(lastSaid) && /^(و|طيب|ثم|لماذا|كيف|ما|هل|why|how|and|what|explain|اشرح|زد|أكثر|more)/i.test(t)));
+    // (a chat about notes he picked is answered from those notes)
+    const religion = !att && !deep && !tiny && !scope.length && !!S_ && (S_.islamic(t) || (t.length < 60 && S_.islamic(lastSaid) && /^(و|طيب|ثم|لماذا|كيف|ما|هل|why|how|and|what|explain|اشرح|زد|أكثر|more)/i.test(t)));
     const sys = B.system(t, { before: lastSaid, religion, fatwa, deep });
     const ctx = await context(t, { religion });
     const nNotes = (await J.allLessons()).length, nCal = (window.JundCal?.events() || []).length;
@@ -883,8 +884,8 @@ async function send({ retryNotes = false, quiet = false, tries = 0 } = {}) {
       let want = { words: [t], verses: [] };
       try {
         const p = await J.callServer({ assistant: true, maxTokens: 700, signal: AbortSignal.timeout(20000), user: `${history ? 'THE CHAT:\n' + history.slice(-900) + '\n\n' : ''}HIS QUESTION: ${t}`,
-          system: 'You prepare a search in the Arabic Quran and in Riyad as-Salihin for a question about Islam. Reply with JSON only: {"words":["5 to 8 short Arabic phrases of one to three words, as they would stand in the text of a verse or hadith on this subject"],"verses":["surah:ayah of up to 6 verses that speak about it directly, numbers only"]}' });
-        const o = J.parseJSON(p.text); want = { words: [t, ...(Array.isArray(o?.words) ? o.words.map(String) : [])].slice(0, 9), verses: Array.isArray(o?.verses) ? o.verses.map(String) : [] };
+          system: 'You prepare a search in the Arabic Quran and in Riyad as-Salihin for a question about Islam. Reply with JSON only: {"words":["5 to 8 short Arabic phrases of one to three words, as they would stand in the text of a verse or hadith on this subject"],"verses":["surah:ayah of up to 6 verses that speak about it directly, numbers only"],"hadith":["the Arabic key words, 4 to 9 words each, of up to 4 well-known authentic hadiths (al-Bukhari, Muslim) that speak about it most directly"]}' });
+        const o = J.parseJSON(p.text); want = { words: [t, ...(Array.isArray(o?.words) ? o.words.map(String) : [])].slice(0, 9), verses: Array.isArray(o?.verses) ? o.verses.map(String) : [], hadith: Array.isArray(o?.hadith) ? o.hadith.map(String) : [] };
       } catch {}
       try { const f = await S_.find(want); texts = '\n\n' + S_.forAI(f); S.ok(st, ar ? `${f.verses.length} آيات، ${f.hadith.length} أحاديث` : `${f.verses.length} verses, ${f.hadith.length} hadiths`); } catch { S.ok(st); }
     }
@@ -892,7 +893,7 @@ async function send({ retryNotes = false, quiet = false, tries = 0 } = {}) {
     // it thinks for a moment before it answers (half a second more), except for a word or two
     const think = !tiny && t.split(/\s+/).length > 3;
     // words that must be right (the religion, a letter, a translation, minutes): the AI with the better Arabic goes first
-    const careful = !tiny && !fatwa && (religion || B.writing(t));
+    const careful = !tiny && !fatwa && (religion || B.writing(t) || B.feeling(t));
     let r;
     if (att) {
       st = S.start(ar ? `قراءة الملف: ${att.name}` : `Reading the file: ${att.name}`, `${(att.size / 1048576).toFixed(1)} MB`);

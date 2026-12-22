@@ -871,7 +871,7 @@ async function send({ retryNotes = false, quiet = false, tries = 0 } = {}) {
     const deep = /^(from my notes|ask my notes|من ملاحظاتي)/i.test(t), fatwa = !att && !!S_?.own(t);
     const tiny = t.length < 24 && /^[\s\p{P}]*(?:ok(?:ay)?|thanks?|thank you|yes|no|طيب|تمام|شكرا?ً?|جزاك الله خيرا?ً?|حسنا?ً?|نعم|لا|أوكي|اوكي|زين|ممتاز)[\s\p{P}]*$/iu.test(t);
     // (a chat about notes he picked is answered from those notes)
-    const religion = !att && !deep && !tiny && !scope.length && !!S_ && (S_.islamic(t) || (t.length < 60 && S_.islamic(lastSaid) && /^(و|طيب|ثم|لماذا|كيف|ما|هل|why|how|and|what|explain|اشرح|زد|أكثر|more)/i.test(t)));
+    const religion = !att && !deep && !tiny && !scope.length && !!S_ && (S_.islamic(t) || (t.length < 60 && !S_.daily(t) && S_.islamic(lastSaid) && /^(و|طيب|ثم|لماذا|كيف|ما|هل|why|how|and|what|explain|اشرح|زد|أكثر|more)/i.test(t)));
     const sys = B.system(t, { before: lastSaid, religion, fatwa, deep });
     const ctx = await context(t, { religion });
     const nNotes = (await J.allLessons()).length, nCal = (window.JundCal?.events() || []).length;

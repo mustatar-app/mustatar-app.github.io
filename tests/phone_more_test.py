@@ -187,19 +187,7 @@ def main():
     check("isForeground=true" not in svc, "Stop ends the ringing")
     adb("shell", "input", "keyevent", "KEYCODE_HOME"); time.sleep(1)
     page = start()
-    # 4c. focus lock: the app pins itself, then unpins
-    lk = page.js("JundNative.ask({ action: 'focusLock', dnd: false }, 8000)", timeout=15); time.sleep(3)
-    pinned = "mLockTaskModeState=PINNED" in adb("shell", "dumpsys", "activity", "activities") or "LOCKED" in adb("shell", "dumpsys", "activity", "lastanr") 
-    print("     focus lock:", lk, pinned, flush=True)
-    check(isinstance(lk, dict) and lk.get("ok"), "focus lock answers (pins Mustatar on the screen)")
-    page.js("JundNative.ask({ action: 'focusUnlock' }, 8000)", timeout=15); time.sleep(2)
-    # 4d. the back button never leaves to an old page: Calendar → back → Today
-    page.js("JN.show('calendar')"); time.sleep(1)
-    adb("shell", "input", "keyevent", "KEYCODE_BACK"); time.sleep(2)
-    scr = page.js("[...document.querySelectorAll('.screen')].find(s => !s.hidden)?.id")
-    check(scr == "screen-assistant", f"the phone's back button goes from Calendar to Today, inside the app ({scr})")
-
-    # 4e. what should pop up does pop up, by a finger's touch, on the phone itself (the owner, 22 December: "it doesn't pop up")
+    # 4b2. what should pop up does pop up, by a finger's touch, on the phone itself (the owner, 22 December: "it doesn't pop up")
     page.tap("#as-att"); time.sleep(1.5); shot("plus-chat")
     n = page.js("document.querySelectorAll('.px.in [data-k]').length")
     check(isinstance(n, int) and n >= 6, f"the ＋ in the chat opens the choices ({n})")
@@ -211,11 +199,25 @@ def main():
     check(isinstance(n, int) and n >= 6, f"the ＋ on Notes opens the same choices ({n})")
     adb("shell", "input", "keyevent", "KEYCODE_BACK"); time.sleep(1.5)
     page.js("localStorage.setItem('jn_dailyWord','true'); localStorage.removeItem('jn_dailySeen'); true")
-    adb("shell", "am", "force-stop", PKG); page = start(); time.sleep(4); shot("word-of-the-day")
+    time.sleep(6); adb("shell", "input", "keyevent", "KEYCODE_HOME"); time.sleep(2)     # the phone writes the setting down before the app is closed
+    adb("shell", "am", "force-stop", PKG); page = start(); wait(page, "!!document.querySelector('dialog.dw[open]')", 15); shot("word-of-the-day")
+    print("     word of the day:", page.js("JSON.stringify([localStorage.jn_dailyWord, localStorage.jn_dailySeen, localStorage.jn_welcomed, document.hidden, !!document.querySelector('#intro'), [...document.querySelectorAll('dialog[open],.wl,.vx.ow,.px.in')].map(e => e.className), document.activeElement?.id])"), flush=True)
     check(page.js("!!document.querySelector('dialog.dw[open]')"), "the word of the day comes up by itself when the app is opened")
     page.tap("dialog.dw .dw-x"); time.sleep(1.5); shot("today")
     check(not page.js("!!document.querySelector('dialog.dw[open]')"), "and closes with one touch")
     page.js("localStorage.setItem('jn_dailyWord','false'); true")
+
+    # 4c. focus lock: the app pins itself, then unpins
+    lk = page.js("JundNative.ask({ action: 'focusLock', dnd: false }, 8000)", timeout=15); time.sleep(3)
+    pinned = "mLockTaskModeState=PINNED" in adb("shell", "dumpsys", "activity", "activities") or "LOCKED" in adb("shell", "dumpsys", "activity", "lastanr") 
+    print("     focus lock:", lk, pinned, flush=True)
+    check(isinstance(lk, dict) and lk.get("ok"), "focus lock answers (pins Mustatar on the screen)")
+    page.js("JundNative.ask({ action: 'focusUnlock' }, 8000)", timeout=15); time.sleep(2)
+    # 4d. the back button never leaves to an old page: Calendar → back → Today
+    page.js("JN.show('calendar')"); time.sleep(1)
+    adb("shell", "input", "keyevent", "KEYCODE_BACK"); time.sleep(2)
+    scr = page.js("[...document.querySelectorAll('.screen')].find(s => !s.hidden)?.id")
+    check(scr == "screen-assistant", f"the phone's back button goes from Calendar to Today, inside the app ({scr})")
 
     # 5. fitness: Health Connect is there, permission can be given, and the last 7 days can be read
     st = page.js("JundNative.ask({ action: 'healthStatus' }, 20000)", timeout=30)

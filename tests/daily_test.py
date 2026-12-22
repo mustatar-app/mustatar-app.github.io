@@ -52,6 +52,18 @@ async def main():
         await pg.evaluate("JundHub.open('worship')"); await pg.wait_for_timeout(300)
         check('كلمة اليوم' in await pg.inner_text('#screen-hub'), "My worship holds the word of the day")
         await b.close()
+        # something is open, or he is writing, when the app starts: the word waits its turn and then comes by itself
+        b = await p.chromium.launch(); c = await b.new_context(service_workers="block", viewport={"width": 390, "height": 844})
+        await c.add_init_script("localStorage.setItem('jn_welcomed','true'); localStorage.setItem('jn_opened','true'); localStorage.setItem('jn_dailyForce','true'); localStorage.setItem('jn_uiLang', '\"en\"')")
+        pg = await c.new_page(); pg.on("pageerror", lambda e: errs.append(str(e)))
+        await pg.goto(BASE); await pg.evaluate("(() => { const d = document.createElement('dialog'); d.id = 'other'; d.textContent = 'Another window'; document.body.append(d); d.showModal(); })()")
+        await pg.wait_for_timeout(3000)
+        a = await pg.locator('dialog.dw').count()
+        await pg.evaluate("document.querySelector('#other').remove(); document.querySelector('#as-text').focus()"); await pg.wait_for_timeout(3500)
+        a2 = await pg.locator('dialog.dw').count()
+        await pg.evaluate("document.activeElement.blur()"); await pg.wait_for_timeout(4500)
+        check([a, a2, await pg.locator('dialog.dw[open]').count()] == [0, 0, 1], "the word never lands on top of something or on his writing, and comes by itself after")
+        await b.close()
         # a fresh install goes through the welcome
         b = await p.chromium.launch(); c = await b.new_context(service_workers="block", viewport={"width": 390, "height": 844})
         await c.add_init_script("if (!sessionStorage.x) { sessionStorage.x = 1; localStorage.clear(); localStorage.setItem('jn_uiLang', JSON.stringify('ar')); localStorage.setItem('jn_opened','true'); localStorage.setItem('jn_welcomeStep','3'); }")

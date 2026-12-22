@@ -216,14 +216,19 @@ function langSheet(after) {
   $('[data-x]', d).onclick = () => d.close();
   $$('[data-c]', d).forEach(b => b.onclick = () => { setLang(b.dataset.c); d.close(); after?.(); });
 }
+let waiting = 0;
 // once a day, when the app opens (after the welcome, and never on top of something else)
 function maybe() {
   if (store.get('dailyWord', true) === false || !store.get('welcomed') || store.get('dailySeen', '') === todayKey()) return;
   if (navigator.webdriver && !store.get('dailyForce')) return;      // automated checks of other screens are not interrupted
-  setTimeout(function go() {
-    if (document.getElementById('intro')) return setTimeout(go, 300);   // the opening screen first, then the word
-    if (document.querySelector('dialog[open], .wl, .vx.ow') || document.hidden || store.get('dailySeen', '') === todayKey()) return;
-    open(true).then(ok => { if (ok) store.set('dailySeen', todayKey()); });   // counted as seen only when it is on the screen
+  clearTimeout(waiting); let tries = 0;
+  waiting = setTimeout(async function go() {
+    if (document.hidden || store.get('dailySeen', '') === todayKey() || store.get('dailyWord', true) === false) return;
+    if (document.getElementById('intro')) { waiting = setTimeout(go, 300); return; }   // the opening screen first, then the word
+    // something else is open, or he is already writing: it waits its turn (for five minutes) instead of being lost for the day
+    const busy = document.querySelector('dialog[open], .wl, .vx.ow, .px.in') || /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName || '') || !document.querySelector('#screen-assistant:not([hidden])');
+    if (!busy && await open(true)) { store.set('dailySeen', todayKey()); return; }     // counted as seen only when it is on the screen
+    if (++tries < 100) waiting = setTimeout(go, 3000);
   }, 1800);
 }
 addEventListener('load', maybe);

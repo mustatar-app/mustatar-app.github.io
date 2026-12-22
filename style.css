@@ -3111,3 +3111,18 @@ body.nav2 .top-back { place-items: center; align-self: center; margin: 0 !import
 .pt-row { container-type: inline-size; }
 @container (max-width: 17.6rem) { .pt-p b em { display: none; } }
 @media (max-width: 345px) { .nt-seg button { padding-inline: 5px; font-size: .84rem; } }
+
+/* ---------- the opening screen wears the app's own colours and the hour of its theme: a fresh green morning by day, the
+   last of the night before dawn by night (real nature; it was grey with a blue dot from an older look) ---------- */
+#intro { --in-ink: #F4F2EC; --l1: #2B3A63; --l2: #1D3350; --l3: #11243A; color: var(--in-ink); background: linear-gradient(#0B1020 0%, #141A35 46%, #333458 74%, #8A6A5C 90%, #E9A23B 100%); }
+:root[data-theme="light"] #intro { --in-ink: #141B33; --l1: #BCD8C6; --l2: #8FBE97; --l3: #4F8F5E; background: linear-gradient(#BFDDE8 0%, #E3EFEC 44%, #F5F4EF 78%); }
+#intro .in-c { position: relative; margin-bottom: 21vh; }
+#intro .in-word span, #intro .in-tag { color: color-mix(in srgb, var(--in-ink) 74%, transparent); }
+#intro .in-verse { color: var(--in-ink); }
+.in-land { position: absolute; inset: auto 0 0 0; width: 100%; height: 27vh; }
+.in-land .l1 { fill: var(--l1); } .in-land .l2 { fill: var(--l2); } .in-land .l3 { fill: var(--l3); }
+.in-land path { animation: in-rise 1.8s cubic-bezier(.2, .8, .2, 1) both; } .in-land .l2 { animation-duration: 1.5s; } .in-land .l3 { animation-duration: 1.2s; }
+@keyframes in-rise { from { transform: translateY(26px); } }
+@media (prefers-reduced-motion: reduce) { .in-land path { animation: none; } }
+@media (max-height: 520px) { .in-land { display: none; } #intro .in-c { margin-bottom: 0; } }
+#intro .in-tag { text-wrap: balance; max-width: 21em; }

@@ -77,8 +77,8 @@ async def main():
             ("Send me today's timetable", "User requested today's timetable and the prayer times for Makkah"), ("https://youtu.be/12IVOM1pccw?si=abc", "المستخدم طلب تفريغ فيديو يوتيوب طويل وتم تقديم الخطوات"), ("📎 فرغ لي", "This request was interrupted before it finished")])]
         for lang in ("en", "ar"):
             c, pg = await app(b, lang, store={"chats": chats}); await pg.evaluate(SEED, [LESSONS[0], {**LESSONS[1], "subject": {"id": "g", "name": "General"}}]); await pg.evaluate("JundDrawer.open()"); await pg.wait_for_timeout(500)
-            e = await pg.evaluate("""side => { const out = {}; for (const [k, q] of [['projects', '#dr-projects .dr-t'], ['chats', '#dr-chats .dr-t > b']]) out[k] = [...document.querySelectorAll(q)].map(x => { const r = document.createRange(); r.selectNodeContents(x); const b = r.getBoundingClientRect(); return Math.round(b[side]); }); return out; }""", "right" if lang == "ar" else "left")
-            check(all(max(v) - min(v) <= 8 for v in e.values()), f"{lang}: the names in the menu begin at one edge ({e})")
+            e = await pg.evaluate("""side => { const out = {}; for (const [k, q] of [['projects', '#dr-projects .dr-t'], ['chats', '#dr-chats .dr-t > b']]) out[k] = [...document.querySelectorAll(q)].map(x => { const r = document.createRange(); r.selectNodeContents(x); const b = r.getBoundingClientRect(), e = x.getBoundingClientRect(); return Math.round(side === 'left' ? Math.max(b.left, e.left) : Math.min(b.right, e.right)); }); return out; }""", "right" if lang == "ar" else "left")
+            check(all(max(v) - min(v) <= 5 for v in e.values()), f"{lang}: the names in the menu begin at one edge ({e})")
             t = await pg.inner_text("#dr-chats"); check("youtu.be" not in t and ("YouTube video" in t or "مقطع يوتيوب" in t) and "interrupted" not in t, f"{lang}: a link is called by what it is, and no line speaks of a fault ({t[:90]!r})"); await c.close()
 
         # 4 the Quran page carries no instructions

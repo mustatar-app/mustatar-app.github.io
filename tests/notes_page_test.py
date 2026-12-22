@@ -73,6 +73,13 @@ async def main():
         # who had the old letters moves once; who chose another keeps it
         c, pg = await open_app(b, "en", uiFont="plex"); check(await pg.evaluate("JN.store.get('uiFont')") == "main", "the old letters change to the new ones once"); await pg.evaluate("JN.store.set('uiFont', 'plex')"); await pg.reload(); await pg.clock.run_for(1500); check(await pg.evaluate("JN.store.get('uiFont')") == "plex", "and can be chosen again"); await c.close()
         c, pg = await open_app(b, "en", uiFont="cairo"); check(await pg.evaluate("JN.store.get('uiFont')") == "cairo", "a font the person chose himself stays"); await c.close()
+        # the app opens in its own colours: the theme is known before anything is drawn, and the opening screen follows it
+        for scheme, theme, want in (("dark", None, "navy"), ("light", None, "light"), ("light", "mustatar-night", "navy"), ("dark", "nature", "light")):
+            c = await b.new_context(viewport={"width": 360, "height": 740}, service_workers="block", color_scheme=scheme); await c.route(re.compile(r"/app\.js|googleapis"), lambda r: r.abort())
+            if theme: await c.add_init_script(f"localStorage.setItem('jn_theme', '\"{theme}\"')")
+            pg = await c.new_page(); await pg.goto(BASE + "?intro=1"); await pg.wait_for_timeout(500)
+            r = await pg.evaluate("(() => { const s = getComputedStyle(document.querySelector('#intro')); return [document.documentElement.dataset.theme, s.color, s.backgroundImage.includes('rgb(11, 16, 32)'), !!document.querySelector('#intro .in-land')]; })()")
+            check(r == [want, "rgb(244, 242, 236)" if want == "navy" else "rgb(20, 27, 51)", want == "navy", True], f"the phone {scheme}, theme {theme or 'Mustatar'}: opens {'as night' if want == 'navy' else 'as day'} from the first moment ({r})"); await c.close()
         # nothing yet
         c = await b.new_context(viewport={"width": 360, "height": 740}, service_workers="block"); await c.add_init_script("localStorage.setItem('jn_welcomed','true');localStorage.setItem('jn_opened','true');localStorage.setItem('jn_uiLang','\"en\"')"); await c.route(re.compile(r"aladhan|googleapis|workers\.dev"), lambda r: r.abort())
         pg = await c.new_page(); await pg.goto(BASE); await pg.wait_for_timeout(1000); await pg.click('.tabbar [data-nav="library"]'); await pg.wait_for_timeout(500); t = await pg.inner_text("#nt-all"); check("Everything you write, record or add" in t and "Bring notes" in t, f"an empty page says what comes here ({t[:60]!r})")

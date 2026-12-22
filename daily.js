@@ -220,8 +220,9 @@ function langSheet(after) {
 function maybe() {
   if (store.get('dailyWord', true) === false || !store.get('welcomed') || store.get('dailySeen', '') === todayKey()) return;
   if (navigator.webdriver && !store.get('dailyForce')) return;      // automated checks of other screens are not interrupted
-  setTimeout(() => {
-    if (document.querySelector('dialog[open], .wl, .vx.ow') || document.hidden) return;
+  setTimeout(function go() {
+    if (document.getElementById('intro')) return setTimeout(go, 300);   // the opening screen first, then the word
+    if (document.querySelector('dialog[open], .wl, .vx.ow') || document.hidden || store.get('dailySeen', '') === todayKey()) return;
     open(true).then(ok => { if (ok) store.set('dailySeen', todayKey()); });   // counted as seen only when it is on the screen
   }, 1800);
 }

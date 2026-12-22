@@ -4,6 +4,7 @@ Newest first. One line each: date, what, why.
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-22 | The opening screen follows the theme: a green morning by day, the last of the night before dawn by night, with the saffron dot; the theme is set before anything is drawn | It still wore the grey and blue of an older look; the owner asked for the background shown while the app opens to be updated |
 | 2026-12-22 | New letters: Inter for English, Vazirmatn for Arabic, kept inside the app; small words one step larger. The older letters stay in Settings | The owner did not like the letters in either language. Compared six pairs on his own screens; this one is the clearest when small, puts the diacritics right and writes Urdu properly |
 | 2026-12-22 | The Notes page is one place: one search, and the tabs All · My notes · Lessons · Recordings; All is one list by date. "My tools" no longer repeats Studio, recordings and chats | The owner asked for organised notes and clear navigation; "one list with filters" and "one home for each function" were agreed earlier the same day |
 | 2026-12-22 | A picture on a note stands in a band of its own at the bottom, never behind the words; the old mosque drawing and the crescents are gone (a fresh morning stands in their place on old notes). The prayer line has a point over each prayer's name. No instructions on the Quran page | The owner's pictures of 22 December: he could not read his notes, and "now" stood over Asr at 12:57 |

@@ -24,7 +24,7 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg libraqm0 > /dev/null
           pip install -q playwright==1.* pillow && python -m playwright install --with-deps chromium > /dev/null
       - name: Cache the speech samples
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with: { path: bench-work, key: fleurs-test-v1 }
       - name: Run the benchmark
         run: |

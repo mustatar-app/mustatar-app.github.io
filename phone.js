@@ -78,7 +78,7 @@ function prayerAlarms() {
       if (o.before) {
         const b = at - o.before * 60e3;
         if (b >= now - 60e3) out.push({ id: `prb-${k}-${n}`, at: b, view: 'assistant',
-          title: AR() ? `🕌 صلاة ${FIVE_AR[n]} بعد ${ar(o.before)} دقائق` : `🕌 ${n} in ${o.before} minutes`, body: [hm, place].filter(Boolean).join(' · '),
+          title: AR() ? `صلاة ${FIVE_AR[n]} بعد ${ar(o.before)} دقائق` : `${n} in ${o.before} minutes`, body: [hm, place].filter(Boolean).join(' · '),
           // said aloud too, if he chose it: «باقي على أذان العصر عشر دقائق»
           ...(o.voice ? { say: spoken(n, o.before), lang: AR() ? 'ar' : 'en' } : {}) });
       }
@@ -274,7 +274,7 @@ function paintFitHome() {
   card.innerHTML = `<button type="button" class="fx-main" id="fx-open">
       <span class="fx-ring">${ring((d.steps || 0) / goal)}<b>${Math.round((d.steps || 0) / goal * 100)}%</b></span>
       <span class="fx-nums"><b>${(d.steps || 0).toLocaleString(AR() ? 'ar-SA' : 'en-GB')}</b> <small>${t(`of ${goal.toLocaleString('en-GB')} steps`, `من ${goal.toLocaleString('ar-SA')} خطوة`)}</small>
-        <span class="fx-sub">${d.meters ? `${km(d.meters)} ${t('km', 'كم')}` : ''}${d.kcal ? ` · ${d.kcal} ${t('kcal', 'سعرة')}` : ''}${d.sleepMin ? ` · 🌙 ${hm(d.sleepMin)}` : ''}</span>
+        <span class="fx-sub">${d.meters ? `${km(d.meters)} ${t('km', 'كم')}` : ''}${d.kcal ? ` · ${d.kcal} ${t('kcal', 'سعرة')}` : ''}${d.sleepMin ? ` · ${t('sleep', 'نوم')} ${hm(d.sleepMin)}` : ''}</span>
         ${wk ? `<span class="fx-sub">🏃 ${esc(wk)}</span>` : ''}</span>
       ${bars(days, 'steps', goal)}</button>`;
   $('#fx-open', card).onclick = fitSheet;

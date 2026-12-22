@@ -78,7 +78,8 @@ function paintTopic(s) {
 function ask(q) {
   J.show('assistant');
   const t = $('#as-text'); if (!t) return;
-  t.value = `🕋 ${q}`; t.dispatchEvent(new Event('input'));
+  if (window.JundSources) window.JundSources.asked = String(q).trim();   // asked on this page: always answered from the Quran and the Sunnah
+  t.value = q; t.dispatchEvent(new Event('input'));
   setTimeout(() => $('#as-send')?.click(), 80);
 }
 function open(topic) { screen(); cur = topic && TOPICS.some(t => t.id === topic) ? topic : null; J.show('islam'); paint(); }

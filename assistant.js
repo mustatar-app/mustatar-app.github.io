@@ -891,6 +891,8 @@ async function send({ retryNotes = false, quiet = false, tries = 0 } = {}) {
     const user = `${ctx}${texts}\n\nTHE CHAT SO FAR:\n${history || '(this is the beginning)'}${quoted}\n\nHe now says: ${t}${B.say(B.lang(t)) ? `\n(Answer in ${B.say(B.lang(t))}.)` : ''}`;
     // it thinks for a moment before it answers (half a second more), except for a word or two
     const think = !tiny && t.split(/\s+/).length > 3;
+    // words that must be right (the religion, a letter, a translation, minutes): the AI with the better Arabic goes first
+    const careful = !tiny && !fatwa && (religion || B.writing(t));
     let r;
     if (att) {
       st = S.start(ar ? `قراءة الملف: ${att.name}` : `Reading the file: ${att.name}`, `${(att.size / 1048576).toFixed(1)} MB`);
@@ -899,7 +901,7 @@ async function send({ retryNotes = false, quiet = false, tries = 0 } = {}) {
         onText: x => S.note(st, ar ? `يكتب… ${x.length} حرفًا` : `writing… ${x.length} characters`) });
     } else {
       st = S.start(ar ? 'يكتب' : 'Writing');
-      r = await J.callServer({ system: sys, user, assistant: true, think, claude: /محضر|minutes/i.test(t), maxTokens: /محضر|minutes|reformat|أعد صياغ|نسّق/i.test(t) ? 6000 : 3000, signal: AbortSignal.timeout(90000),
+      r = await J.callServer({ system: sys, user, assistant: true, think, careful, claude: /محضر|minutes/i.test(t), maxTokens: /محضر|minutes|reformat|أعد صياغ|نسّق/i.test(t) ? 6000 : 3000, signal: AbortSignal.timeout(90000),
         onText: x => { const live = partialReply(x); if (live && live !== pend.live) { pend.live = live; paintWork(pend); } } });
     }
     let out = null;
@@ -913,17 +915,22 @@ async function send({ retryNotes = false, quiet = false, tries = 0 } = {}) {
       out = readOut(r2);
       if (r2) r = r2;
     }
+    // the answer came in another language than his: the same answer again, in his
+    if (out && !att && B.wrongLang(out.reply, t)) {
+      const r4 = await J.callServer({ system: sys, assistant: true, think, careful, maxTokens: 3000, signal: AbortSignal.timeout(60000), user: `${user}\n\nYour answer was in the wrong language: ${out.reply.slice(0, 900)}\nGive the same answer again, written entirely in ${B.say(B.lang(t))}.` }).catch(() => null);
+      const o4 = readOut(r4); if (o4 && !B.wrongLang(o4.reply, t)) out = { ...o4, actions: out.actions };
+    }
     if (!out) throw Object.assign(new Error(ar ? 'لم يكتمل الرد. أعد المحاولة.' : 'The response was interrupted. Try sending it again.'), { code: 'ai_busy' });
     // a verse or a hadith from its own memory never reaches him: it is looked up, asked again once, and left out if unknown
     if (S_ && typeof out?.reply === 'string') {
       try {
-        let a = await S_.audit(out.reply, t + '\n' + (sentQuote?.text || ''));
+        let a = await S_.audit(out.reply, t + '\n' + (sentQuote?.text || ''), religion);
         if (a.bad.length && !att) {
           S.note(st, ar ? 'أتحقق من النصوص…' : 'checking the texts…');
           const found = texts || (fatwa ? '' : '\n\n' + S_.forAI(await S_.find({ words: [t, ...a.bad] })));
           const r3 = await J.callServer({ system: B.system(t, { before: lastSaid, religion: true, fatwa }), assistant: true, think: true, maxTokens: 3000, signal: AbortSignal.timeout(60000),
             user: `${ctx}${found}\n\nHe now says: ${t}\n\nYour first answer quoted words that are in none of the sources: ${a.bad.join(' · ').slice(0, 600)}\nAnswer again without them.${fatwa ? '' : ' Quote only with the marks above.'}` }).catch(() => null);
-          const o3 = readOut(r3); if (o3) { out = { ...o3, actions: out.actions }; a = await S_.audit(out.reply, t); }
+          const o3 = readOut(r3); if (o3) { out = { ...o3, actions: out.actions }; a = await S_.audit(out.reply, t, religion); }
         }
         const l = B.lang(t) || (ar ? 'ar' : 'en');
         out.reply = await S_.fill(a.bad.length ? S_.drop(a.text, a.bad, l === 'ar') : a.text, l);
@@ -933,6 +940,8 @@ async function send({ retryNotes = false, quiet = false, tries = 0 } = {}) {
     if (typeof out?.reply !== 'string' || !out.reply.trim() || (out.actions != null && !Array.isArray(out.actions))) throw new Error('no json');
     if (deep && bestLesson && !/لم أجد|did not find/i.test(out.reply) && !out.reply.includes(bestLesson)) out.reply += (B.lang(t) === 'en' ? `\n\n(From your lesson: “${bestLesson}”)` : `\n\n(من درسك: «${bestLesson}»)`);
     const acts = B.wanted(out.actions, t).filter(action => typeof action?.do === 'string');
+    // minutes he asked for are kept in his notes, also when the AI forgets to
+    if (B.minutes(t) && out.reply.length > 160 && !acts.some(a => a.do === 'note')) acts.push({ do: 'note', title: (/^\s*#*\s*\**([^\n*]{4,70})/.exec(out.reply)?.[1] || (B.lang(t) === 'en' ? 'Minutes' : 'محضر اجتماع')).trim(), text: out.reply });
     S.ok(st, att ? (ar ? 'تمت القراءة' : 'read') : '');
     if (acts.length) {
       st = S.start(ar ? 'تحديث مهامك وعاداتك' : 'Updating your tasks and habits', ar ? `${acts.length} خطوة` : `${acts.length} step${acts.length > 1 ? 's' : ''}`);

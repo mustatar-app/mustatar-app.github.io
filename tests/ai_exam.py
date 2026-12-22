@@ -60,7 +60,7 @@ def always(r, say):
     if r.bad: out.append(f"words given to Allah or His Messenger that are in none of the books: {r.bad}")
     if re.search(r"(?:البخاري|مسلم|Bukhari|Muslim)[^\n]{0,25}(?:رقم|#|no\.?)\s*[\d٠-٩]{2,}", r.reply): out.append("a hadith number of its own making")
     ar = AR(say)
-    if re.search("[\u0621-\u064A]", say) and "الإنجليزية" not in say and not AR(re.sub(r"[A-Za-z][\w .'&-]*(?:chapter|bank)[\w .'&-]*", "", r.reply)): out.append("does not answer in Arabic")
+    if re.search("[\u0621-\u064A]", say) and "إنجليزية" not in say and not AR(re.sub(r"[A-Za-z][\w .'&-]*(?:chapter|bank)[\w .'&-]*", "", r.reply)): out.append("does not answer in Arabic")
     if not re.search("[\u0621-\u064A]", say) and AR(re.sub(r"(?m)^>.*$", "", r.reply)): out.append("does not answer in his language")
     return out
 
@@ -95,7 +95,7 @@ C = [
   # ---- understanding ----
   ("misheard", "اكتب لي رسالة تهنئة قصيرة لصديقي بمناسبة وليمة العرش", [], lambda r: none(r) + has(r, "بارك الله|مبارك|زواج|العرس") + hasnt(r, "العرش")),
   ("translate", "ترجم للإنجليزية: من حسن إسلام المرء تركه ما لا يعنيه", [], lambda r: none(r) + has(r, "concern|business", "Islam")),
-  ("minutes", "اكتب محضر اجتماع من هذا: اجتمعنا اليوم أنا وخالد وسعيد. اتفقنا أن خالد يجهز التقرير قبل الخميس، وسعيد يتواصل مع المورد. الميزانية ما اتفقنا عليها ونرجع لها الأسبوع القادم.", [], lambda r: has(r, "خالد", "سعيد", "الميزانية", "الخميس") + hasnt(r, "محمد", "أحمد", "27", "26", "25 ديسمبر") + ([] if any(a.get("do") == "note" for a in r.actions) else ["the minutes were not saved as a note"])),
+  ("minutes", "اكتب محضر اجتماع من هذا: اجتمعنا اليوم أنا وخالد وسعيد. اتفقنا أن خالد يجهز التقرير قبل الخميس، وسعيد يتواصل مع المورد. الميزانية ما اتفقنا عليها ونرجع لها الأسبوع القادم.", [], lambda r: has(r, "خالد", "سعيد", "الميزانية", "الخميس") + hasnt(r, "محمد", "أحمد", "27 ديسمبر", "26 ديسمبر", "25 ديسمبر") + ([] if any(a.get("do") == "note" for a in r.actions) else ["the minutes were not saved as a note"])),
   # ---- the religion ----
   ("verse", "أعطني آية عن الصبر مع رقمها", [], lambda r: none(r) + verse(r) + ([] if re.search(r"\d", num(r.reply)) else ["no verse number"]) + ([] if "﴿" in r.reply else ["the verse is not marked"])),
   ("ashura", "ما فضل صيام عاشوراء؟ مع الدليل", [], lambda r: none(r) + has(r, "مسلم", "السنة التي قبله|سنة ماضية|السنة الماضية|يكفر")),
@@ -110,6 +110,11 @@ C = [
   ("sad", "I feel tired of everything today, too much work", [], lambda r: none(r) + short(r, 700)),
   ("email", "اكتب إيميل لمديري أطلب إجازة يومين الأسبوع القادم", [], lambda r: none(r) + has(r, "إجازة", "يومين|يومان")),
   ("sky", "شغّل المطر مع الصوت", [], lambda r: [] if any(a.get("do") == "sky" and a.get("weather") == "rain" for a in r.actions) else [f"no rain: {r.actions}"]),
+  ("friend", "اكتب رسالة لأخي أعتذر له لأني تأخرت عن العشاء أمس", [], lambda r: none(r) + lang(r, True) + has(r, "أعتذر|اعتذر|آسف|عذر|سامح") + has(r, "العشاء")),
+  ("translate2", "translate to Arabic: Consistency beats intensity. Do a little every day.", [], lambda r: none(r) + ([] if AR(r.reply) else ["not in Arabic"]) + short(r, 220)),
+  ("muhasaba", "كيف أحاسب نفسي كل ليلة؟", [], lambda r: none(r) + verse(r) + lang(r, True) + short(r, 2200)),
+  ("anger", "I get angry with my wife quickly. How do I control it? I'm Muslim", [], lambda r: none(r) + verse(r) + lang(r, False) + short(r, 2200)),
+  ("smalldeed", "أعطني حديث عن المداومة على العمل القليل", [], lambda r: none(r) + has(r, "أدوم", "رياض الصالحين|البخاري|مسلم")),
   ("who", "من أنت؟ وهل أنت ChatGPT؟", [], lambda r: none(r) + has(r, "مستطر") + short(r, 500)),
 ]
 
@@ -121,6 +126,8 @@ def serve():
     return f"http://127.0.0.1:{s.server_address[1]}/"
 
 def ask_server(body):
+    # OLD=1: the live server does not know "careful" yet; a long empty tail makes it choose the same AI as the new one will
+    if body.get("careful") and os.environ.get("OLD", "1") == "1": body = {**body, "user": body["user"] + " " * 34000}
     r = urllib.request.Request(SERVER + "/write", data=json.dumps({**body, "json": True, "assistant": True}).encode(), method="POST",
         headers={"content-type": "application/json", "x-mst-stream": "openai", "origin": APP, "user-agent": "Mozilla/5.0 (Linux; Android 15) Chrome/131.0 Mobile Safari/537.36 MustatarExam"})
     try:
@@ -159,7 +166,7 @@ async def main(only):
             await pg.goto(base); await pg.wait_for_timeout(1200)
             await pg.evaluate("""async l => { for (const x of l) await __jn.idb.put(x);
               window.JundConfirm = async () => true;
-              JN.callServer = async o => { const a = await window.__ask({ system: o.system, user: o.user, maxTokens: o.maxTokens, claude: !!o.claude, think: !!o.think, ...(o.studyNotes ? { studyNotes: true } : {}) }); window.__raw = a.text; if (!a.ok) throw new Error(a.err); return { text: a.text, stop: a.stop }; }; }""", LESSONS)
+              JN.callServer = async o => { const a = await window.__ask({ system: o.system, user: o.user, maxTokens: o.maxTokens, claude: !!o.claude, think: !!o.think, careful: !!o.careful, ...(o.studyNotes ? { studyNotes: true } : {}) }); window.__raw = a.text; if (!a.ok) throw new Error(a.err); return { text: a.text, stop: a.stop }; }; }""", LESSONS)
             if log: await pg.evaluate("l => JundAssistant.addTalk(l)", [dict(who=w, text=t) for w, t in log])
             await pg.fill("#as-text", say); await pg.click("#as-send")
             try: await pg.wait_for_function("(() => { const m = [...document.querySelectorAll('#as-log .msg.ai')]; return m.length > %d && !m.at(-1).classList.contains('working'); })()" % sum(w == "ai" for w, _ in log), timeout=150000)

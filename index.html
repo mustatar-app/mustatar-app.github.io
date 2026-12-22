@@ -6,7 +6,7 @@
 <title>Mustatar</title>
 <meta name="theme-color" content="#0D1222">
 <script>/* the theme before anything is drawn: the app never opens in another colour and then changes */
-(function (d) { try { var t = JSON.parse(localStorage.getItem('jn_theme') || '""') || 'mustatar', n = /^(mustatar-night|navy|glass)$/.test(t) || ((t === 'mustatar' || t === 'auto') && !matchMedia('(prefers-color-scheme: light)').matches);
+(function (d) { try { var t = JSON.parse(localStorage.getItem('jn_theme') || '""') || 'mustatar', n = /^(mustatar-night|navy|glass)$/.test(t) || ((t === 'mustatar' || t === 'auto') && !matchMedia('(prefers-color-scheme: light)').matches) || (/^mustatar/.test(t) && /night|storm/.test(localStorage.getItem('jn_sky') || '') && localStorage.getItem('jn_skyOn') !== 'false');
   d.dataset.theme = n ? 'navy' : 'light'; if (/^mustatar/.test(t)) d.dataset.ink = n ? 'night' : 'day'; } catch (e) {} })(document.documentElement);</script>
 <script src="native.js"></script>
 <script src="i18n.js"></script>
@@ -574,6 +574,7 @@
 <script src="import.js"></script>
 <script src="proof.js"></script>
 <script src="countdown.js"></script>
+<script src="sky.js"></script>
 <script src="brief.js"></script>
 <script src="habits.js"></script>
 <script src="goals.js"></script>

@@ -60,7 +60,7 @@ const PLACES = () => [
   ['Reminders', 'التذكيرات', 'reminders notifications coming التذكيرات الإشعارات', () => J.show('inbox')],
   ['Studio: posts and stories', 'الاستوديو: منشورات وستوري', 'studio post story instagram carousel image ستوري منشور صورة', () => J.show('studio')],
   ['Prayer times', 'أوقات الصلاة', 'prayer salah adhan times qibla fajr dhuhr asr maghrib isha الصلاة الأذان الفجر الظهر العصر المغرب العشاء', meRow('pin')],
-  ['Plan and usage', 'الخطة والاستخدام', 'plan usage limits subscription الخطة الاستخدام الحدود اشتراك', () => window.JundPlan?.usage()],
+  ['Your use', 'استخدامك', 'plan usage limits subscription الخطة الاستخدام الحدود اشتراك', () => window.JundPlan?.usage()],
   ['Text size', 'حجم النص', 'font size big small large text الخط حجم كبير صغير', meRow('sun')],
   ['Theme: light or dark', 'المظهر: فاتح أو داكن', 'theme dark light night day mode المظهر داكن فاتح ليلي', meRow('sun')],
   ['Language: Arabic / English', 'اللغة: عربي / إنجليزي', 'language arabic english اللغة عربي انجليزي', meRow('user')],

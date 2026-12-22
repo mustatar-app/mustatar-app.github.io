@@ -121,6 +121,7 @@ async def main():
         await pg.click("#kp-v-text"); await pg.wait_for_timeout(1200)
         check("Bring the report" in await pg.input_value("#kp-text"), "p4 Grab the text puts the photo's words into the note")
         await pg.click("#kp-ed-back"); await pg.wait_for_timeout(500)
+        await pg.click('#lib-seg [data-seg="keep"]'); await pg.wait_for_timeout(500)   # Notes opens on All; the cards are in My notes
         check(await pg.evaluate("!!document.querySelector('.kp-card.has-img .kp-cimg img[src^=\"data:image\"]')"), "p5 the card shows the photo, like Keep")
         data = await pg.evaluate("JundImport.backupData()")
         check(len(data.get("keepImages", [])) == 1, "p6 the backup keeps the photos")

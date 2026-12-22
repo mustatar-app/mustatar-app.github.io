@@ -93,7 +93,7 @@ jobs:
         run: |
           (python3 -m http.server 8765 > /dev/null 2>&1 &) || true
           # Cloudflare's AI cannot run on this machine, so the test server starts without it (the AI is tested by tests/engine_test.mjs)
-          (cd server && npm ci && sed '/^\[ai\]/,/^binding/d' wrangler.toml > wrangler.test.toml && npx --yes wrangler@4 dev -c wrangler.test.toml --port 8787 --ip 127.0.0.1 > /tmp/server.log 2>&1 &)
+          (cd server && npm ci && sed '/^\[ai\]/,/^binding/d' wrangler.toml > wrangler.test.toml && npx --yes wrangler@4 dev -c wrangler.test.toml --port 8787 --ip 127.0.0.1 --var OWNER_CODE:GATE-TEST-CODE > /tmp/server.log 2>&1 &)
           for i in $(seq 1 60); do curl -s -o /dev/null http://127.0.0.1:8787/ && break; sleep 2; done
           python3 tests/space_test.py http://localhost:8765/ http://127.0.0.1:8787 || { tail -40 /tmp/server.log; exit 1; }
           python3 tests/sync_test.py http://localhost:8765/ http://127.0.0.1:8787 || { tail -40 /tmp/server.log; exit 1; }

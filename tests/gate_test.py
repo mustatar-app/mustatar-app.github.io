@@ -31,4 +31,16 @@ try:
     with urllib.request.urlopen(req, timeout=30) as r: st = r.status
 except urllib.error.HTTPError as e: st = e.code
 check(st != 401, f"a forged sign-in is simply not signed in ({st})")
+# the owner's page: a wrong code is refused, and after ten in a day the address is locked out, even with the right code
+def owner(code, path="/owner/meter"):
+    req = urllib.request.Request(API + path, data=json.dumps({"code": code}).encode(), headers={"content-type": "application/json", "origin": "http://localhost:8765"}, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r: return r.status, json.loads(r.read() or b"{}")
+    except urllib.error.HTTPError as e: return e.code, json.loads(e.read() or b"{}")
+right = "GATE-TEST-CODE"   # given to the test server only (--var OWNER_CODE)
+check(owner(right.lower() + " ")[0] == 200, "the code from the server's secret opens the owner's page (capitals and spaces do not matter)")
+check(owner("")[0] == 403 and owner(None)[0] == 403, "no code is a wrong code")
+tries = [owner("WRONG%d" % i) for i in range(9)]
+check([t[0] for t in tries[:8]] == [403] * 8 and tries[8][0] == 429 and tries[8][1].get("code") == "ownerwait", f"ten wrong codes, then no more tries that day ({[t[0] for t in tries]})")
+check(owner(right)[0] == 429 and owner(right, "/owner/reports")[0] == 429, "locked: even the right code waits, so guessing teaches nothing")
 print("FAIL " + ", ".join(fails) if fails else "ALL PASSED"); sys.exit(1 if fails else 0)

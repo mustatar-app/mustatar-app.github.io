@@ -99,7 +99,7 @@ async function owner() {
     [data, meterData] = await Promise.all([ask('/owner/reports'), ask('/owner/meter').catch(() => null)]);
   } catch (e) {
     if (e.code === 'owner') store.set('ownerCode', '');
-    $('.ow-body', ov).textContent = e.code === 'owner' ? L('That code is not right.', 'الرمز غير صحيح.') : J.errText(e); return;
+    $('.ow-body', ov).textContent = e.code === 'owner' ? L('That code is not right.', 'الرمز غير صحيح.') : e.code === 'ownerwait' ? L('Too many wrong codes today. Try again tomorrow.', 'رموز خاطئة كثيرة اليوم. حاول غدًا.') : J.errText(e); return;
   }
   store.set('ownerCode', code);
   $('#fb-owner') && ($('#fb-owner').textContent = L('Open the owner view', 'افتح لوحة المالك'));

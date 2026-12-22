@@ -4,6 +4,8 @@ Newest first. One line each: date, what, why.
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-22 | **The owner said yes to all of these:** a personal Google Play account and 20 testers; buy mustatar.app, and move there only after a version that carries everyone's notes; no prices shown and nothing sold for the first 3 months; steps and sleep left out of the first store version; Claude publishes small fixes and may add tests when every check is green, while accounts, money, privacy, keys and permissions wait for him; he checks 30 daily words a week | His answer "Yes to All", 22 December 2026 |
+| 2026-12-22 | The owner's page locks for the day after ten wrong codes from one address; its code will live in the server's secret `OWNER_CODE`; publishing runs in the GitHub environment `production`, so it can wait for his tap once he is its reviewer | He said yes to the lock, 22 December 2026 |
 | 2026-12-22 | The Quran page is the whole screen. One tap shows or hides the tools; while they show the page steps back so nothing is covered, and only then a tap on a verse opens it (or two quick taps). Page colour: like the app, cream, white, dark | "It hides a lot of things, I can't read under the tab". A finger resting on the page must not open a verse, so no press-and-hold (outside review) |
 | 2026-12-22 | The one-tap download of all Mushaf pages waits for the King Fahd Complex's written permission | Its font notice asks for express written approval to reproduce the fonts |
 | 2026-12-22 | The app opens from the copy on the phone, at once; a new version is fetched whole in the background and takes over at a calm moment. Every release needs a new CACHE number (checked automatically) | On weak internet it waited for every one of 70 files |

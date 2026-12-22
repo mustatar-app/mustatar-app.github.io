@@ -10,6 +10,7 @@ concurrency: deploy-server
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    environment: production   # waits for the owner's approval once he is its reviewer (Settings → Environments)
     steps:
       - uses: actions/checkout@v4
       - name: Are the keys in place?
@@ -80,9 +81,10 @@ jobs:
           GROQ: ${{ secrets.GROQ_API_KEY }}
           GEMINI: ${{ secrets.GEMINI_API_KEY }}
           CLAUDE: ${{ secrets.ANTHROPIC_API_KEY }}
+          OWNER: ${{ secrets.OWNER_CODE }}
         run: |
           GROQ=$(printf %s "$GROQ" | tr -d '[:space:]'); GEMINI=$(printf %s "$GEMINI" | tr -d '[:space:]'); CLAUDE=$(printf %s "$CLAUDE" | tr -d '[:space:]')   # a pasted key may end with a new line
-          jq -n --arg g "$GROQ" --arg m "$GEMINI" --arg c "$CLAUDE" '{} + (if $g != "" then {GROQ_API_KEY: $g} else {} end) + (if $m != "" then {GEMINI_API_KEY: $m} else {} end) + (if $c != "" then {ANTHROPIC_API_KEY: $c} else {} end)' > keys.json
+          jq -n --arg g "$GROQ" --arg m "$GEMINI" --arg c "$CLAUDE" --arg o "$OWNER" '{} + (if $g != "" then {GROQ_API_KEY: $g} else {} end) + (if $m != "" then {GEMINI_API_KEY: $m} else {} end) + (if $c != "" then {ANTHROPIC_API_KEY: $c} else {} end) + (if $o != "" then {OWNER_CODE: $o} else {} end)' > keys.json
           echo "Keys handed over: $(jq -r 'keys | join(", ")' keys.json)"
           if [ "$(jq length keys.json)" -gt 0 ]; then npx --yes wrangler@4.163.0 secret bulk keys.json; fi
           rm -f keys.json

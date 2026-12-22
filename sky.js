@@ -129,7 +129,7 @@ void main(){
     float under=mix(1.,.42,smoothstep(hor+.10*z,hor+.30*z,p.y))*mix(1.,.62,veil);
     if(uRain>.02){ float r=0.; for(int i=0;i<3;i++){ float k=float(i), sc=(34.-k*8.); vec2 q=p; q.x+=q.y*(.05+.26*uWind)*(1.+.1*k); q*=vec2(sc*1.55,sc*.115*(1.6-.25*k)); float cid=floor(q.x); q.y-=T*(2.1+k*.55)*(1.+h1(cid+k*31.)*.35)+h1(cid*1.3+k)*9.; float rid=h2(vec2(cid,floor(q.y))+k*7.); vec2 u=fract(q); float ln=smoothstep(.30,.86,u.y)*smoothstep(1.,.93,u.y); r+=step(1.-uRain*.66,rid)*ln*smoothstep(.042+.014*k,.0,abs(u.x-.5-.3*(rid-.5)))*(.30+.12*k); }
       col=mix(col,mix(cLow,vec3(1.),.55),r*mix(.62,.75,light)*under); col=mix(col,cLow,uRain*.05*under); }
-    if(uSnow>.02){ float r=0.; for(int i=0;i<4;i++){ float k=float(i), sc=27.-k*4.6; vec2 q=p*sc; q.x+=sin(T*.35+k*2.+p.y*4.)*.5+T*.25*uWind; q.y-=T*(.75+k*.28); vec2 id=floor(q), u=fract(q)-.5; float h=h2(id+k*13.); u+=vec2(h-.5,h2(id+5.)-.5)*.6; r+=step(.52,h)*smoothstep(.10+.035*k,.02,length(u))*(.45+.14*k); } col=mix(col,vec3(1.),min(1.,r)*mix(.8,.95,light)*under); }
+    if(uSnow>.02){ float r=0.; for(int i=0;i<4;i++){ float k=float(i), sc=27.-k*4.6; vec2 q=p*sc; q.x+=sin(T*.35+k*2.+p.y*4.)*.5+T*.25*uWind; q.y-=T*(.75+k*.28); vec2 id=floor(q), u=fract(q)-.5; float h=h2(id+k*13.); u+=vec2(h-.5,h2(id+5.)-.5)*.6; r+=step(.52,h)*smoothstep(.10+.035*k,.02,length(u))*(.45+.14*k); } col=mix(col,vec3(1.),min(1.,r)*mix(.8,.95,light)*under*mix(1.,.38,veil)); }
   }
   col+=(h2(f+fract(T)*61.)-.5)/170.; gl_FragColor=vec4(col,1.);
 }`.replace(/zoomK\(\)/g, '1.');

@@ -64,6 +64,18 @@ async def main():
         await pg.evaluate("document.activeElement.blur()"); await pg.wait_for_timeout(4500)
         check([a, a2, await pg.locator('dialog.dw[open]').count()] == [0, 0, 1], "the word never lands on top of something or on his writing, and comes by itself after")
         await b.close()
+        # on a small phone the buttons and the close mark are always in sight; only the words roll
+        b = await p.chromium.launch(); c = await b.new_context(service_workers="block", viewport={"width": 320, "height": 560})
+        await c.add_init_script("localStorage.setItem('jn_welcomed','true'); localStorage.setItem('jn_opened','true'); localStorage.setItem('jn_uiLang', '\"en\"')")
+        pg = await c.new_page(); await pg.goto(BASE); await pg.wait_for_timeout(1500)
+        out = []
+        for i in range(12):
+            await pg.evaluate("i => { if (i) document.querySelector('#dw-next').click(); else JundDaily.open(); }", i); await pg.wait_for_timeout(500)
+            r = await pg.evaluate('''(() => { const d = document.querySelector('dialog.dw').getBoundingClientRect();
+              return [...document.querySelectorAll('.dw-x, .dw-foot button')].filter(e => { const r = e.getBoundingClientRect(); return r.bottom > d.bottom - 4 || r.top < d.top || r.right > d.right || r.left < d.left || e.scrollWidth > e.clientWidth + 1 || r.height > 60; }).map(e => e.id || e.className); })()''')
+            if r: out.append((i, r))
+        check(not out, f"on a small phone every button of the word of the day is whole and in sight ({out[:3]})")
+        await b.close()
         # a fresh install goes through the welcome
         b = await p.chromium.launch(); c = await b.new_context(service_workers="block", viewport={"width": 390, "height": 844})
         await c.add_init_script("if (!sessionStorage.x) { sessionStorage.x = 1; localStorage.clear(); localStorage.setItem('jn_uiLang', JSON.stringify('ar')); localStorage.setItem('jn_opened','true'); localStorage.setItem('jn_welcomeStep','3'); }")

@@ -9,6 +9,14 @@ APP = os.environ.get("APP", "https://mustatar.dawajund.workers.dev")
 HERE = os.path.dirname(os.path.abspath(__file__))
 problems = []
 
+# the assistant's exam only (tests/ai_exam.py): the questions named in tests/ai_exam_now.txt, when that file is there
+_now = os.path.join(HERE, "ai_exam_now.txt")
+if os.path.exists(_now):
+    import runpy
+    sys.argv = ["ai_exam.py", open(_now, encoding="utf-8").read().strip()]
+    runpy.run_path(os.path.join(HERE, "ai_exam.py"), run_name="__main__")
+    sys.exit(0)
+
 def req(path, body=None, headers=None, timeout=120):
     data = json.dumps(body).encode() if body is not None else None
     r = urllib.request.Request(SERVER + path, data=data, method="POST" if body is not None else "GET",

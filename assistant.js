@@ -923,7 +923,7 @@ async function send({ retryNotes = false, quiet = false, tries = 0 } = {}) {
     }
     // it said a thing was done, or he asked for a plan, and nothing would happen: the same answer again, with its actions
     if (out && !att && !religion) {
-      const undone = B.undone(out.reply, out.actions, t), odd = !undone && !B.writing(t) && B.dayQuestion(t) ? B.strangeTimes(out.reply, ctx, t) : [];
+      const undone = B.undone(out.reply, out.actions, t), odd = !undone && !out.actions?.length && !B.writing(t) && B.dayQuestion(t) ? B.strangeTimes(out.reply, ctx, t) : [];
       if (undone || odd.length) {
         const r5 = await J.callServer({ system: sys, assistant: true, think: true, maxTokens: 3000, signal: AbortSignal.timeout(60000), user: `${user}\n\nYour first answer: ${out.reply.slice(0, 1500)}\n${undone ? 'But "actions" was empty, so nothing happened. Give the answer again with every action it needs (one for each day or thing).' : `But ${odd.join(' and ')} is not a time in his calendar (it may be the time now). Read DAYS again and give the answer again.`}` }).catch(() => null);
         const o5 = readOut(r5); if (o5 && (!undone || o5.actions?.length)) out = o5;
@@ -942,13 +942,14 @@ async function send({ retryNotes = false, quiet = false, tries = 0 } = {}) {
           const o3 = readOut(r3); if (o3) { out = { ...o3, actions: out.actions }; a = await S_.audit(out.reply, t, religion); }
         }
         const l = B.lang(t) || (ar ? 'ar' : 'en');
-        out.reply = await S_.fill(a.bad.length ? S_.drop(a.text, a.bad, l === 'ar') : a.text, l);
+        out.reply = await S_.fill(a.bad.length ? S_.drop(a.text, a.bad, l === 'ar') : a.text, l, /[أا]حاديث|آيات|ايات|\bverses\b|\bhadiths\b/i.test(t) ? 8 : 3);
       } catch (e) { console.warn('sources', e); }
       out.reply = B.tidy(out.reply);
     }
     if (typeof out?.reply !== 'string' || !out.reply.trim() || (out.actions != null && !Array.isArray(out.actions))) throw new Error('no json');
     if (deep && bestLesson && !/لم أجد|did not find/i.test(out.reply) && !out.reply.includes(bestLesson)) out.reply += (B.lang(t) === 'en' ? `\n\n(From your lesson: “${bestLesson}”)` : `\n\n(من درسك: «${bestLesson}»)`);
     const acts = B.wanted(out.actions, t).filter(action => typeof action?.do === 'string');
+    const fin = B.finished(t, acts); if (fin) acts.push(fin);
     // minutes he asked for are kept in his notes, also when the AI forgets to
     if (B.minutes(t) && out.reply.length > 160 && !acts.some(a => a.do === 'note')) acts.push({ do: 'note', title: (/^\s*#*\s*\**([^\n*]{4,70})/.exec(out.reply)?.[1] || (B.lang(t) === 'en' ? 'Minutes' : 'محضر اجتماع')).trim(), text: out.reply });
     S.ok(st, att ? (ar ? 'تمت القراءة' : 'read') : '');

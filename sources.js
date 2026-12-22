@@ -133,21 +133,22 @@ async function meaning(s, a, lang) {
   const f = TR[lang]; if (!f) return '';
   try { trs[f] ||= await (await fetch(`data/q/tr-${f}.json`)).json(); return String(trs[f][s - 1]?.[a - 1] || '').replace(/<[^>]+>/g, '').trim(); } catch { return ''; }
 }
-async function fill(text, lang = 'ar') {
+async function fill(text, lang = 'ar', most = 3) {
   if (!/\[\[/.test(text)) return text;
   await load();
-  const ar = lang === 'ar', parts = String(text).split(/\s*[«"“(\[]?\s*(\[\[\s*(?:[hq]\s*\d+|[\d٠-٩]+\s*:\s*[\d٠-٩]+(?:\s*[-–]\s*[\d٠-٩]+)?)\s*\]\])\s*[»"”)\]]?\s*/), used = new Set();
+  const ar = lang === 'ar', parts = String(text).split(/\s*[«"“(\[]?\s*(\[\[\s*(?:[hq]\s*\d+|[\d٠-٩]+\s*:\s*[\d٠-٩]+(?:\s*[-–]\s*[\d٠-٩]+)?)\s*\]\])\s*[»"”)\]]?\s*/), used = new Set(), shown = [];
   let out = parts[0];
   for (let i = 1; i < parts.length; i += 2) {
     const k = latin(parts[i]).replace(/[[\]\s]/g, ''); let block = '';
-    if (used.has(k)) block = '';                                                  // the same text is shown once
+    const same = k[0] === 'h' ? hadith(k.slice(1)) : null;
+    if (used.has(k) || shown.length >= most || (same && shown.some(b => b.includes(same.b.slice(-26)) || same.b.includes(b.slice(-26))))) block = '';                                                  // the same text is shown once
     else if (k[0] === 'h') { const h = hadith(k.slice(1)); if (h) block = ar ? `> ${h.text} — ${{ bm: 'متفق عليه', b: 'رواه البخاري', m: 'رواه مسلم' }[h.src]} (رياض الصالحين ${arN(h.n)})` : `> ${h.text}\n> — ${{ bm: 'al-Bukhari and Muslim', b: 'al-Bukhari', m: 'Muslim' }[h.src]} (Riyad as-Salihin ${h.n})`; }
     else if (k[0] === 'q') { const x = window.JundDaily?.SAYINGS?.[+k.slice(1)]; if (x) block = `> «${x.ar}»${!ar && (x[lang] || x.en) ? `\n> “${x[lang] || x.en}”` : ''}\n> — ${ar ? x.by : x.byEn || x.by} (${x.src})`; }
     else { const [s, r] = k.split(':'), [a, b] = r.split('-').map(Number), list = []; for (let x = a; x <= Math.min(b || a, a + 6); x++) { const v = verse(s, x); if (v) list.push(v); }
       if (list.length) { const ref = `${a}${list.length > 1 ? '-' + list.at(-1).a : ''}`;
         block = `> ﴿${list.map(v => v.text).join(list.length > 1 ? ' ۝ ' : '')}﴾ ${ar ? `[${list[0].name}: ${arN(ref)}]` : ''}`.trimEnd();
         if (!ar) { const m = (await Promise.all(list.map(v => meaning(v.s, v.a, lang)))).filter(Boolean).join(' '); block += m ? `\n> “${m}” (${s}:${ref})` : ` (${s}:${ref})`; } } }
-    if (block) used.add(k);
+    if (block) { used.add(k); shown.push(bones(block.split('— ')[0].split('﴾')[0])); }
     // what the AI wrote around the mark: a loose bracket, a comma, or the reference said again
     let before = out.replace(/\s*(?:[-–—•>]\s*)*$/, '');
     // «عن أبي قتادة أنه قال:» written by the AI just before the hadith that begins with the same words: once is enough
@@ -156,6 +157,8 @@ async function fill(text, lang = 'ar') {
     const after = parts[i + 1].replace(/^(?:[\s.,،:؛;\]\[)»"”]+|[-–—]\s*(?=سورة|Surah|\())+/, '').replace(/^\(?(?:سورة\s+[\u0621-\u064A\s]{2,16}|Surah\s+[A-Za-z' -]{2,20})[\s:،,]*(?:(?:آية|الآية|verse)\s*)?[\d٠-٩]*\)?\s*(?=\n|$)/, '').replace(/^\s+/, '');
     out = block ? (before ? before + '\n' : '') + block + (after ? '\n\n' + after : '') : before + (after ? (/[.!؟?:]$/.test(before) || /^[-–•>#\d]/.test(after) ? '\n' : ' ') + after : '');
   }
+  // the same text once more in plain letters, copied from the list it was given: gone
+  if (shown.length) out = out.split('\n').filter(l => /^\s*>/.test(l) || !(x => x.length > 14 && shown.some(b => b.includes(x)))(bones(l))).join('\n');
   return out.replace(/(﴾ \[[^\]\n]{3,30}\]|\(رياض الصالحين [٠-٩]+\)) +(?=\S)/g, '$1\n\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 const DHIKR = new Set(['سبحان الله', 'الحمد لله', 'لا إله إلا الله', 'الله أكبر', 'أستغفر الله', 'أستغفر الله وأتوب إليه', 'أستغفر الله العظيم', 'سبحان الله وبحمده', 'سبحان الله العظيم', 'سبحان الله وبحمده سبحان الله العظيم', 'لا حول ولا قوة إلا بالله', 'حسبي الله ونعم الوكيل', 'اللهم صل على محمد', 'اللهم صل وسلم على نبينا محمد', 'إن شاء الله', 'أعوذ بالله من الشيطان الرجيم', 'بسم الله', 'سبحان الله والحمد لله ولا إله إلا الله والله أكبر', 'اللهم اغفر لي', 'رب اغفر لي'].map(bones));

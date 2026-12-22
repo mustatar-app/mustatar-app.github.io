@@ -64,7 +64,7 @@ const PAGES = [
   [/قسّ?م|خطّ?ة|جدول.*(حفظ|مراجع|مذاكر)|وزّ?ع|split|plan\b|per day|each day|كل يوم|schedule for/i, `A PLAN OVER DAYS: do the arithmetic, then one "add" (type study or task) for every day, starting on the day he says, the exact portion in each title («حفظ سورة الملك: الآيات ١–٦»). Nothing missing, nothing twice: the last portion ends at the end. Show the days as a short list in the reply. (Verses: al-Mulk 30, al-Kahf 110, Yusuf 111, Ya-Sin 83, ar-Rahman 78, al-Waqi'ah 96, as-Sajdah 30; a juz is 20 pages.) If he only asks how to plan, give the advice and add nothing.`],
   [/راقب|تابع لي|أخبرني إذا|اخبرني اذا|keep (?:looking|checking|searching)|let me know (?:if|when)|tell me (?:if|when)|price drops/i, `KEEP LOOKING: {"do":"watch","q":"what to check","what":"what counts as news","every":8,"days":7} together with a "research" action for the first look.`],
   [WRITES, `WRITING FOR HIM: the text goes in "reply", complete and ready to send, and nothing before or after it.
-- A letter or message is written by HIM to that person: speak to the reader directly («أبارك لك زواجك»), never about him («مبروك لصديقك»). Fit the closeness: a friend warm and simple, a manager or teacher polite and brief. Correct, natural Arabic; no stiff translated phrases, no empty praise. Only when the letter is in Arabic and formal does it open with «السلام عليكم ورحمة الله وبركاته»; an English one opens the English way.
+- A letter or message is written by HIM to that person: speak to the reader directly («أبارك لك زواجك»), never about him («مبروك لصديقك»). Fit the closeness: a friend warm and simple, a manager or teacher polite and brief. Correct, natural Arabic; no stiff translated phrases, no empty praise.
 - Dates and facts only from what he said. If a detail is missing, leave a clear place for it: [اسم المدير].
 - TRANSLATION: understand the sentence first, then say its whole meaning as a good translator would; add nothing, soften nothing, and keep each idea what it is ("intensity" is not "interruption"). A known saying of the Prophet ﷺ keeps its accepted meaning. Give only the translation.`],
   [/youtu|يوتيوب|تسجيل|تفريغ|فرّ?غ|recording|transcri|pdf|ملف|is it done|خلص|انتهى|اكتمل|progress/i, `RECORDINGS AND FILES: "is it done?", "what happened to my recording?" → only from WORK NOW, in one or two sentences; if it is empty, nothing is being worked on. A YouTube link to turn into notes: {"do":"youtube","url":""}. To turn a file, recording, photo or link into notes he presses ＋; you did not start it.`],
@@ -85,6 +85,7 @@ function system(q, { before = '', religion = false, fatwa = false, deep = false 
   const me = J.me(), who = `${me.name || 'the person who owns it'}${me.study ? ` (${me.use === 'work' ? 'work' : 'studies'}: ${me.study})` : ''}`, t = `${q}\n${before}`;
   const pages = PAGES.filter(([r]) => r.test(q) || (before && String(q).length < 40 && r.test(before))).map(([, p]) => p);
   if (fatwa) pages.push(FATWA); else if (religion) pages.push(RELIGION);
+  if (WRITES.test(q) && lang(q) === 'ar' && !/ترجم/.test(q)) pages.push('A formal Arabic letter or e-mail opens with «السلام عليكم ورحمة الله وبركاته».');
   if (deep) pages.push(`FROM HIS NOTES: answer only from the notes below and begin with the lesson's title in quotation marks, then the answer. If they do not say it, say «لم أجد هذا في ملاحظاتك» / "I did not find this in your notes", and nothing more. Put the lesson's id in "open".`);
   const l = lang(q) || lang(before) || (window.ZadLang === 'ar' ? 'ar' : 'en');
   return CORE(who) + (pages.length ? '\n\n' + pages.join('\n\n') : '') + `\n\nANSWER IN: ${NAMES[l] || 'the language of his last message'}. (If he asks for a text in another language, that text is in the language he asked for.)`;
@@ -120,6 +121,7 @@ function tidy(reply) {
   let t = String(reply || '').replace(/[\u00A0\u202F\u2007]/g, ' ').replace(/[\u2010\u2011]/g, '-'); const ids = (window.JundCal?.events?.() || []).map(e => e.id).filter(Boolean);
   t = t.replace(/\s*[[(]\s*(?:id\s*[:=]?\s*)?([A-Za-z][\w-]{1,24})\s*[\])]/g, (m, id) => ids.includes(id) || /^L\w+$/.test(id) && /\d/.test(id) ? '' : m);
   if (known.length) t = t.replace(new RegExp(`\\s*[([]\\s*(?:lesson|task|event|item|exam|id|درس|مهمة)?\\s*(?:${known.map(x => x.replace(/[^\w-]/g, '')).join('|')})\\s*[)\\]]`, 'g'), '');
+  if (/[\u0621-\u064A]/.test(t)) t = t.replace(/\s*\((?:EXAM|lesson|study|meeting|homework|class|task)(?:, every week)?\)/g, '');
   t = t.replace(/^\s*(?:Sure|Certainly|Of course|Absolutely|بالتأكيد|بالطبع|أكيد|طبعًا)\s*[,،!.:—-]+\s*/i, '').replace(/^[a-z]/, c => c.toUpperCase()).replace(/^تمت? إضافة/, 'أضفتُ').replace(/^تمت? (?:نقل|تعديل وقت|تعديل)/, 'عدّلتُ').replace(/^تمت? حذف/, 'حذفتُ');
   return t.replace(/\b(20\d\d)-(\d\d)-(\d\d)\b/g, (m, y, mo, d) => { const x = new Date(+y, mo - 1, +d, 12); return isNaN(x) ? m : x.toLocaleDateString(/[\u0621-\u064A]/.test(t) ? 'ar-SA-u-ca-gregory-nu-latn' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long' }); });
 }
@@ -148,5 +150,13 @@ function strangeTimes(reply, ctx, q) {
   return [...new Set(all(reply))].filter(t => !known.has(t) && (t !== here || !/(?:الساعة الآن|the time (?:is|now)|what time|كم الساعة)/i.test(`${reply} ${q}`)));
 }
 const dayQuestion = q => /وش عندي|ايش عندي|ماذا عندي|ما عندي|جدول|مواعيد|متى|[أا]ليوم|بكرة|غدا|الأسبوع|\b(?:today|tomorrow|week|schedule|timetable|agenda|when)\b/i.test(String(q));
-window.JundBrain = { undone, strangeTimes, dayQuestion, system, days, prayers, lang, tidy, wanted, say, writing, feeling, minutes, wrongLang };
+// «خلصت مراجعة الفصل ٣» / "I finished chapter 3": the thing itself is ticked, also when the AI only congratulates him
+const FINISHED = /(?:^|\s)(?:خل[ّ]?صت|[أا]نهيت|[أا]نتهيت من|[أا]نجزت|[أا]كملت|سو[ّ]?يت)\s|\bi(?:'ve|’ve| have)? (?:just )?(?:finished|completed|done|did)\b|^(?:finished|completed|done with)\b/i;
+function finished(q, acts) {
+  if (!FINISHED.test(String(q)) || /(?:كيف|لو |هل |[؟?]\s*$|\bif\b)/i.test(q) || (acts || []).some(a => ['done', 'delete', 'move'].includes(a?.do))) return null;
+  const S = window.JundSources, w = t => S.plain(String(t).toLowerCase()).replace(/[^\p{L}\d ]/gu, ' ').split(/\s+/).map(x => x.replace(/^ال/, '').replace(/(?:ing|ed|es|s|e)$/, '')).filter(x => x.length > 2 || /\d/.test(x)), said = new Set(w(q));
+  const t = window.JundCal?.today?.() || '', open = (window.JundCal?.events?.() || []).filter(e => !e.done && !e.ext && e.repeat !== 'weekly' && e.date && e.date <= t).map(e => { const x = w(e.title); return { e, n: x.filter(y => said.has(y)).length / (x.length || 1) }; }).filter(x => x.n >= .6).sort((a, b) => b.n - a.n);
+  return open.length && !(open[1] && open[1].n === open[0].n) ? { do: 'done', id: open[0].e.id } : null;
+}
+window.JundBrain = { finished, undone, strangeTimes, dayQuestion, system, days, prayers, lang, tidy, wanted, say, writing, feeling, minutes, wrongLang };
 })();

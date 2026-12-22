@@ -3067,3 +3067,6 @@ body[data-screen="library"] #screen-library, body[data-screen="calendar"] #scree
 .dr-list .dr-item { min-height: 48px; }
 .dr-item .dr-ic { color: var(--ink-2); }
 .pt-p b em { font-style: normal; font-weight: 500; font-size: .78em; opacity: .85; }
+/* small phone or large words: the five times stand alone (am and pm are clear from the prayer), so they never touch */
+.pt-row { container-type: inline-size; }
+@container (max-width: 19rem) { .pt-p b em { display: none; } }

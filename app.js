@@ -780,7 +780,7 @@ const heardStore = (() => {
   };
 })();
 // the same recording gets the same key every time: the recorder's own session id, or the picked file's name, size and date
-const heardKey = item => item.file?._sid ? 'sid:' + item.file._sid
+const heardKey = item => item.yt ? 'yt:' + item.yt : item.file?._sid ? 'sid:' + item.file._sid
   : item.file ? `f:${item.file.name}|${item.file.size}|${item.file.lastModified || 0}` : null;
 const PIECE_SEC = 60;   // one-minute pieces for every language (whole long recordings lose sentences)
 const sleep = (ms, signal) => new Promise((res, rej) => {
@@ -1013,8 +1013,14 @@ async function shrinkImage(f) {
 }
 // a YouTube video, 15 minutes at a time, until the video ends (up to 4 hours)
 async function hearYouTube(item, signal, onStatus) {
-  const STEP = 900, out = [];
-  for (let w = 0; w < 16; w++) {
+  const STEP = 900, key = heardKey(item);
+  // each quarter of an hour that was heard is kept, so a closed app or a dropped connection goes on from the next one
+  let ck = await heardStore.get(key).catch(() => null);
+  if (!ck?.yt) ck = { yt: 1, at: Date.now(), w: 0, out: [], line: [] };
+  const out = ck.out; item.timeline = ck.line; item.heardKey = key;
+  if (ck.end) return out.join('\n\n');
+  if (ck.w) onStatus(window.ZadLang === 'ar' ? `يكمل من الدقيقة ${ar(ck.w * STEP / 60)}…` : `Carrying on from minute ${ck.w * STEP / 60}…`);
+  for (let w = ck.w; w < 16; w++) {
     const start = w * STEP, end = start + STEP;
     const pre = `Transcribing minutes ${ar(start / 60)}–${ar(end / 60)}`;
     onStatus(pre + '…');
@@ -1035,8 +1041,11 @@ async function hearYouTube(item, signal, onStatus) {
     }
     const ended = /\[\[END\]\]/.test(r.text);
     const t = cleanHeard(r.text);
-    if (t) { out.push(t); (item.timeline ||= []).push({ s: start, e: end, t, yt: 1 }); }
-    if (ended || (!t && w > 0)) break;
+    if (t) { out.push(t); ck.line.push({ s: start, e: end, t, yt: 1 }); }
+    const last = ended || (!t && w > 0);
+    ck.w = w + 1; ck.at = Date.now(); ck.end = last && !!out.length;
+    if (out.length) await heardStore.put(key, ck).catch(() => {});
+    if (last) break;
   }
   return out.join('\n\n');
 }
@@ -1534,7 +1543,7 @@ async function hearAll() {
       }
       const offline = false;
       p.busy = true; window.JundRecs?.started(p);
-      const st = s => { p.status = '⏳ ' + s; const li = $$('#pending li')[pending.indexOf(p)]; const el = li && $('.st', li); if (el) el.textContent = p.status; else renderPending(); };
+      const st = s => { p.status = '⏳ ' + s; window.JundRecs?.step?.(p, s); const li = $$('#pending li')[pending.indexOf(p)]; const el = li && $('.st', li); if (el) el.textContent = p.status; else renderPending(); };
       try {
         let text;
         if (p.yt) text = await hearYouTube(p, hearCtl.signal, st);

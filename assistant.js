@@ -646,7 +646,7 @@ async function context(q) {
   const mine = scope.length ? [] : await (window.JundKeep?.search(q, deep ? 4 : 2) || []);
   const myNotes = mine.map(n => `### ${n.title || 'Note'}\n${n.text.slice(0, 1500)}`).join('\n\n');
   const subs = (J.me().use === 'work' ? [] : (window.SUBJECTS || [])).map(s => `${s.name}${s.book ? ' (' + s.book + ')' : ''}${s.place ? ' — ' + s.place : ''}`).join('; ');
-  const pt = window.JundFeatures?.timesFor(t);
+  const pt = window.JundFeatures?.timesFor(t), work = await (window.JundRecs?.activity?.() || '');
   // questions about himself (habits, progress, strengths, what he is missing) get his habit record and the coach's last study
   let self = '';
   if (window.JundHabits && /habit|routine|progress|streak|swot|gap|weak|strength|missing|improve|advice|suggest|coach|discipline|productiv|عاد|روتين|تقدم|تقدّم|ضعف|قوة|قوّة|ينقص|نصيح|اقترح|مدرب|مدرّب|انضباط|فجوة|تحليل/i.test(String(q))) {
@@ -660,6 +660,9 @@ Week starts on ${DAYS[Number(store.get('weekStart', 0))]}.
 ${window.JundGoals ? 'GOALS (id | title | due | priority quadrant | progress):\n' + (window.JundGoals.brief() || '(none yet)') + '\n' : ''}DAYS OFF (weekly lessons hidden on these days): ${(window.JundCal?.daysOff?.() || []).map(o => `${o.from} to ${o.to}${o.label ? ' ' + o.label : ''}`).join('; ') || 'none'}
 CALENDAR (past 2 weeks to next 2 months, plus weekly items):
 ${soon || '(empty)'}
+
+WORK NOW (recordings, files and YouTube links; the true state this minute):
+${work || '(nothing is being worked on)'}
 
 ALL LESSONS (newest first):
 ${all.slice(0, 25).map(l => `- id ${l.id} | ${l.date.slice(0, 10)} | ${l.subject?.name || ''} | ${l.notes?.title || l.unit}`).join('\n') || '(none yet)'}
@@ -711,7 +714,9 @@ Rules:
 - If he wants to turn a PDF or text file into study notes, tell him to attach it with + and say “Make complete study notes from this file”. For recordings, videos and photos, point to New notes. Never claim that you started or saved notes in a chat reply.
 - Only use ids that appear in the calendar or lessons below. Never invent calendar items or lesson content.
 - If the user asks about their saved lesson or work notes, use those notes and cite the lesson title and section. Put that lesson's id in "open". If the supplied notes don't answer it, say so. For general questions, answer normally. In a quiz, ask one question at a time and wait for the user's answer before grading.
-- When he gives a YouTube link and wants it transcribed or made into notes, use the "youtube" action and say you started it.
+- When he gives a YouTube link and wants it transcribed or made into notes, use the "youtube" action and say it is starting and that progress shows in Notes → Recordings.
+- WORK IN PROGRESS: "is it done?", "how long?", "what happened to my recording?" → answer ONLY from WORK NOW below (it is the true state this minute), in one or two sentences: working and its last step, finished, stopped, or failed with the reason. If WORK NOW is empty, say nothing is being worked on. Never guess that something is running, and never promise to tell him later: you cannot write to him by yourself.
+- A very short message ("waiting", "ok", "?", "منتظر", "طيب") gets one short sentence about the last thing you two were doing (with WORK NOW if it was a recording). Never answer it with a plan, a schedule or a web search.
 - "Save this as a note" / "اكتبها ملاحظة" / "احفظ هذا في ملاحظاتي" → a "note" action with the content (to My notes). Only when he asks.
 - "Set a timer for 10 minutes" / "مؤقت ربع ساعة" → a "timer" action. "Count down to my trip on 5 March" / "عدّ تنازلي لـ…" → a "countdown" action (yearly for birthdays and anniversaries). For "how many days until Ramadan/Eid/…" answer from COUNTDOWNS.
 - PLANS OVER DAYS: when he asks to split work over days ("split it into a 7-day plan", "how much should I memorise each day", "قسّمها على أسبوع"), DO THE ARITHMETIC yourself and add ONE dated "task" per day (starting today unless he says otherwise), each title with the exact amount for that day — e.g. "Memorise Quran: pages 3 (p. 41–43) + Surah Yusuf verses 1–16". Use real sizes you know (Surah Yusuf has 111 verses, about 13.5 pages; a juz is about 20 pages; a page is about 15 lines); for a book or course, divide the pages/lessons he gave evenly and put the remainder on the last days. Show the day-by-day table in the reply too. Add a "habit" only if he asks to track a repeated practice, never instead of the daily tasks.

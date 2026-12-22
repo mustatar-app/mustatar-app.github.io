@@ -88,8 +88,8 @@ else:
     say(e.code == 400, f"a private-network link is refused (HTTP {e.code})")
 
 # 2. the assistant: time to the first words and to the end
-src = open(os.path.join(HERE, "..", "assistant.js"), encoding="utf-8").read()
-SYSTEM = re.sub(r"\$\{[^}]*\}", "", src.split("const SYSTEM = () => `", 1)[1].split("`;", 1)[0])
+src = open(os.path.join(HERE, "..", "brain.js"), encoding="utf-8").read()
+SYSTEM = re.sub(r"\$\{[^}]*\}", "", src.split("const CORE = who => `", 1)[1].split("`;", 1)[0])
 today = time.strftime("%Y-%m-%d")
 small_ctx = f"Today: {today}, time 08:30.\n\nCALENDAR (next 30 days):\n- id e1 | {today} 10:00 | class | Fiqh lesson\n- id e2 | {today} | task | Revise chapter 3\n"
 big_ctx = small_ctx + "\nALL LESSONS (newest first):\n" + "\n".join(f"- id L{i} | 2026-11-{i%28+1:02d} | Subject {i%7} | Lesson title number {i} about a topic" for i in range(80)) \

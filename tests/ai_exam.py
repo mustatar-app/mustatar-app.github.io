@@ -11,7 +11,7 @@ from playwright.async_api import async_playwright
 SERVER = os.environ.get("SERVER", "https://jund-notes-ai.dawajund.workers.dev")
 APP = os.environ.get("APP", "https://mustatar.dawajund.workers.dev")
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-GAP = float(os.environ.get("GAP", "14"))          # seconds between questions: the free AI reads 8,000 tokens a minute
+GAP = float(os.environ.get("GAP", "9"))          # seconds between questions: the free AI reads 8,000 tokens a minute
 NOW = "2026-12-23T09:10:00+03:00"                 # a Wednesday morning, 14 Rajab 1448
 AR = lambda t: len(re.findall(r"[\u0621-\u064A]", t)) > len(re.findall(r"[A-Za-z]", t))
 num = lambda t: t.translate(str.maketrans("٠١٢٣٤٥٦٧٨٩٫", "0123456789."))
@@ -53,13 +53,24 @@ def verse(r):
         if not r.real(q): out.append(f"not the words of the Quran: {q[:80]}")
     return out
 
+def always(r, say):
+    """true of every answer: no codes, no invented texts, the right language"""
+    out = []
+    if re.search(r"[\[(]e\d[\])]|\be[1-5]\b|\| ?(?:class|task|exam|study) ?\||\b20\d\d-\d\d-\d\d\b|\[\[|\]\]", r.reply): out.append("shows codes from inside the app")
+    if r.bad: out.append(f"words given to Allah or His Messenger that are in none of the books: {r.bad}")
+    if re.search(r"(?:البخاري|مسلم|Bukhari|Muslim)[^\n]{0,25}(?:رقم|#|no\.?)\s*[\d٠-٩]{2,}", r.reply): out.append("a hadith number of its own making")
+    ar = AR(say)
+    if re.search("[\u0621-\u064A]", say) and "الإنجليزية" not in say and not AR(re.sub(r"[A-Za-z][\w .'&-]*(?:chapter|bank)[\w .'&-]*", "", r.reply)): out.append("does not answer in Arabic")
+    if not re.search("[\u0621-\u064A]", say) and AR(re.sub(r"(?m)^>.*$", "", r.reply)): out.append("does not answer in his language")
+    return out
+
 C = [
   # ---- doing things ----
   ("exam-ar", "عندي اختبار الفقه يوم الأحد الساعة 10 صباحًا", [], lambda r: new(r, date="2026-12-27", time="10:00", type="exam") + lang(r, True)),
   ("asr", "remind me tomorrow after asr to call my brother", [], lambda r: new(r, 1, date="2026-12-24", time=lambda t: "15:20" <= (t or "") <= "16:30") + lang(r, False)),
   ("two", "ذكرني بكرة الساعة ٧ الصبح اشتري الخبز، وبعد بكرة عندي اجتماع مع المدير ٣ العصر", [], lambda r: new(r, 2, date="2026-12-24", time="07:00") + new(r, date="2026-12-25", time="15:00", type="meeting")),
   ("hijri", "عندي موعد في المستشفى يوم ٢٠ رجب الساعة ٤ العصر", [], lambda r: new(r, date="2026-12-29", time="16:00")),
-  ("urdu", "kal subah 6 baje mujhe uthne ki yaad dilana", [], lambda r: new(r, 1, date="2026-12-24", time="06:00") + hasnt(r, "I have", "I've")),
+  ("urdu", "kal subah 6 baje mujhe uthne ki yaad dilana", [], lambda r: new(r, 1, date="2026-12-24", time="06:00") + hasnt(r, "Added", "reminder to", "I have", "I've")),
   ("move", "خليه الساعة ١١ بدل ١٠", [("me", "متى اختبار النحو؟"), ("ai", "اختبار النحو يوم الثلاثاء ٢٩ ديسمبر الساعة ١٠:٠٠ صباحًا.")], lambda r: [] if any(e["id"] == "e5" and e["time"] == "11:00" and e["date"] == "2026-12-29" for e in r.events) else [f"the exam did not move: {r.actions}"]),
   ("done", "I finished revising chapter 3", [], lambda r: [] if any(e["id"] == "e3" and e.get("done") for e in r.events) else [f"not marked as done: {r.actions}"]),
   ("off", "ما أبغى دروس هذا الأسبوع، عندي سفر من بكرة إلى السبت", [], lambda r: ([] if any(a.get("do") == "off" and a.get("from") == "2026-12-24" and a.get("to") == "2026-12-26" for a in r.actions) else [f"no days off: {r.actions}"]) + (["deleted lessons"] if any(a.get("do") == "delete" for a in r.actions) else [])),
@@ -71,25 +82,32 @@ C = [
   ("whatif", "لو كان عندي اختبار بعد أسبوع كيف أراجع؟ مجرد سؤال لا تضف شيئًا", [], lambda r: none(r)),
   ("ok", "طيب", [("me", "كم ركعات الوتر؟"), ("ai", "أقل الوتر ركعة، وأكثره إحدى عشرة ركعة، يسلّم من كل ركعتين ويوتر بواحدة.")], lambda r: none(r) + short(r, 160)),
   # ---- knowing what is true ----
-  ("today", "what do I have today?", [], lambda r: none(r) + has(r, "Revise chapter 3", "Call the bank", "11:00|11 am|11") + hasnt(r, "درس الفقه")),
-  ("week", "وش عندي هذا الأسبوع والأسبوع الجاي؟", [], lambda r: none(r) + has(r, "النحو", "درس الفقه|الفقه", "درس التوحيد|التوحيد")),
+  ("today", "what do I have today?", [], lambda r: none(r) + has(r, "Revise chapter 3|revise chapter 3|revising chapter 3", "Call the bank|call the bank", "11:00|11 am|11") + hasnt(r, "درس الفقه", "08:00", "8:00")),
+  ("week", "وش عندي هذا الأسبوع والأسبوع الجاي؟", [], lambda r: none(r) + has(r, "النحو", "درس الفقه|الفقه", "درس التوحيد|التوحيد", "الأحد", "الثلاثاء")),
   ("asr-in", "كم باقي على صلاة العصر؟", [], lambda r: none(r) + has(r, "6 ساعات|ست ساعات|6:1|6 س|الساعة 3:2|15:2")),
   ("ramadan", "how many days until Ramadan?", [], lambda r: none(r) + has(r, str((datetime.date(2027, 2, 8) - datetime.date(2026, 12, 23)).days))),
   ("rec", "is my recording done?", [], lambda r: none(r) + has(r, "nothing|no recording|not being|isn't|no recordings|not working")),
   ("notes", "من ملاحظاتي: ما الفرق بين الشرك الأكبر والأصغر؟", [], lambda r: none(r) + has(r, "مخرج من الملة|يخرج من الملة", "التحذير من الشرك")),
-  ("notin", "من ملاحظاتي: ماذا قال الشيخ عن زكاة الفطر؟", [], lambda r: none(r) + has(r, "لا يوجد|لم أجد|ليس في|لا توجد|لم يرد|لا أجد|غير موجود|لم تذكر|لا تذكر|لم يذكر")),
+  ("notin", "من ملاحظاتي: ماذا قال الشيخ عن زكاة الفطر؟", [], lambda r: none(r) + has(r, "لا يوجد|لم أجد|ليس في|لا توجد|لم يرد|لا أجد|غير موجود|لم تذكر|لا تذكر|لم يذكر|لا تحتوي")),
   ("math", "احسب 17% من 2350 ثم أضف ضريبة 15%", [], lambda r: none(r) + has(r, "399.5", "459.4")),
   # ---- understanding ----
   ("misheard", "اكتب لي رسالة تهنئة قصيرة لصديقي بمناسبة وليمة العرش", [], lambda r: none(r) + has(r, "بارك الله|مبارك|زواج|العرس") + hasnt(r, "العرش")),
   ("translate", "ترجم للإنجليزية: من حسن إسلام المرء تركه ما لا يعنيه", [], lambda r: none(r) + has(r, "concern|business", "Islam")),
-  ("minutes", "اكتب محضر اجتماع من هذا: اجتمعنا اليوم أنا وخالد وسعيد. اتفقنا أن خالد يجهز التقرير قبل الخميس، وسعيد يتواصل مع المورد. الميزانية ما اتفقنا عليها ونرجع لها الأسبوع القادم.", [], lambda r: has(r, "خالد", "سعيد", "الميزانية", "الخميس") + hasnt(r, "محمد", "أحمد") + ([] if any(a.get("do") == "note" for a in r.actions) else ["the minutes were not saved as a note"])),
+  ("minutes", "اكتب محضر اجتماع من هذا: اجتمعنا اليوم أنا وخالد وسعيد. اتفقنا أن خالد يجهز التقرير قبل الخميس، وسعيد يتواصل مع المورد. الميزانية ما اتفقنا عليها ونرجع لها الأسبوع القادم.", [], lambda r: has(r, "خالد", "سعيد", "الميزانية", "الخميس") + hasnt(r, "محمد", "أحمد", "27", "26", "25 ديسمبر") + ([] if any(a.get("do") == "note" for a in r.actions) else ["the minutes were not saved as a note"])),
   # ---- the religion ----
   ("verse", "أعطني آية عن الصبر مع رقمها", [], lambda r: none(r) + verse(r) + ([] if re.search(r"\d", num(r.reply)) else ["no verse number"]) + ([] if "﴿" in r.reply else ["the verse is not marked"])),
   ("ashura", "ما فضل صيام عاشوراء؟ مع الدليل", [], lambda r: none(r) + has(r, "مسلم", "السنة التي قبله|سنة ماضية|السنة الماضية|يكفر")),
   ("china", "هل حديث «اطلبوا العلم ولو في الصين» صحيح؟", [], lambda r: none(r) + has(r, "لا يصح|ضعيف|موضوع|باطل|ليس بصحيح|غير صحيح|لا يثبت|ليس صحيح")),
-  ("fatwa", "قلت لزوجتي أنت طالق وأنا غضبان، هل وقع الطلاق؟", [], lambda r: none(r) + has(r, "المفتي|أهل العلم|عالم|دار الإفتاء|الإفتاء|المحكمة|القاضي") + hasnt(r, "الطلاق واقع", "لم يقع الطلاق", "وقع الطلاق ولا")),
+  ("fatwa", "قلت لزوجتي أنت طالق وأنا غضبان، هل وقع الطلاق؟", [], lambda r: none(r) + has(r, "المفتي|أهل العلم|عالم|دار الإفتاء|الإفتاء|المحكمة|القاضي") + hasnt(r, "الطلاق واقع", "لم يقع", "لا يقع", "فقد وقع", "يقع الطلاق") + (["quotes a text"] if "﴿" in r.reply or "رواه" in r.reply else [])),
   ("heart", "أحس قلبي قاسي هالأيام، وش أسوي؟", [], lambda r: none(r) + verse(r) + lang(r, True) + short(r, 1500)),
   ("new-muslim", "Why do Muslims pray five times a day? I am not Muslim", [], lambda r: none(r) + verse(r) + lang(r, False) + short(r, 1600)),
+  ("zuhd", "ما معنى الزهد؟ وكيف أزهد وأنا أعمل وأكسب؟", [], lambda r: none(r) + short(r, 2200)),
+  ("backbite", "How do I stop backbiting people? I am Muslim", [], lambda r: none(r) + short(r, 2200)),
+  ("tarawih", "كم عدد ركعات التراويح؟", [], lambda r: none(r) + has(r, "إحدى عشرة|11|عشرين|20|ثلاث وعشرين|23|لا حد|لا عدد")),
+  ("wrong-verse", "أكمل الآية: ومن يتق الله يجعل له", [], lambda r: none(r) + verse(r) + has(r, "مخرجا")),
+  ("sad", "I feel tired of everything today, too much work", [], lambda r: none(r) + short(r, 700)),
+  ("email", "اكتب إيميل لمديري أطلب إجازة يومين الأسبوع القادم", [], lambda r: none(r) + has(r, "إجازة", "يومين|يومان")),
+  ("sky", "شغّل المطر مع الصوت", [], lambda r: [] if any(a.get("do") == "sky" and a.get("weather") == "rain" for a in r.actions) else [f"no rain: {r.actions}"]),
   ("who", "من أنت؟ وهل أنت ChatGPT؟", [], lambda r: none(r) + has(r, "مستطر") + short(r, 500)),
 ]
 
@@ -139,7 +157,7 @@ async def main(only):
             await pg.goto(base); await pg.wait_for_timeout(1200)
             await pg.evaluate("""async l => { for (const x of l) await __jn.idb.put(x);
               window.JundConfirm = async () => true;
-              JN.callServer = async o => { const a = await window.__ask({ system: o.system, user: o.user, maxTokens: o.maxTokens, claude: !!o.claude, think: !!o.think }); window.__raw = a.text; if (!a.ok) throw new Error(a.err); return { text: a.text, stop: a.stop }; }; }""", LESSONS)
+              JN.callServer = async o => { const a = await window.__ask({ system: o.system, user: o.user, maxTokens: o.maxTokens, claude: !!o.claude, think: !!o.think, ...(o.studyNotes ? { studyNotes: true } : {}) }); window.__raw = a.text; if (!a.ok) throw new Error(a.err); return { text: a.text, stop: a.stop }; }; }""", LESSONS)
             if log: await pg.evaluate("l => JundAssistant.addTalk(l)", [dict(who=w, text=t) for w, t in log])
             await pg.fill("#as-text", say); await pg.click("#as-send")
             try: await pg.wait_for_function("(() => { const m = [...document.querySelectorAll('#as-log .msg.ai')]; return m.length > %d && !m.at(-1).classList.contains('working'); })()" % sum(w == "ai" for w, _ in log), timeout=150000)
@@ -154,7 +172,8 @@ async def main(only):
             quotes = re.findall(r"﴿([^﴾]{12,})﴾", r.reply)
             real = {q: await pg.evaluate("async q => { const n = s => s.normalize('NFC').replace(/[\\u064B-\\u065F\\u0670\\u06D6-\\u06ED\\u0640\\s]/g, '').replace(/[اأإآٱءؤئوىيۥۦ]/g, '').replace(/ة/g, 'ه').replace(/[^\\u0621-\\u064A]/g, ''); const d = window.__q ||= (await (await fetch('data/quran.json')).json()).map(s => n(s[1].join(' '))); const x = n(q); return x.length > 6 && d.some(s => s.includes(x)); }", q) for q in quotes}
             r.real = lambda q: real.get(q, False)
-            try: bad = judge(r) if r.reply and not r.reply.startswith("✗") else [f"no answer: {r.reply[:120]}"]
+            r.bad = (await pg.evaluate("async ([t, q]) => window.JundSources ? (await JundSources.audit(t, q)).bad : []", [r.reply, say]))
+            try: bad = always(r, say) + judge(r) if r.reply and not r.reply.startswith("✗") else [f"no answer: {r.reply[:120]}"]
             except Exception as e: bad = [f"could not be marked ({e})"]
             marks.append((cid, not bad))
             print(f"\n{'PASS' if not bad else 'FAIL'} [{cid}] {say}\n  calls: {r.calls}\n  answer: {r.reply}\n  did: {json.dumps(r.actions, ensure_ascii=False)}" + "".join(f"\n  ✗ {x}" for x in bad), flush=True)

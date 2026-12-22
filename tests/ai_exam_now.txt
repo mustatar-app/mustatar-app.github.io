@@ -1,1 +1,1 @@
-exam-ar,two,hijri,urdu,move,off,split,letter,today,week,notin,misheard,verse,heart,fatwa,minutes
+exam-ar,asr,two,hijri,urdu,move,done,off,split,flight,letter,habit?,whatif,ok,today,week,asr-in,ramadan,rec,notes,notin,math

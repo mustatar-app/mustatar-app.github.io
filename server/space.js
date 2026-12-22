@@ -245,6 +245,14 @@ export class Accounts extends DurableObject {
     if (Math.random() < 0.01) this.sql.exec('DELETE FROM caps WHERE day < ?', new Date(Date.now() - 3 * 864e5).toISOString().slice(0, 10));
     return { ok: true };
   }
+  // the owner's page: wrong codes are counted per address. After 10 in a day even the right code is refused from there,
+  // so guessing teaches nothing; the count and the answer are one step, so many tries at once cannot slip through
+  ownerTry(day, who, ok) {
+    const n = this.sql.exec("SELECT n FROM caps WHERE day = ? AND who = ? AND kind = 'owner'", day, who).toArray()[0]?.n || 0;
+    if (n >= 10) return 'wait';
+    if (!ok) this.sql.exec("INSERT INTO caps (day, who, kind, n) VALUES (?, ?, 'owner', 1) ON CONFLICT (day, who, kind) DO UPDATE SET n = n + 1", day, who);
+    return ok ? 'ok' : 'wrong';
+  }
   brake() { try { return JSON.parse(this.sql.exec("SELECT v FROM meta WHERE k = 'brake'").toArray()[0]?.v || 'null'); } catch { return null; } }
   setBrake(v) { this.sql.exec("INSERT INTO meta (k, v) VALUES ('brake', ?) ON CONFLICT (k) DO UPDATE SET v = excluded.v", JSON.stringify(v)); }
   meterToday(day) {
@@ -371,6 +379,15 @@ export async function aiGate(req, env, kind) {
   if (r.gone) return { ok: false, status: 401, code: 'signin', error: 'Please sign in again.' };
   if (!r.ok) return { ok: false, status: 429, code: 'limit', error: user ? 'You have used today’s allowance for this. It comes back tomorrow.' : 'Today’s free allowance without an account is used up. Sign in (free) for more, or try tomorrow.' };
   return { ok: true, user };
+}
+/* ---------------- the owner's page ---------------- */
+// the code lives in the server's secret OWNER_CODE; `old` is the hash used until that secret is added
+const sha = async t => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].map(x => x.toString(16).padStart(2, '0')).join('');
+export async function ownerCheck(req, env, code, old) {
+  const norm = c => String(c || '').trim().toUpperCase();
+  const ok = await sha(norm(code)) === (norm(env.OWNER_CODE) ? await sha(norm(env.OWNER_CODE)) : old);
+  const ip = req.headers.get('cf-connecting-ip') || 'local';
+  return accounts(env).ownerTry(new Date().toISOString().slice(0, 10), 'own:' + (ip.includes(':') ? ip.split(':').slice(0, 4).join(':') : ip), ok);
 }
 /* ---------------- recordings heard on the server (signed-in people) ---------------- */
 export async function jobRoutes(req, env, h, path, url, json) {

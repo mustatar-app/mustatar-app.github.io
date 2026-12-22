@@ -10,7 +10,7 @@
 //   POST /ask-file    a question about one attached file (inline JSON or binary multipart)
 //   POST /ask-voice   a short spoken question (+ the file being discussed) → what was heard and the answer
 
-import { UserSpace, Accounts, accountRoutes, aiGate, claudeAllowed, jobRoutes } from './space.js';
+import { UserSpace, Accounts, accountRoutes, aiGate, claudeAllowed, jobRoutes, ownerCheck } from './space.js';
 import { SharedNote, shareRoutes } from './share.js';
 import { linkRoute } from './link.js';
 import * as AI from './engine.js';
@@ -21,7 +21,7 @@ const ALLOWED = ['https://mustatar-app.github.io', 'https://dawajund-1.github.io
 const CLOUDFLARE_SITE = /^https:\/\/mustatar\.[a-z0-9-]+\.workers\.dev$/;   // the app's own copy on Cloudflare
 let G = 'https://generativelanguage.googleapis.com';  // only for YouTube links (public videos); GEMINI_BASE replaces it in local tests
 const HEAR_MODELS = ['gemini-2.5-flash', 'gemini-flash-latest', 'gemini-2.5-flash-lite', 'gemini-flash-lite-latest'];
-const OWNER_HASH = '8a5e60651062c57c33c620aa1cae7f15b0581db7d824c80a3357fdc74ef88bf1';   // sha-256 of the owner code (the code itself is not stored here)
+const OWNER_HASH = '8a5e60651062c57c33c620aa1cae7f15b0581db7d824c80a3357fdc74ef88bf1';   // only until the secret OWNER_CODE is added (ownerCheck in space.js); then this line goes
 const MAX_BODY = 900_000;            // characters of text: about 150 pages
 const MAX_AUDIO = 95 * 1024 * 1024;  // bytes per audio piece
 const MAX_FILE = 60_000_000;
@@ -692,8 +692,9 @@ export default {
     }
     if (path === '/owner/reports' || path === '/owner/delete' || path === '/owner/meter' || path === '/owner/brake') {
       let b; try { b = await req.json(); } catch { return json({ error: 'bad request' }, 400, h); }
-      const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(b.code || '').trim().toUpperCase())))].map(x => x.toString(16).padStart(2, '0')).join('');
-      if (hash !== OWNER_HASH) return json({ error: 'wrong code', code: 'owner' }, 403, h);
+      const who = await ownerCheck(req, env, b.code, OWNER_HASH);
+      if (who === 'wait') return json({ error: 'Too many wrong codes. Try again tomorrow.', code: 'ownerwait' }, 429, h);
+      if (who !== 'ok') return json({ error: 'wrong code', code: 'owner' }, 403, h);
       // the AI meter: what each free source used, by day; and the brake that keeps Cloudflare inside its free allowance
       if (path === '/owner/meter') return json(await AI.meterReport(env, 14), 200, h);
       if (path === '/owner/brake') return json({ brake: await AI.setBrake(env, b.brake) }, 200, h);

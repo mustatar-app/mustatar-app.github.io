@@ -12,6 +12,7 @@ concurrency: deploy-app
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    environment: production   # waits for the owner's approval once he is its reviewer (Settings → Environments)
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }

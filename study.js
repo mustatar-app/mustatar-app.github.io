@@ -98,7 +98,8 @@ function quiz(l) {
 }
 function onLesson(l) {
   const box = $('#result-tools'); if (!box || l.draft) return;
-  box.insertAdjacentHTML('afterbegin', `<button type="button" class="ghost small" id="rt-cards">🃏 ${l.cards?.length ? 'Review cards' : 'Make flashcards'}</button>${l.quiz?.length ? '<button type="button" class="ghost small" id="rt-quiz">✎ Quiz</button>' : ''}`);
+  const T = window.JundHub.tile, has = l.cards?.length;
+  box.insertAdjacentHTML('afterbegin', T('rt-cards', 'cards', has ? 'Review cards' : 'Flashcards', has ? 'راجع البطاقات' : 'بطاقات مراجعة') + (l.quiz?.length ? T('rt-quiz', 'quiz', 'Quiz', 'اختبار') : ''));
   $('#rt-cards').onclick = () => l.cards?.length ? review(l.id) : makeCards(l);
   if ($('#rt-quiz')) $('#rt-quiz').onclick = () => quiz(l);
 }
@@ -153,7 +154,7 @@ async function planner() {
   const fill = () => {
     const id = $('#xp-sub').value, mine = ls.filter(l => l.subject.id === id).sort((a, b) => a.date.localeCompare(b.date));
     $('#xp-lessons').innerHTML = mine.length ? mine.map(l => `<label class="check"><input type="checkbox" value="${l.id}" checked> <span dir="auto">${esc(l.notes?.title || l.unit)}</span></label>`).join('') : '<span class="muted">No notes for this subject. The plan will have general revision sessions.</span>';
-    if (!$('#xp-name').value || $('#xp-name').dataset.auto) { $('#xp-name').value = 'Exam: ' + ($('#xp-sub').selectedOptions[0]?.textContent || ''); $('#xp-name').dataset.auto = '1'; }
+    if (!$('#xp-name').value || $('#xp-name').dataset.auto) { $('#xp-name').value = (window.ZadLang === 'ar' ? 'اختبار: ' : 'Exam: ') + ($('#xp-sub').selectedOptions[0]?.textContent || ''); $('#xp-name').dataset.auto = '1'; }
   };
   $('#xp-sub').onchange = fill; $('#xp-name').oninput = () => delete $('#xp-name').dataset.auto; fill();
   $('#xp-go').onclick = async () => {

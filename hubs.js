@@ -22,9 +22,15 @@ const IC = {
   tasbeeh: '<circle cx="12" cy="4.5" r="1.5"/><circle cx="16.8" cy="6.6" r="1.5"/><circle cx="18.6" cy="11.4" r="1.5"/><circle cx="16.4" cy="16" r="1.5"/><circle cx="7.6" cy="16" r="1.5"/><circle cx="5.4" cy="11.4" r="1.5"/><circle cx="7.2" cy="6.6" r="1.5"/><path d="M12 17.5v4M10.5 21.5h3"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/>',
   quran: '<path d="M4 5.5C7 4.5 10 4.5 12 6c2-1.5 5-1.5 8-.5v13c-3-1-6-1-8 .5-2-1.5-5-1.5-8-.5z"/><path d="M12 6v13"/>', qibla: '<circle cx="12" cy="12" r="8.5"/><path d="M12 6l2.5 7h-5z" fill="currentColor"/><path d="M12 13v5"/>',
-  pin: '<path d="M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>', islam: '<path d="M14.5 4a8 8 0 1 0 5 13 6.6 6.6 0 1 1-5-13z"/><path d="M17.5 7l.7 1.6 1.6.7-1.6.7-.7 1.6-.7-1.6-1.6-.7 1.6-.7z"/>',
+  pin: '<path d="M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>', islam: '<path d="M12 20v-8M12 13c0-4 3-6.5 7.5-6.5 0 4.5-3 6.5-7.5 6.5zM12 15c0-3-2.5-5-6.5-5 0 3.5 2.5 5 6.5 5z"/>',
+  dawn: '<path d="M3 18h18M7 18a5 5 0 0 1 10 0M12 4.5v4M5 10l2 1.8M19 10l-2 1.8"/>', dusk: '<path d="M3 18h18M7 18a5 5 0 0 1 10 0M12 9V4.5M9.8 6.8L12 9l2.2-2.2"/>', star: '<path d="M12 4l2.3 5 5.4.6-4 3.7 1.1 5.4L12 16l-4.8 2.7 1.1-5.4-4-3.7 5.4-.6z"/>',
+  mat: '<rect x="6" y="3.5" width="12" height="17" rx="1.5"/><path d="M9 17V11a3 3 0 0 1 6 0v6zM8 20.5V22M12 20.5V22M16 20.5V22"/>', bed: '<path d="M3 18v-9M3 15h18v3M21 15v-1.5a3 3 0 0 0-3-3h-7V15"/><circle cx="7" cy="11.5" r="1.8"/>', plane: '<path d="M10.5 13.5L4 11.5l1.5-1.5 6 .5L15.5 6c1-1 2.5-1.5 3-1s0 2-1 3l-4.5 4 .5 6L12 19.5z"/>',
+  home: '<path d="M4 11l8-6.5L20 11v8.5H4z"/><path d="M10 19.5V14h4v5.5"/>', door: '<path d="M6 20.5V11a6 6 0 0 1 12 0v9.5zM4 20.5h16M12 5v15.5"/><circle cx="14.3" cy="13.5" r=".7" fill="currentColor"/>', plate: '<circle cx="13" cy="12" r="6.5"/><circle cx="13" cy="12" r="3"/><path d="M3.5 5v14M3.5 5c1.8 1 1.8 5 0 6"/>',
+  heart: '<path d="M12 19.5S4.5 15 4.5 9.5A3.9 3.9 0 0 1 12 7.8a3.9 3.9 0 0 1 7.5 1.7c0 5.5-7.5 10-7.5 10z"/>', way: '<path d="M12 21v-7M12 14L6.5 8.5M12 14l5.5-5.5M6.5 12V8.5H10M14 8.5h3.5V12"/>', one: '<circle cx="12" cy="12" r="8.5"/><path d="M10 9l2.5-1.5V16.5"/>', light: '<circle cx="12" cy="12" r="2.5"/><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M18 6l-2.5 2.5M8.5 15.5L6 18"/>',
+  five: '<path d="M4 20h16M5.5 17V9M9 17V9M12 17V9M15 17V9M18.5 17V9M4 6.5h16"/>', sheet: '<path d="M7 3.5h7l4 4v13H7z"/><path d="M14 3.5v4h4M10 12h5M10 16h5"/>', gift: '<rect x="4.5" y="9.5" width="15" height="10" rx="1.5"/><path d="M4.5 13h15M12 9.5v10M12 9.5c-4 0-5-1.5-4.5-3s3-1.5 4.5 3c1.5-4.5 4-4.5 4.5-3s-.5 3-4.5 3z"/>', hill: '<path d="M3 19L9.5 8l3.5 6 2.5-4L21 19z"/>', drop: '<path d="M12 3.5s6.5 7 6.5 11.2a6.5 6.5 0 0 1-13 0C5.5 10.5 12 3.5 12 3.5z"/>',
   studio: '<rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M8 16l3-8 3 8M9 13.5h4"/>', mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
   alarm: '<circle cx="12" cy="13" r="7"/><path d="M12 9.5V13l2 2M5 4l3 2M19 4l-3 2"/>', chat: '<path d="M4 5h16v11H9l-5 4z"/>', bring: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
+  cards: '<rect x="7" y="6" width="12" height="14" rx="2"/><path d="M4.5 16V5.5a2 2 0 0 1 2-2H15"/>', quiz: '<path d="M9 9.2a3 3 0 1 1 4.3 2.7c-.9.5-1.3 1-1.3 2.1"/><circle cx="12" cy="17.5" r=".8" fill="currentColor"/><circle cx="12" cy="12" r="9"/>', mail: '<rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="M4 7l8 6 8-6"/>', film: '<rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M10.5 9.5v5l4-2.5z"/>', share: '<circle cx="6.5" cy="12" r="2.3"/><circle cx="17" cy="6.5" r="2.3"/><circle cx="17" cy="17.5" r="2.3"/><path d="M8.6 11l6.3-3.4M8.6 13l6.3 3.4"/>', find: '<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5M11 8.5v2.7l1.8 1.2"/>',
   chev: '<path d="M9 6l6 6-6 6"/>',
 };
 const svg = (p, s = 22) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
@@ -34,7 +40,7 @@ const goalsNow = () => (window.JundGoals?.all?.() || []).filter(g => g.status !=
 const adhkarNow = () => { const p = store.get('adhkarProg', {}) || {}; if (p.date !== today()) return null; return p.sets || {}; };
 
 const HUBS = {
-  plan: { ic: 'plan', t: () => L('My plan', 'خطتي'), sub: () => L('Goals, habits, self-review and what is left — in one place.', 'الأهداف والعادات ومحاسبة النفس وما تبقّى، في مكان واحد.'),
+  plan: { ic: 'plan', t: () => L('Goals and habits', 'أهدافي وعاداتي'), sub: () => L('Goals, habits, self-review and what is left — in one place.', 'الأهداف والعادات ومحاسبة النفس وما تبقّى، في مكان واحد.'),
     now: () => { const h = habitsToday(), g = goalsNow(), r = window.JundInbox?.count?.() || 0; return [h.of ? L(`${h.done}/${h.of} habits today`, `${N(h.done)}/${N(h.of)} عادات اليوم`) : '', g.length ? L(`${g.length} goals`, `${N(g.length)} أهداف`) : '', r ? L(`${r} reminders`, `${N(r)} تذكيرات`) : ''].filter(Boolean).join(' · '); },
     parts: [
       { k: 'goals', ic: 'goal', t: () => L('Goals & priorities', 'الأهداف والأولويات'), s: () => { const f = window.JundGoals?.frog?.(); const g = goalsNow(); return f ? L('Most important today: ', 'أهم شيء اليوم: ') + f.text : g.length ? L(`${g.length} active`, `${N(g.length)} نشطة`) : L('Set what matters, and the steps to it', 'حدّد ما يهمّك وخطواته'); }, go: () => window.JundGoals?.open(), screen: 'goals' },
@@ -96,9 +102,11 @@ function planLine() {
   if (!el) { el = document.createElement('button'); el.type = 'button'; el.id = 'plan-line'; el.className = 'hub-row plan-line'; el.setAttribute('data-noi18n', ''); sc.prepend(el); el.onclick = () => open('plan'); }
   el.dir = A() ? 'rtl' : 'ltr';
   const now = HUBS.plan.now();
-  el.innerHTML = `<span class="hub-ic">${svg(IC.plan)}</span><span class="hub-tx"><b>${L('My plan', 'خطتي')}</b><small>${esc(now || L('Goals, habits, self-review, reminders, focus, countdowns', 'الأهداف والعادات ومحاسبة النفس والتذكيرات والتركيز والعدّ التنازلي'))}</small></span><span class="hub-chev">${svg(IC.chev, 18)}</span>`;
+  el.innerHTML = `<span class="hub-ic">${svg(IC.plan)}</span><span class="hub-tx"><b>${L('Goals and habits', 'أهدافي وعاداتي')}</b><small>${esc(now || L('Goals, habits, self-review, reminders, focus, countdowns', 'الأهداف والعادات ومحاسبة النفس والتذكيرات والتركيز والعدّ التنازلي'))}</small></span><span class="hub-chev">${svg(IC.chev, 18)}</span>`;
 }
 
 addEventListener('mustatar-screen', () => { if (!$('#screen-hub')?.hidden) paint(); else asTab = false; planLine(); });
-window.JundHub = { open, HUBS, paint, svg, IC, current: () => cur, isTabRoot: () => asTab && cur === 'worship' };
+// one small tile: an icon over a short name (the tools of a lesson)
+const tile = (id, ic, en, ar) => `<button type="button" class="rt" id="${id}" data-noi18n>${svg(IC[ic], 20)}<span>${L(en, ar)}</span></button>`;
+window.JundHub = { tile, open, HUBS, paint, svg, IC, current: () => cur, isTabRoot: () => asTab && cur === 'worship' };
 })();

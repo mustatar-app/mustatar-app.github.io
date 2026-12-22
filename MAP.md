@@ -57,6 +57,7 @@ reports page is stored only as a hash in `server/worker.js`.
 | `daily.js` | كلمة اليوم (word of the day): once a day on opening, a verse or a checked saying of the Companions and scholars (zuhd, taqwa, patience, trust), in the reader's language (`readLang`; English default, Arabic only shows al-Muyassar; sayings in en/ur/Roman Urdu/hi). The welcome asks for that language and interests |
 | `picker.js` | Our own pop-ups: every drop-down list opens as a sheet in Mustatar's look (search when long); `JundAsk` (type to confirm), `JundSay` (a message); `alert` uses it too |
 | `sw.js` | Offline opening and receiving shared files; change `CACHE` when shipping |
+| `praytimes.js` | Prayer times worked out on the phone (`vendor/adhan.js`); `features.js` uses it |
 | `vendor/` | Outside libraries kept in the project (PDF reader, MP3 maker, on-phone AI, video reader, HEIC photos) |
 | `server/worker.js` | The server: AI routes, transcription, YouTube, reminders (Web Push), reports |
 | `server/engine.js` | The free AI engine: which source does each job (Groq or Cloudflare), the fallback, "wait in line", the meter and the brake. Tested by `tests/engine_test.mjs` |

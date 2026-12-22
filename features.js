@@ -56,7 +56,9 @@ function hijri(d = new Date(), short = false) {
   try { const h = hijriParts(d); return short ? String(h.d) : `${h.d} ${HIJRI_MONTHS[h.m - 1]} ${h.y} AH`; } catch { return ''; }
 }
 
-/* ---------- prayer times (aladhan.com, Umm al-Qura method), kept for the month ---------- */
+/* ---------- prayer times ----------
+   Worked out on the phone (praytimes.js), for any day, with or without internet. Outside Saudi Arabia the online timetable
+   of the local authority (aladhan.com) is read when there is internet and comes first; its rule is kept for the other days. */
 const CITIES = {
   makkah: ['Makkah', 21.4225, 39.8262], madinah: ['Madinah', 24.4672, 39.6111], riyadh: ['Riyadh', 24.7136, 46.6753],
   jeddah: ['Jeddah', 21.5433, 39.1728], dammam: ['Dammam', 26.4207, 50.0888], taif: ['Taif', 21.2703, 40.4158],
@@ -79,12 +81,12 @@ const loading = {};
 async function loadMonth(d) {
   const p = place(), key = monthKey(d, p);
   if (store.get(key)) return store.get(key);
+  if (window.JundPray?.inSaudi(p)) return calcDay(iso(d), p);   // the official times: nothing to fetch
   if (loading[key]) return loading[key];
   loading[key] = (async () => {
     try {
-      // Umm al-Qura inside Saudi Arabia; elsewhere the nearest local authority is chosen by the service
-      const inSaudi = p.lat > 16 && p.lat < 32.5 && p.lon > 34.5 && p.lon < 55.7;
-      const r = await fetch(`https://api.aladhan.com/v1/calendar/${d.getFullYear()}/${d.getMonth() + 1}?latitude=${p.lat}&longitude=${p.lon}${inSaudi ? '&method=4' : ''}`);
+      // the nearest local authority is chosen by the service
+      const r = await fetch(`https://api.aladhan.com/v1/calendar/${d.getFullYear()}/${d.getMonth() + 1}?latitude=${p.lat}&longitude=${p.lon}`, { signal: AbortSignal.timeout(20_000) });
       const j = await r.json();
       const days = {};
       for (const x of j.data || []) {
@@ -93,6 +95,8 @@ async function loadMonth(d) {
       }
       // keep only this month and next month in storage
       if (p.key === 'here' && j.data?.[0]?.meta?.timezone && !p.zone) { p.zone = j.data[0].meta.timezone; p.name = placeName(p.lat, p.lon); p.named = true; store.set('prayerPlace', p); }
+      const rule = window.JundPray?.ruleOf(j.data?.[0]?.meta), cur = place(); if (rule && cur.lat === p.lat && cur.lon === p.lon) store.set('prayerPlace', { ...cur, rule });
+      if (!Object.keys(days).length) return null;
       const nowKey = `${new Date().getFullYear()}-${new Date().getMonth() + 1}`;
       for (const k of Object.keys(localStorage)) if (k.startsWith('jn_pt:') && k !== 'jn_' + key) { const ym = k.slice(6).split(':')[0]; if (ym !== nowKey && ym !== `${d.getFullYear()}-${d.getMonth() + 1}`) localStorage.removeItem(k); }
       store.set(key, days);
@@ -101,11 +105,14 @@ async function loadMonth(d) {
   })();
   return loading[key];
 }
+const calcDay = (dateStr, p) => window.JundPray?.day(dateStr, p, hijriParts(new Date(dateStr + 'T12:00')).m === 9) || null;
+const asked = new Set();
 function timesFor(dateStr) {
-  const d = new Date(dateStr + 'T12:00');
-  const m = store.get(monthKey(d));
-  if (!m) { loadMonth(d).then(x => { if (x) { window.JundCal?.render(); home(); } }); return null; }
-  return m[dateStr] || null;
+  const d = new Date(dateStr + 'T12:00'), p = place(), key = monthKey(d, p), m = store.get(key);
+  if (m?.[dateStr]) return m[dateStr];
+  // the online timetable of the place, asked for once per opening and shown when it comes
+  if (!m && !asked.has(key) && !window.JundPray?.inSaudi(p)) { asked.add(key); loadMonth(d).then(x => { if (x) { window.JundCal?.render(); home(); } }); }
+  return calcDay(dateStr, p);
 }
 function nextPrayer() {
   const now = new Date(), t = timesFor(iso(now));

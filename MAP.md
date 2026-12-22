@@ -40,6 +40,7 @@ reports page is stored only as a hash in `server/worker.js`.
 | `subjects.js` | Subjects or projects and their colours |
 | `media.js`, `recorder.js`, `rec-worker.js` | Cutting audio and video into pieces; long recordings saved every 15 seconds; small MP3s |
 | `recordings.js` | Recordings and meetings list; the sound stays on the phone until its notes are saved (`linkNote`), then 7 days (never-noted sound: 30 days; above 1 GB the oldest noted sound goes first), unless "Keep the audio" is ticked |
+| `work.js` | The one ＋'s work: a link, text, file, photos or recording becomes notes in the background, one after another (`JundWork`), kept in the recordings store and carried on after closing; `app.js` `makeWork` does one piece; `recordings.js` is the list |
 | `offline.js`, `offline-worker.js` | Whisper on the phone, with no internet |
 | `scan-ocr.js` | Reading text from photos and scans on the phone |
 | `quran.js`, `data/quran.json` | Checks quoted verses against the Mushaf text |

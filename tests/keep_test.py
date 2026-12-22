@@ -80,15 +80,15 @@ async def main():
         check(await pg.is_visible("#library-list") and not await pg.is_visible("#keep"), "k2 Lessons and files is one tap away")
         await pg.click('#lib-seg [data-seg="keep"]')
         # a text note, saved as you type
-        await pg.click("#kp-take-t"); await pg.wait_for_timeout(300)
+        await pg.click("#one-plus"); await pg.wait_for_timeout(300); await pg.click('.px [data-k="note"]'); await pg.wait_for_timeout(300); await pg.wait_for_timeout(300)
         await pg.fill("#kp-title", "Fasting"); await pg.fill("#kp-text", "Fasting is a pillar of Islam.\nIt starts at dawn.")
         await pg.click("#kp-ed-back"); await pg.wait_for_timeout(400)
         check("Fasting" in await titles(pg), "k3 Take a note: the note is on the board after Back (no Save button)")
         # an empty note is not kept
-        await pg.click("#kp-take-t"); await pg.click("#kp-ed-back"); await pg.wait_for_timeout(300)
+        await pg.click("#one-plus"); await pg.wait_for_timeout(300); await pg.click('.px [data-k="note"]'); await pg.wait_for_timeout(300); await pg.click("#kp-ed-back"); await pg.wait_for_timeout(300)
         check(len(await cards(pg)) == 1, "k4 an empty note is thrown away")
         # a checklist
-        await pg.click("#kp-take-list"); await pg.wait_for_timeout(300)
+        await pg.click("#one-plus"); await pg.wait_for_timeout(300); await pg.click('.px [data-k="list"]'); await pg.wait_for_timeout(300); await pg.wait_for_timeout(300)
         await pg.fill("#kp-title", "Shopping")
         await pg.fill(".kp-it >> nth=0", "Dates"); await pg.press(".kp-it >> nth=0", "Enter")
         await pg.keyboard.type("Milk"); await pg.press(".kp-it >> nth=1", "Enter"); await pg.keyboard.type("Bread")
@@ -112,7 +112,7 @@ async def main():
         check(await titles(pg) == ["Shopping"], "k9 search finds words inside notes and lists")
         await pg.fill("#kp-q", ""); await pg.wait_for_timeout(200)
         # a voice note: speak, and the words are written in
-        await pg.click("#kp-take-mic"); await pg.wait_for_timeout(1300)
+        await pg.click("#one-plus"); await pg.wait_for_timeout(300); await pg.click('.px [data-k="voice"]'); await pg.wait_for_timeout(300); await pg.wait_for_timeout(1300)
         check(await pg.is_visible("#kp-rec"), "k10 voice note: recording shows with Done and Cancel")
         await pg.click("#kp-rec-stop"); await pg.wait_for_timeout(1500)
         vt = await pg.input_value("#kp-text")
@@ -191,7 +191,8 @@ async def main():
         # study file → New notes with the text in
         await pg.evaluate("JundKeep.open()"); await pg.wait_for_timeout(300)
         await hold(pg, await pg.query_selector(f'.kp-card[data-id="{a}"]')); await pg.click("#kp-aibtn"); await pg.click('#kp-acts [data-k="study"]'); await pg.wait_for_timeout(500)
-        check(not await pg.evaluate("document.querySelector('#screen-new').hidden") and "It starts at dawn" in await pg.input_value("#transcript"), "a12 Make a study file puts the notes into New notes")
+        check("It starts at dawn" in await pg.input_value("#wk-in"), "a12 Make a study file puts the notes into the ＋'s page, ready to make")
+        await pg.click("#wk-more"); await pg.wait_for_timeout(300); check(not await pg.evaluate("document.querySelector('#screen-new').hidden") and "It starts at dawn" in await pg.input_value("#transcript"), "a12b More options opens the full page with the same text")
         # the assistant can save a note, and finds your notes
         await pg.evaluate("JundAssistant.newChat(); JN.show('assistant')"); await pg.wait_for_timeout(300)
         await pg.fill("#as-text", "save this as a note: remember the dates"); await pg.click("#as-send"); await pg.wait_for_timeout(1500)
@@ -235,7 +236,7 @@ async def main():
         # Arabic
         await pg.evaluate("JundKeep.open()"); await pg.wait_for_timeout(400)
         txt = await pg.inner_text("#screen-library")
-        check("ملاحظاتي" in txt and "اكتب ملاحظة" in txt and "الدروس والملفات" in txt, "r1 My notes is in Arabic")
+        check("ملاحظاتي" in txt and "المحذوفات" in txt and "الدروس والملفات" in txt, "r1 My notes is in Arabic")
         tiles = await pg.evaluate("[...document.querySelectorAll('#hm-tiles .hm-tile')].map(t => [...t.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim()).join('|')")
         check(tiles == "ملاحظة|ملاحظاتي|الاستوديو|تسجيل", f"r2 Today's shortcuts in Arabic ({tiles})")
         await c.close(); await b.close()

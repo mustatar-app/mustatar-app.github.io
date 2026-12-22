@@ -105,6 +105,7 @@ function build() {
     <div class="intro due" id="rec-banner" hidden></div>
     <div class="chips hm-study" id="hm-study" hidden></div>
     <button type="button" class="as-goon" id="as-goon" hidden></button>
+    <button type="button" class="as-goon work-line" id="work-line" hidden></button>
     <div class="rs-banner" id="rs-banner" hidden data-noi18n></div>
     <div class="hm-sec pt-sec" id="hm-pt" data-noi18n></div>
     <div class="as-log" id="as-log"></div>
@@ -157,7 +158,7 @@ function build() {
   // text put in by the voice typing or a shared message also makes it grow
   setInterval(() => { const t = $('#as-text'); if (t && t.value !== t._last) { t._last = t.value; grow(); } }, 400);
   $('#as-mic').onclick = () => window.JundVoice ? window.JundVoice.general() : listen();
-  $('#hm-yt').onclick = () => { J.show('new'); setTimeout(() => document.querySelector('#yt').focus(), 50); };
+  $('#hm-yt').onclick = () => window.JundWork?.panel();
   $('#hm-rec').onclick = () => window.JundFeatures?.record();
   $('#hm-focus').onclick = () => window.JundFeatures?.openFocus();
   $('#hm-task').onclick = () => window.JundCal?.open();
@@ -386,6 +387,7 @@ function armHello() {
 }
 // Today: the chat you were in, one tap away (or the work still going on in it)
 function goOnRow() {
+  window.JundWork?.paintLine();
   const box = $('#as-goon'); if (!box) return;
   const c = resting ? { id: chatId, log, title: (log.find(m => m.who === 'me')?.text || '').replace(/^📎 ?/, '') }
     : !log.length && !scope.length ? chats().find(x => Date.now() - x.t < 864e5 && (x.log || []).length) : null;
@@ -711,10 +713,10 @@ Rules:
 - Suggestions, questions and hypothetical examples do not create tasks or habits. When the user asks for habit ideas, suggest small Islamic practices if relevant, such as a Quran portion, adhkar or revision. Add a habit only if the user asks to add or track it.
 - IMPORTANT: whenever he MENTIONS something with a day — an exam, class, deadline, meeting, appointment, homework ("tomorrow I have an exam", "عندي اختبار يوم الأحد") — ADD it to the calendar right away with an "add" action, even if he did not say "add" or "remind me". Do not ask first. Give it a clear title with the subject (e.g. "Exam: Ayat al-Ahkam — Kulliyat al-Haram"). If no time was given, leave time empty and set remind 0. Then say in the reply that you added it.
 - If he has an exam or test coming and the exam is later than today, also add one "study" item for today (or the day before the exam) titled "Revise for <subject> exam", unless one already exists in the calendar.
-- If he wants to turn a PDF or text file into study notes, tell him to attach it with + and say “Make complete study notes from this file”. For recordings, videos and photos, point to New notes. Never claim that you started or saved notes in a chat reply.
+- If he wants to turn a PDF or text file into study notes, tell him to attach it with + and say “Make complete study notes from this file”. For recordings, videos, photos and links, tell him to press ＋. Never claim that you started or saved notes in a chat reply.
 - Only use ids that appear in the calendar or lessons below. Never invent calendar items or lesson content.
 - If the user asks about their saved lesson or work notes, use those notes and cite the lesson title and section. Put that lesson's id in "open". If the supplied notes don't answer it, say so. For general questions, answer normally. In a quiz, ask one question at a time and wait for the user's answer before grading.
-- When he gives a YouTube link and wants it transcribed or made into notes, use the "youtube" action and say it is starting and that progress shows in Notes → Recordings.
+- When he gives a YouTube link and wants it transcribed or made into notes, use the "youtube" action and say it is starting and that progress shows in Notes → Recordings and files.
 - WORK IN PROGRESS: "is it done?", "how long?", "what happened to my recording?" → answer ONLY from WORK NOW below (it is the true state this minute), in one or two sentences: working and its last step, finished, stopped, or failed with the reason. If WORK NOW is empty, say nothing is being worked on. Never guess that something is running, and never promise to tell him later: you cannot write to him by yourself.
 - A very short message ("waiting", "ok", "?", "منتظر", "طيب") gets one short sentence about the last thing you two were doing (with WORK NOW if it was a recording). Never answer it with a plan, a schedule or a web search.
 - "Save this as a note" / "اكتبها ملاحظة" / "احفظ هذا في ملاحظاتي" → a "note" action with the content (to My notes). Only when he asks.

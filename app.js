@@ -961,7 +961,7 @@ async function resumeServerJobs() {
   const m = srvJobs(), AR = window.ZadLang === 'ar';
   for (const [key, job] of Object.entries(m)) {
     if (pending.some(p => p.jobId === job.id || heardKey(p) === key)) continue;
-    if (window.JundAssistant?.owns?.(job.txid)) continue;   // its chat takes it
+    if (window.JundAssistant?.owns?.(job.txid) || window.JundWork?.owns?.(job.txid)) continue;   // its chat, or the list of work, takes it
     const st = await jobCall('GET', '/jobs/' + job.id).catch(e => (e.status === 404 ? { gone: true } : null));
     if (!st) continue;
     if (st.gone || (!st.ok && st.error === 'no job')) { setSrvJob(key, null); continue; }
@@ -969,12 +969,13 @@ async function resumeServerJobs() {
       const item = { unit: job.title || (AR ? 'تسجيل' : 'Recording'), media: true, txid: job.txid || '', jobId: job.id };
       item.text = await takeServerJob(item, key, job.id).catch(() => '');
       if (!item.text) continue;
-      item.status = AR ? '✓ فُرّغ على الخادم' : '✓ Transcribed on the server';
       if (job.due) { setSrvJob(key, { ...job, due: 0 }); window.JundCal?.pushSync?.(); }
-      pending.push(item); renderPending();
+      // its notes are made in the list of work (Notes → Recordings and files); whatever is on the screen stays there
+      const R = window.JundRecs, had = item.txid && await R?.get(item.txid), id = had ? item.txid : await R?.begin({ name: item.unit, kind: 'audio' });
+      if (!id) continue;
+      await R.patch(id, { text: item.text, words: item.text.split(/\s+/).filter(Boolean).length, at: Date.now(), heardAs: { timeline: item.timeline, heard: item.heard, heardKey: item.heardKey, jobId: item.jobId } });
       window.JundCal?.toast?.(AR ? `✓ «${item.unit}» فُرّغ. تُكتب الملاحظات الآن.` : `✓ “${item.unit}” is transcribed. Making the notes now.`, 6000);
-      show('new');
-      if (store.get('autoMake', true) && !hearing()) setTimeout(() => $('#make')?.click(), 600);
+      if (store.get('autoMake', true)) window.JundWork?.again(id); else await R.patch(id, { status: 'done' });
     } else if (st.state === 'run') {
       window.JundCal?.toast?.(AR ? `⏳ «${job.title}» يُفرَّغ على الخادم: ${ar(st.done)} من ${ar(st.n)}.` : `⏳ “${job.title}” is being transcribed on the server: ${ar(st.done)} of ${ar(st.n)}.`, 6000);
       setTimeout(resumeServerJobs, 60_000);
@@ -1866,6 +1867,15 @@ async function addFiles(files) {
   renderPending();
   if (sawMedia) hearAll();
 }
+// the full page (subject, language, kind, clean script, exporting the sound), opened from "More options" with what was chosen
+async function fullPage({ files = [], text = '', item = null }) {
+  show('new');
+  if (item) { pending = [{ media: true, unit: item.name, text: item.text || '', raw: item.raw || '', txid: item.id, audio: item.audio || null, status: item.text ? '✓ Transcribed' : '' }]; return renderPending(); }
+  if (files.length) return addFiles(files);
+  if (/^https?:\/\/\S+$/i.test(text)) { $('#yt').value = text; return; }
+  const box = $('#paste-box'); if (box) box.open = true;
+  $('#transcript').value = text; $('#transcript').dispatchEvent(new Event('input'));
+}
 // "Other" kind and the two automatic switches
 (() => {
   const k = $('#kind'), w = $('#kind-other-wrap'), o = $('#kind-other');
@@ -2257,9 +2267,72 @@ ${src.name}>>>`;
 }
 
 // Chat and New notes share the same generator and lesson storage.
-async function makeAttachmentNotes(files, onProgress, pageRanges = []) {
-  if (controller) throw new Error('Mustatar is already making notes. Wait for them to finish.');
+// notes are written one after another: whoever comes second waits for a turn, nothing is refused
+async function myTurn(onWait, signal) {
+  for (let said = false; controller || queueBusy; ) {
+    signal?.throwIfAborted();
+    if (!said) { said = true; onWait?.(window.ZadLang === 'ar' ? 'ينتظر انتهاء الملاحظات التي قبله…' : 'Waiting for the notes before it…'); }
+    await new Promise(r => setTimeout(r, 700));
+  }
   controller = new AbortController();
+  if (signal) { if (signal.aborted) controller.abort(); else signal.addEventListener('abort', () => c0.abort(), { once: true }); }
+  const c0 = controller; return c0;
+}
+const pdfPages = async file => { const doc = await openPdf(file); try { return doc.numPages; } finally { await doc.destroy(); } };
+// one piece of work from the ＋ (work.js): a recording, a YouTube video, photos of pages, a file or pasted words → its notes.
+// `heardIt` is given the words as soon as they are there, so they are never heard or read twice.
+async function makeWork(job, status, signal, heardIt) {
+  const AR = window.ZadLang === 'ar', media = ['audio', 'youtube', 'photos'].includes(job.kind);
+  const ctl = await myTurn(status, signal), lock = await keepAwake(), said = window.__notesAsk;
+  try {
+    const item = { media, unit: job.name, yt: job.yt || '', file: job.file || null, images: job.kind === 'photos' ? job.files : null, text: '', txid: job.id, ...(job.heardAs || {}) };
+    let text = job.text || '', written = null;
+    if (!text && job.kind === 'text') text = job.src || '';
+    else if (!text && job.kind === 'file') {
+      const f = job.file; if (!f) throw new Error(AR ? 'لم يعد الملف على الجوال. أضفه مرة أخرى.' : 'The file is no longer on this phone. Add it again.');
+      status('Reading the source…');
+      if (isPdfFile(f)) {
+        const doc = await openPdf(f);
+        try {
+          const from = job.from || 1, to = Math.min(job.to || doc.numPages, doc.numPages), part = from > 1 || to < doc.numPages;
+          const pages = new Array(from - 1).concat(await readPdfPages(doc, from, to, ctl.signal));
+          text = await readPdfSource({ src: f, pages, from, to, pageLabels: part }, ctl.signal, status, doc);
+          written = { sourceFile: f, sourceScope: part ? (from === to ? String(from) : `${from}–${to}`) : '' };
+        } finally { await doc.destroy(); }
+      } else {
+        text = /\.docx$/i.test(f.name) && window.JundImport ? await window.JundImport.docxText(f)
+          : /\.html?$/i.test(f.name) && window.JundImport ? window.JundImport.htmlText(await f.text()) : (await f.text()).trim();
+        if (/\u0000|\uFFFD{4}/.test(text.slice(0, 2000))) throw new Error(AR ? 'لا يمكن قراءة هذا النوع من الملفات.' : 'This kind of file can’t be read here.');
+      }
+    } else if (!text && media) {
+      if (job.kind === 'audio' && !item.file) throw new Error(AR ? 'لم يعد الصوت على الجوال. أضفه مرة أخرى.' : 'The sound is no longer on this phone. Add it again.');
+      if (item.yt) text = await hearYouTube(item, ctl.signal, status);
+      else if (await useServerJob(item)) {
+        try { text = await hearOnServer(item, ctl.signal, status); }
+        catch (e) { if (ctl.signal.aborted || !e.early) throw e; text = await hearFile(item, ctl.signal, status); }
+      } else text = await hearFile(item, ctl.signal, status);
+      if (!text) throw new Error(job.kind === 'photos' ? (AR ? 'لم أجد كلامًا مكتوبًا في هذه الصور.' : 'I found no words in these photos.') : AR ? 'لم يُسمع كلام في هذا الملف.' : 'No speech was heard in this file.');
+      let raw = '';
+      if (job.kind !== 'photos' && store.get('autoCorrect', true) && navigator.onLine && text.split(/\s+/).length > 30) {
+        try { const fixed = await cleanText(text, ctl.signal, (i, n) => status(n > 1 ? `Correcting the text… part ${i} of ${n}` : 'Correcting the text…')); if (fixed) { raw = text; text = fixed; } }
+        catch (e) { if (ctl.signal.aborted) throw e; }
+      }
+      const heardAs = { timeline: item.timeline, heard: item.heard, heardKey: item.heardKey, jobId: item.jobId };
+      Object.assign(item, heardAs);
+      await heardIt?.({ text, raw, words: text.split(/\s+/).filter(Boolean).length, heardAs, ...(item.audio && item.audio.size < (job.audio?.size || Infinity) && !job.sid ? { audio: item.audio } : {}) });
+    }
+    if (!text) throw new Error('No readable text was found in this file.');
+    const lang = pickLang(text), unit = job.name + (written?.sourceScope ? ` (${lang === 'ar' ? 'ص' : 'pp.'} ${written.sourceScope})` : '');
+    const sub = window.guessSubject?.(unit + ' ' + text.slice(0, 4000)) || { id: 'other:General', name: 'General' };
+    window.__notesAsk = job.how || '';
+    const kind = job.minutes ? 'meeting' : job.kind === 'audio' || job.kind === 'youtube' ? 'transcript' : job.kind === 'text' ? 'notes' : 'book';
+    return await makeOne(job.kind === 'audio' || job.kind === 'youtube'
+      ? { text, unit, sub, kind, lang, timeline: item.timeline, heard: item.heard, txid: job.id, yt: item.yt || undefined, heardKey: item.heardKey }
+      : { text, unit, sub, kind, lang, complete: job.kind === 'file', ...(written || {}) }, status);
+  } finally { window.__notesAsk = said; lock?.release?.(); if (controller === ctl) controller = null; }
+}
+async function makeAttachmentNotes(files, onProgress, pageRanges = []) {
+  await myTurn(m => onProgress(files[0], m));
   const lock = await keepAwake();
   try {
     const results = [];
@@ -3457,9 +3530,7 @@ function sharedChoice(text, file) {
       if (n) { window.JundKeep.open(); setTimeout(() => window.JundKeep.edit(n.id), 400); }
       return;
     }
-    show('new');
-    if (file) await addFiles([file]);
-    else { const box = $('#paste-box'); if (box) box.open = true; const ta = $('#transcript'); ta.value = text; ta.dispatchEvent(new Event('input')); setTimeout(() => $('#make')?.click(), 300); }
+    if (file) window.JundWork?.files([file]); else window.JundWork?.panel({ text });
   });
 }
 async function receiveShared() {
@@ -3579,11 +3650,11 @@ $('#lib-ask').onclick = () => {
 };
 
 // start transcribing a YouTube link from anywhere (the Assistant, a share)
-function startYouTube(url) { show('new'); $('#yt').value = url; $('#yt-go').click(); }
+const startYouTube = url => window.JundWork?.link(url);
 // shared with calendar.js, studio.js and offline.js
 window.JN = { speechLangs, applyTools, saveProfile, TOOLS, HARD, store, cloud, esc, ar, show, callServer, serverFetch, readStream, shrinkImage, callBig, parseJSON, getJSON, langOf, errText, allLessons, openLesson,
   noteRetry: value => pdfProgress('attachment', 'latest', value),
-  saveLesson, download, safeName, addFiles, makeAttachmentNotes, startYouTube, me, keepAwake, engineKind, splitText, cleanHeator: cleanHeard, current: () => current };
+  saveLesson, download, safeName, addFiles, makeAttachmentNotes, makeWork, filesOk: validateAndQueueFiles, fullPage, ytList, fromLink, isPdfFile, pdfPages, startYouTube, me, keepAwake, engineKind, splitText, cleanHeator: cleanHeard, current: () => current };
 // for testing only
 window.__jn = { openLesson, paginateNotes, idb, makeBook, makeYearBook, pending: () => pending };
 })();

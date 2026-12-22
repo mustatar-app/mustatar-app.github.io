@@ -46,8 +46,7 @@ function finishFiles(x) {
 }
 async function finishNew(x) {
   drop(x.id);
-  J.show('new'); await J.addFiles?.(x.files || []);
-  const u = $('#unit'); if (u && x.unit && !u.value) u.value = x.unit;
+  window.JundWork?.files(x.files || []);
 }
 async function paint() {
   const box = $('#rs-banner'); if (!box) return;

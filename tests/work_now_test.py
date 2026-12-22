@@ -45,15 +45,17 @@ async def main():
         # the app is closed in the middle
         await go(); j = await pg.evaluate(JOBS)
         check([x[:2] for x in j] == [["youtube", "stopped"]], f"opened again: the job says it stopped, not 'working' ({[x[:2] for x in j]})")
+        # it goes on by itself (one_plus_test); here the person stops it
+        await pg.wait_for_timeout(700); await pg.evaluate("JundRecs.all().then(l => JundWork.stop(l[0].id))"); await pg.wait_for_timeout(600)
         check("STOPPED" in now(await ask("what happened to my video?")), "the assistant is told that it stopped")
         await pg.evaluate("JN.show('recordings'); JundRecs.open()"); await pg.wait_for_timeout(500)
         await pg.click(".rx-head"); await pg.wait_for_timeout(200)
-        t = await pg.inner_text(".rx"); check("carry on" in t.lower() and "What was heard is kept" in t, "Recordings offers to carry on")
+        t = await pg.inner_text(".rx"); check("carry on" in t.lower() and "What was heard is kept" in t, f"Recordings offers to carry on ({t[:120]!r})")
         state["hang_at"] = -1; asked.clear()
         await pg.click('.rx [data-act="again"]'); await pg.wait_for_timeout(3000); j = await pg.evaluate(JOBS)
         check(asked == [900, 1800], f"it goes on from the part it had reached ({asked})")
         check(len(j) == 1 and j[0][1] == "done" and all(f"minute {m}" in j[0][2] for m in (0, 15, 30)), f"one job, with all the words ({j})")
-        w = now(await ask("ok?")); check("transcribed" in w and "notes not made yet" in w, f"finished: the assistant knows ({w.strip()[:120]!r})")
+        w = now(await ask("ok?")); check("transcribed" in w and "notes saved" in w, f"finished: the assistant knows ({w.strip()[:120]!r})")
         check(not errs, f"no page errors {errs[:2]}")
         for r in state["held"]:
             try: await r.abort()

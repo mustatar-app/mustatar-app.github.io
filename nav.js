@@ -16,6 +16,9 @@ const IC = {
   rec: '<circle cx="12" cy="12" r="4" fill="#E5484D" stroke="none"/><circle cx="12" cy="12" r="8"/>',
   up: '<path d="M12 15V4m0 0 4 4m-4-4-4 4M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3"/>',
   scan: '<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10"/>',
+  link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+  list: '<path d="M4 6.5l1.5 1.5L8 5.5M4 13l1.5 1.5L8 12M11.5 7H20M11.5 13.5H20M11.5 19H20M4.5 19H7"/>',
+  voice: '<path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3"/>',
   yt: '<path d="M4 7.5A2.5 2.5 0 0 1 6.5 5h11A2.5 2.5 0 0 1 20 7.5v9a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5zM10.5 9.5v5l4-2.5z"/>',
   paste: '<path d="M9 4h6v3H9zM7 5.5H5.5V20h13V5.5H17M8.5 11h7M8.5 15h5"/>',
   task: '<path d="M5 12.5l4 4 10-10"/>',
@@ -49,34 +52,30 @@ const svg = k => `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="t
 const chev = `<span class="mx-chev" aria-hidden="true">${AR ? '‹' : '›'}</span>`;
 const row = (k, t, sub, extra = '') => `<button type="button" class="mx-row" data-k="${k}"><span class="mx-ic">${svg(IC[k] ? k : 'tools')}</span><span class="mx-t"><b>${t}</b>${sub ? `<small>${sub}</small>` : ''}</span>${extra ? `<span class="mx-x">${extra}</span>` : ''}${chev}</button>`;
 
-/* ---------- the ＋ sheet ---------- */
-let sheet;
+/* ---------- the ＋ sheet: the same on every tab; only the group that comes first follows the tab ---------- */
+const big = (k, t) => `<button type="button" class="px-big" data-k="${k}"><span class="px-bi">${svg(k)}</span><b>${t}</b></button>`;
+let sheet, showing = 0;
 function buildSheet() {
   sheet = document.createElement('div');
   sheet.className = 'px'; sheet.hidden = true; sheet.setAttribute('data-noi18n', ''); sheet.dir = AR ? 'rtl' : 'ltr';
   sheet.innerHTML = `<div class="px-panel" role="dialog" aria-modal="true" aria-label="${L('Add', 'إضافة')}">
     <div class="px-grip"></div>
     <button type="button" class="px-chatrow" data-k="attach">${svg('up')}<span><b>${L('Add files or photos to this chat', 'أضف ملفات أو صورًا إلى هذه المحادثة')}</b><small>${L('Then say what to do: notes, minutes, a summary, a question…', 'ثم قل ما تريد: ملاحظات، محضر، ملخص، سؤال…')}</small></span></button>
-    <div class="px-bigs">
-      <button type="button" class="px-big" data-k="rec"><span class="px-bi">${svg('rec')}</span><b>${L('Record', 'سجّل')}</b></button>
-      <button type="button" class="px-big" data-k="scan"><span class="px-bi">${svg('scan')}</span><b>${L('Photo', 'صوّر')}</b></button>
-      <button type="button" class="px-big" data-k="note"><span class="px-bi">${svg('note')}</span><b>${L('Note', 'ملاحظة')}</b></button>
-      <button type="button" class="px-big" data-k="up"><span class="px-bi">${svg('up')}</span><b>${L('File', 'ملف')}</b></button>
-    </div>
-    <p class="muted fine px-tip">${L('Or just tell Mustatar on Today: “remind me…”, “add a habit…”, “set an alarm…”.', 'أو قلها لمستطر في صفحة اليوم: «ذكّرني…»، «أضف عادة…»، «اضبط منبّهًا…».')}</p>
+    <div class="px-g" data-g="make"><b class="px-h">${L('Turn into notes', 'حوّلها إلى ملاحظات')}</b>
+    <div class="px-bigs">${big('rec', L('Record', 'سجّل'))}${big('up', L('File', 'ملف'))}${big('scan', L('Photo', 'صوّر'))}${big('link', L('Link or text', 'رابط أو نص'))}</div></div>
+    <div class="px-g" data-g="write"><b class="px-h">${L('Write it yourself', 'اكتبها بنفسك')}</b>
+    <div class="px-bigs">${big('note', L('Note', 'ملاحظة'))}${big('list', L('Checklist', 'قائمة'))}${big('voice', L('Voice note', 'ملاحظة صوتية'))}${big('task', L('Task', 'مهمة'))}</div></div>
     <details class="px-more"><summary>${L('More', 'المزيد')}</summary>
     <div class="mx-group">
-      ${row('yt', L('YouTube link', 'رابط يوتيوب'), '')}
-      ${row('paste', L('Paste text', 'لصق نص'), '')}
-      ${row('studio', L('Post or story', 'منشور أو ستوري'), L('Studio: text on photos and videos', 'الاستوديو: نص على الصور والفيديو'))}
-      ${row('task', L('Task or reminder', 'مهمة أو تذكير'), '')}
       ${row('habit', L('Habit', 'عادة'), '')}
-      ${row('focus', L('Focus session', 'جلسة تركيز'), '')}
       ${row('alarm', L('Alarm', 'منبّه'), L('Rings even when the app is closed', 'يرن حتى والتطبيق مغلق'))}
-      ${row('lock', L('Focus lock', 'قفل التركيز'), L('Stay in Mustatar, phone silent', 'ابقَ في مستطر والهاتف صامت'))}
       ${row('timer', L('Timer or stopwatch', 'مؤقت أو ساعة إيقاف'), '')}
       ${row('count', L('Countdown', 'عدّ تنازلي'), L('Ramadan, Eid, exams, your own dates', 'رمضان والعيد والاختبارات ومناسباتك'))}
+      ${row('focus', L('Focus session', 'جلسة تركيز'), '')}
+      ${row('lock', L('Focus lock', 'قفل التركيز'), L('Stay in Mustatar, phone silent', 'ابقَ في مستطر والهاتف صامت'))}
+      ${row('studio', L('Post or story', 'منشور أو ستوري'), L('Studio: text on photos and videos', 'الاستوديو: نص على الصور والفيديو'))}
     </div></details>
+    <input type="file" id="px-file" accept=".txt,.md,.docx,.html,.pdf,text/plain,application/pdf,audio/*,video/*,image/*,.m4a,.mp3,.aac,.wav,.ogg,.opus,.flac,.mp4,.mov,.3gp,.webm" multiple hidden>
     <input type="file" id="px-scan" accept="image/*" capture="environment" multiple hidden>
   </div>`;
   document.body.appendChild(sheet);
@@ -86,14 +85,15 @@ function buildSheet() {
   go('note', () => window.JundKeep?.newNote());
   // the file pickers must open in the same tap, so these do not wait for the sheet to close
   $('[data-k="attach"]', sheet).onclick = () => { closeSheet(); window.JundAttach?.chatPick?.(); };
-  // a file (recording, video, PDF, text) goes into the chat too, where he can add what he wants and send
-  $('[data-k="up"]', sheet).onclick = () => { closeSheet(); window.JundAttach?.chatPick ? window.JundAttach.chatPick() : (J.show('new'), $('#file')?.click()); };
+  const picked = e => { const f = [...e.target.files]; e.target.value = ''; closeSheet(); if (f.length && J.filesOk(f)) window.JundWork?.files(f); };
+  $('[data-k="up"]', sheet).onclick = () => { $('#px-file', sheet).click(); };
   $('[data-k="scan"]', sheet).onclick = () => { $('#px-scan', sheet).click(); };
-  $('#px-scan', sheet).onchange = e => { const f = [...e.target.files]; e.target.value = ''; closeSheet(); if (f.length) { J.show('new'); J.addFiles(f); } };
-  go('yt', () => { J.show('new'); setTimeout(() => $('#yt')?.focus(), 60); });
-  go('paste', () => { J.show('new'); const p = $('#paste-box'); if (p) p.open = true; setTimeout(() => { const t = $('#transcript'); t?.focus(); t?.scrollIntoView({ block: 'center' }); }, 60); });
+  $('#px-file', sheet).onchange = $('#px-scan', sheet).onchange = picked;
+  go('link', () => window.JundWork?.panel());
+  go('list', () => window.JundKeep?.newNote({ list: true }));
+  go('voice', () => window.JundKeep?.newNote({ voice: true }));
   go('studio', () => J.show('studio'));
-  go('task', () => window.JundCal?.open());
+  go('task', () => { const b = $('#ev-add'); if (b && !$('#screen-calendar').hidden) b.click(); else window.JundCal?.open(); });   // on the calendar: for the day that is open
   go('habit', () => window.JundFeatures?.addHabit());
   go('focus', () => window.JundFeatures?.openFocus());
   go('timer', () => window.JundCount?.open('timer'));
@@ -105,8 +105,8 @@ function buildSheet() {
   $('.px-panel', sheet).addEventListener('touchstart', e => { y0 = e.touches[0].clientY; }, { passive: true });
   $('.px-panel', sheet).addEventListener('touchend', e => { if (y0 !== null && e.changedTouches[0].clientY - y0 > 70) closeSheet(); y0 = null; }, { passive: true });
 }
-function openSheet(opts = {}) { if (!sheet) buildSheet(); sheet.classList.toggle('px-chat', !!opts.chat); sheet.hidden = false; requestAnimationFrame(() => sheet.classList.add('in')); document.body.classList.add('vx-open'); }
-function closeSheet() { if (!sheet) return; sheet.classList.remove('in'); document.body.classList.remove('vx-open'); setTimeout(() => { if (!sheet.classList.contains('in')) sheet.hidden = true; }, 200); }   // opened again meanwhile: stays open
+function openSheet(opts = {}) { if (!sheet) buildSheet(); sheet.classList.toggle('px-chat', !!opts.chat); sheet.dataset.first = opts.first || 'make'; sheet.hidden = false; cancelAnimationFrame(showing); showing = requestAnimationFrame(() => sheet.classList.add('in')); document.body.classList.add('vx-open'); }
+function closeSheet() { if (!sheet) return; cancelAnimationFrame(showing); sheet.classList.remove('in'); document.body.classList.remove('vx-open'); setTimeout(() => { if (!sheet.classList.contains('in')) sheet.hidden = true; }, 200); }   // opened again meanwhile: stays open
 
 /* ---------- the Me screen ---------- */
 function me() {
@@ -258,5 +258,13 @@ window.addEventListener('mustatar-tabs', applyTabs);
 document.body.classList.add('nav2');
 // the floating menu shrinks a little while you scroll down, and comes back when you scroll up (Calm look)
 { let y0 = scrollY; addEventListener('scroll', () => { const t = document.querySelector('.tabbar'); if (!t) return; const y = scrollY; if (Math.abs(y - y0) > 6) { t.classList.toggle('small', y > y0 && y > 80); y0 = y; } }, { passive: true }); }
+// the round ＋ on Notes and Plan (on Today it is inside the message box). Held down, it starts recording at once
+{ const p = document.createElement('button'); p.type = 'button'; p.id = 'one-plus'; p.className = 'one-plus'; p.setAttribute('data-noi18n', ''); p.setAttribute('aria-label', L('Add. Hold to record', 'أضف. اضغط مطولًا للتسجيل'));
+  p.innerHTML = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+  let t = 0, held = false; const end = () => clearTimeout(t);
+  p.onpointerdown = () => { held = false; clearTimeout(t); t = setTimeout(() => { held = true; try { navigator.vibrate?.(20); } catch {} window.JundFeatures?.record(); }, 550); };
+  p.onpointerup = p.onpointercancel = p.onpointerleave = end; p.oncontextmenu = e => e.preventDefault();
+  p.onclick = () => { end(); if (held) { held = false; return; } openSheet({ first: 'write' }); };
+  document.body.appendChild(p); }
 window.JundNav = { me, openSheet, closeSheet, pickField, editWords, worshipTab, applyTabs };
 })();

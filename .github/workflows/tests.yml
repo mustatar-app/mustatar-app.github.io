@@ -89,6 +89,7 @@ jobs:
           python3 tests/work_now_test.py http://localhost:8765/
           python3 tests/pray_offline_test.py http://localhost:8765/
           python3 tests/open_fast_test.py
+          python3 tests/one_plus_test.py http://localhost:8765/
       - name: Accounts and private spaces work (pretend passkey, server on this machine)
         run: |
           (python3 -m http.server 8765 > /dev/null 2>&1 &) || true

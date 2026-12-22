@@ -341,7 +341,7 @@ async function folderTake(k) {
   }
   f[k].since = Math.max(...list.map(x => x.modified)); store.set('phoneFolders', f); waiting[k] = []; paintFolderCards();
   if (!files.length) return;
-  if (k === 'rec') { J.show('new'); await window.JN.addFiles(files); }
+  if (k === 'rec') window.JundWork?.quick(files);
   else if (k === 'notes') {
     const r = await window.JundImport?.bring(files);
     window.JundCal?.toast(r?.saved ? t(`✓ ${r.saved} notes brought into My notes`, `✓ نُقلت ${r.saved} ملاحظة إلى ملاحظاتي`) : t('✓ Nothing new in those files', '✓ لا جديد في هذه الملفات'));

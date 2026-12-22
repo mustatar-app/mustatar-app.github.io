@@ -292,9 +292,9 @@ function alarms() {
   for (let i = 0; i < 7; i++) {
     const d = new Date(); d.setDate(d.getDate() + i); const k = iso(d), t = window.JundFeatures?.timesFor?.(k);
     const at = (hm, plus) => new Date(`${k}T${hm.slice(0, 5)}`).getTime() + plus * 60e3;
-    if (t && o.morning && /^\d\d:\d\d/.test(t.Fajr || '')) out.push({ id: `azm-${k}`, at: at(t.Fajr, o.morning), view: 'adhkar', title: L('☀️ Morning adhkar', '☀️ أذكار الصباح'), body: L('A few minutes for your morning adhkar', 'دقائق لأذكار الصباح') });
-    if (t && o.evening && /^\d\d:\d\d/.test(t.Asr || '')) out.push({ id: `aze-${k}`, at: at(t.Asr, o.evening), view: 'adhkar', title: L('🌙 Evening adhkar', '🌙 أذكار المساء'), body: L('A few minutes for your evening adhkar', 'دقائق لأذكار المساء') });
-    if (/^\d\d:\d\d$/.test(o.sleep || '')) out.push({ id: `azs-${k}`, at: at(o.sleep, 0), view: 'adhkar', title: L('🛏️ Adhkar before sleep', '🛏️ أذكار النوم'), body: '' });
+    if (t && o.morning && /^\d\d:\d\d/.test(t.Fajr || '')) out.push({ id: `azm-${k}`, at: at(t.Fajr, o.morning), view: 'morningadhkar', title: L('☀️ Morning adhkar', '☀️ أذكار الصباح'), body: L('A few minutes for your morning adhkar', 'دقائق لأذكار الصباح') });
+    if (t && o.evening && /^\d\d:\d\d/.test(t.Asr || '')) out.push({ id: `aze-${k}`, at: at(t.Asr, o.evening), view: 'eveningadhkar', title: L('🌙 Evening adhkar', '🌙 أذكار المساء'), body: L('A few minutes for your evening adhkar', 'دقائق لأذكار المساء') });
+    if (/^\d\d:\d\d$/.test(o.sleep || '')) out.push({ id: `azs-${k}`, at: at(o.sleep, 0), view: 'sleepadhkar', title: L('🛏️ Adhkar before sleep', '🛏️ أذكار النوم'), body: '' });
   }
   return out.filter(x => x.at > now - 60e3);
 }
@@ -322,5 +322,7 @@ function open(id) { screen(); cur = id && (FEATURED.some(f => f.id === id) || id
 setTimeout(screen, 0);
 window.addEventListener('mustatar-screen', () => { if (!screen().hidden) paint(); paintToday(); });
 setInterval(paintToday, 5 * 60e3);
-window.JundAdhkar = { open, paint, paintToday, alarms, countOf, FEATURED, tasbeeh, favs };
+// back from a set of adhkar goes to the list first
+function back() { const s = $('#screen-adhkar'); if (!cur || !s || s.hidden) return false; cur = null; paint(); return true; }
+window.JundAdhkar = { open, back, paint, paintToday, alarms, countOf, FEATURED, tasbeeh, favs };
 })();

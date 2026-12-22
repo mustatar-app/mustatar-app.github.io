@@ -23,7 +23,7 @@ const ISLAMIC = [
   { id: 'dhul10', m: 12, d: 1, en: 'First ten days of Dhul-Hijjah', ar: 'عشر ذي الحجة', ic: '📿', len: 10, off: true },
   { id: 'arafah', m: 12, d: 9, en: 'Day of Arafah', ar: 'يوم عرفة', ic: '🕋', len: 1 },
   { id: 'adha', m: 12, d: 10, en: 'Eid al-Adha', ar: 'عيد الأضحى', ic: '🐑', len: 4 },
-  { id: 'hijri', m: 1, d: 1, en: 'Islamic New Year', ar: 'رأس السنة الهجرية', ic: '🌒', len: 1 },
+  { id: 'hijri', m: 1, d: 1, en: 'Start of the Hijri year', ar: 'بداية السنة الهجرية', ic: '🌒', len: 1 },
   { id: 'ashura', m: 1, d: 10, en: 'Ashura', ar: 'عاشوراء', ic: '🤲', len: 1 },
 ];
 let hCache = { day: '', map: null };

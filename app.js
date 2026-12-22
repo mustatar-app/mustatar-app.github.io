@@ -73,7 +73,7 @@ const space = (() => {
   const setStatus = t => { status = t; const el = $('#cloud-status'); if (el) el.textContent = t; const a = $('#acct-status'); if (a) a.textContent = t; };
   async function call(path, init = {}) {
     const base = await getServer(init.signal);
-    const r = await fetch(base + path, { ...init, headers: { 'content-type': 'application/json', authorization: 'Bearer ' + tok(), ...(init.headers || {}) } });
+    const r = await timedFetch(base + path, { ...init, headers: { 'content-type': 'application/json', authorization: 'Bearer ' + tok(), ...(init.headers || {}) } }, callLimit(path));
     if (r.status === 401) { forget(); throw Object.assign(new Error('Please sign in again.'), { code: 'signin' }); }
     return r;
   }
@@ -290,6 +290,8 @@ function closeTopLayer() {
   const sh = document.querySelector('.px.in'); if (sh) { window.JundNav?.closeSheet(); return true; }
   if (window.JundStudio?.closeLayer?.()) return true;
   if (window.JundQuran?.back?.()) return true;
+  if (window.JundIslam?.back?.()) return true;
+  if (window.JundAdhkar?.back?.()) return true;
   const dr = document.querySelector('.dr.in, .dr.open'); if (dr && window.JundDrawer?.close) { window.JundDrawer.close(); return true; }
   return false;
 }
@@ -324,9 +326,13 @@ window.JundConfirm = (msg, opts = {}) => new Promise(res => {
   d.showModal(); setTimeout(() => d.querySelector('[data-v="1"]')?.focus(), 30);
 });
 window.JundHardBack = () => {
-  if (closeTopLayer()) return 'done';
-  const prev = backStack.pop() || (screenNow !== 'assistant' ? 'assistant' : null);
-  if (prev) { fromBack = true; show(prev); fromBack = false; return 'done'; }
+  try {
+    if (closeTopLayer()) return 'done';
+  } catch (e) { console.warn('back: a layer failed to close', e); }
+  try {
+    const prev = backStack.pop() || (screenNow !== 'assistant' ? 'assistant' : null);
+    if (prev) { fromBack = true; show(prev); fromBack = false; return 'done'; }
+  } catch (e) { fromBack = false; console.warn('back failed', e); try { show('assistant'); } catch {} return 'done'; }
   if (Date.now() - leaveArmed < 2500) return 'exit';
   leaveArmed = Date.now();
   window.JundCal?.toast?.(window.ZadLang === 'ar' ? 'اضغط رجوع مرة أخرى للخروج' : 'Press back again to leave');
@@ -367,7 +373,7 @@ $('#top-new').onclick = () => { window.JundAssistant?.newChat(); show('assistant
 document.body.dataset.screen = 'assistant';
 // "Today" while you are already chatting on Today: back to the Today page with a fresh chat (the chat is kept in ☰)
 $$('.tabbar [data-nav]').forEach(b => b.onclick = () => {
-  if (b.dataset.nav === 'assistant' && screenNow === 'assistant' && document.body.classList.contains('as-talking')) { window.JundAssistant?.newChat(); scrollTo({ top: 0, behavior: 'smooth' }); return; }
+  if (b.dataset.nav === 'assistant' && screenNow === 'assistant' && document.body.classList.contains('as-talking')) { window.JundAssistant?.rest(); scrollTo({ top: 0, behavior: 'smooth' }); return; }
   if (b.dataset.nav === 'worship') { window.JundHub?.open('worship', true); return; }
   show(b.dataset.nav);
 });
@@ -403,7 +409,7 @@ function initSettings() {
   async function acctPost(path, body) {
     const base = await getServer();
     const tokn = store.get('mstToken', '');
-    const r = await fetch(base + path, { method: 'POST', headers: { 'content-type': 'application/json', ...(tokn ? { authorization: 'Bearer ' + tokn } : {}) }, body: JSON.stringify(body) });
+    const r = await timedFetch(base + path, { method: 'POST', headers: { 'content-type': 'application/json', ...(tokn ? { authorization: 'Bearer ' + tokn } : {}) }, body: JSON.stringify(body) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(j.error || 'Something went wrong (' + r.status + ')');
     return j;
@@ -475,7 +481,7 @@ function initSettings() {
       if (!window.JundNative?.googleSignIn) return false;
       try {
         const base = await getServer();
-        const cfg = await (await fetch(base + '/auth/config')).json();
+        const cfg = await (await timedFetch(base + '/auth/config')).json();
         if (!cfg.googleClientId) return false;
         const b = box;
         b.innerHTML = '<button type="button" class="ghost g-native"><svg viewBox="0 0 48 48" width="18" height="18" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg> ' + (window.ZadLang === 'ar' ? 'المتابعة باستخدام Google' : 'Continue with Google') + '</button>';
@@ -506,7 +512,7 @@ function initSettings() {
     if (!pkOk) return false;
     try {
       const base = await getServer();
-      const cfg = await (await fetch(base + '/auth/config')).json();
+      const cfg = await (await timedFetch(base + '/auth/config')).json();
       if (!cfg.googleClientId) return false;
       if (!window.google?.accounts) await new Promise((ok, bad) => { const sc = document.createElement('script'); sc.src = 'https://accounts.google.com/gsi/client'; sc.async = true; sc.onload = ok; sc.onerror = bad; document.head.appendChild(sc); });
       if (!window.__gsiInit) { window.__gsiInit = true; google.accounts.id.initialize({ client_id: cfg.googleClientId, ux_mode: 'popup', callback: async res => {
@@ -576,11 +582,27 @@ function repairJSON(t) {
   return out + stack.reverse().join('');
 }
 /* ---------- the app's own free server ---------- */
+// every call has a time limit until the server starts to answer, so weak internet can never leave the app waiting
+// for ever; once the answer has started it may take as long as it needs. Stopping by the user works all the way.
+async function timedFetch(url, init = {}, ms = 30_000) {
+  const c = new AbortController(), up = () => c.abort(init.signal?.reason), t = setTimeout(() => c.abort(), ms);
+  if (init.signal?.aborted) up(); else init.signal?.addEventListener('abort', up, { once: true });
+  try { return await fetch(url, { ...init, signal: c.signal }); }
+  catch (e) { throw c.signal.aborted && !init.signal?.aborted ? Object.assign(new Error('no answer in ' + Math.round(ms / 1000) + ' s'), { name: 'TimeoutError' }) : e; }
+  finally { clearTimeout(t); }
+}
+// the AI, long recordings and big uploads need minutes; everything else answers quickly or not at all
+const callLimit = path => /^\/(space\/push|share)/.test(path) ? 120_000 : /^\/(write|ask|transcribe|read-pages|youtube|playlist|link|research|watch|jobs\/[^/]+\/piece)/.test(path) ? 300_000 : 30_000;
 let serverUrl = null;
+const readServer = async signal => {
+  const j = await (await timedFetch('server.json', { cache: 'no-cache', signal }, 10_000)).json();
+  serverUrl = j.url.replace(/\/$/, ''); store.set('serverUrl', serverUrl);
+};
 async function getServer(signal) {
   if (serverUrl) return serverUrl;
-  try { const j = await (await fetch('server.json', { cache: 'no-cache', signal })).json(); serverUrl = j.url.replace(/\/$/, ''); store.set('serverUrl', serverUrl); }
-  catch { signal?.throwIfAborted(); serverUrl = store.get('serverUrl', null); }
+  // known from last time: used at once, and checked again quietly
+  if ((serverUrl = store.get('serverUrl', null))) { readServer().catch(() => {}); return serverUrl; }
+  try { await readServer(signal); } catch { signal?.throwIfAborted(); }
   if (!serverUrl) throw Object.assign(new Error('The app server is not set up yet. Finish the server steps I sent you, then try again.'), { code: 'noserver' });
   return serverUrl;
 }
@@ -598,15 +620,17 @@ async function serverFetch(path, init = {}) {
   // tell the server this app reads the AI's own stream format, so answers pass straight through
   init = { ...init, headers: { ...aiHeaders(), ...(init.headers || {}), 'x-mst-stream': 'openai' } };
   let res;
-  try { res = await fetch(base + path, init); }
+  const limit = callLimit(path);
+  try { res = await timedFetch(base + path, init, limit); }
   catch (e) {
     if (e.name === 'AbortError') throw e;
     if (navigator.onLine === false) throw Object.assign(new Error('No internet connection right now.'), { code: 'offline' });
     // one quiet second try (a weak signal often drops only one request); a stream body cannot be sent twice
-    const again = !(init.body instanceof ReadableStream);
-    if (again) { await new Promise(r => setTimeout(r, 900)); try { res = await fetch(base + path, init); } catch {} }
+    const again = !(init.body instanceof ReadableStream) && !(e.name === 'TimeoutError' && limit > 60_000);
+    if (again) { await new Promise(r => setTimeout(r, 900)); try { res = await timedFetch(base + path, init, limit); } catch {} }
     // the real reason goes to the owner's reports, so "could not reach the server" can be fixed, not guessed
     if (!res) try { window.JundReport?.problem?.('network: ' + path.split('?')[0], { err: String(e?.name || '') + ' ' + String(e?.message || '').slice(0, 120), online: navigator.onLine, base }); } catch {}
+    if (!res && e.name === 'TimeoutError') throw Object.assign(new Error(window.ZadLang === 'ar' ? 'تأخّر الخادم في الرد. حاول بعد قليل، وما أُنجز محفوظ.' : 'The server took too long to answer. Try again in a moment; what was done is kept.'), { code: 'ai_timeout' });
     if (!res) throw Object.assign(new Error(path === '/write' || path.startsWith('/ask') ? 'Could not reach Mustatar’s AI server. Try again in a moment.' : 'Could not reach Mustatar’s server. Try again in a moment.'), { code: 'ai_busy' });
   }
   if (!res.ok) {
@@ -756,7 +780,7 @@ const heardStore = (() => {
   };
 })();
 // the same recording gets the same key every time: the recorder's own session id, or the picked file's name, size and date
-const heardKey = item => item.file?._sid ? 'sid:' + item.file._sid
+const heardKey = item => item.yt ? 'yt:' + item.yt : item.file?._sid ? 'sid:' + item.file._sid
   : item.file ? `f:${item.file.name}|${item.file.size}|${item.file.lastModified || 0}` : null;
 const PIECE_SEC = 60;   // one-minute pieces for every language (whole long recordings lose sentences)
 const sleep = (ms, signal) => new Promise((res, rej) => {
@@ -849,7 +873,7 @@ async function hearFile(item, signal, onStatus) {
    itself. While the app is open it shows the progress; closed, the server finishes and the phone is told when ready. */
 let srvInfo = null;
 async function serverCan(what) {
-  if (!srvInfo) { try { srvInfo = await (await fetch(await getServer() + '/', { cache: 'no-store' })).json(); } catch { srvInfo = {}; } }
+  if (!srvInfo) { try { srvInfo = await (await timedFetch(await getServer() + '/', { cache: 'no-store' }, 10_000)).json(); } catch { srvInfo = {}; } }
   return !!srvInfo[what];
 }
 async function jobCall(method, path, body, raw) {
@@ -937,6 +961,7 @@ async function resumeServerJobs() {
   const m = srvJobs(), AR = window.ZadLang === 'ar';
   for (const [key, job] of Object.entries(m)) {
     if (pending.some(p => p.jobId === job.id || heardKey(p) === key)) continue;
+    if (window.JundAssistant?.owns?.(job.txid)) continue;   // its chat takes it
     const st = await jobCall('GET', '/jobs/' + job.id).catch(e => (e.status === 404 ? { gone: true } : null));
     if (!st) continue;
     if (st.gone || (!st.ok && st.error === 'no job')) { setSrvJob(key, null); continue; }
@@ -988,8 +1013,14 @@ async function shrinkImage(f) {
 }
 // a YouTube video, 15 minutes at a time, until the video ends (up to 4 hours)
 async function hearYouTube(item, signal, onStatus) {
-  const STEP = 900, out = [];
-  for (let w = 0; w < 16; w++) {
+  const STEP = 900, key = heardKey(item);
+  // each quarter of an hour that was heard is kept, so a closed app or a dropped connection goes on from the next one
+  let ck = await heardStore.get(key).catch(() => null);
+  if (!ck?.yt) ck = { yt: 1, at: Date.now(), w: 0, out: [], line: [] };
+  const out = ck.out; item.timeline = ck.line; item.heardKey = key;
+  if (ck.end) return out.join('\n\n');
+  if (ck.w) onStatus(window.ZadLang === 'ar' ? `يكمل من الدقيقة ${ar(ck.w * STEP / 60)}…` : `Carrying on from minute ${ck.w * STEP / 60}…`);
+  for (let w = ck.w; w < 16; w++) {
     const start = w * STEP, end = start + STEP;
     const pre = `Transcribing minutes ${ar(start / 60)}–${ar(end / 60)}`;
     onStatus(pre + '…');
@@ -1010,8 +1041,11 @@ async function hearYouTube(item, signal, onStatus) {
     }
     const ended = /\[\[END\]\]/.test(r.text);
     const t = cleanHeard(r.text);
-    if (t) { out.push(t); (item.timeline ||= []).push({ s: start, e: end, t, yt: 1 }); }
-    if (ended || (!t && w > 0)) break;
+    if (t) { out.push(t); ck.line.push({ s: start, e: end, t, yt: 1 }); }
+    const last = ended || (!t && w > 0);
+    ck.w = w + 1; ck.at = Date.now(); ck.end = last && !!out.length;
+    if (out.length) await heardStore.put(key, ck).catch(() => {});
+    if (last) break;
   }
   return out.join('\n\n');
 }
@@ -1509,7 +1543,7 @@ async function hearAll() {
       }
       const offline = false;
       p.busy = true; window.JundRecs?.started(p);
-      const st = s => { p.status = '⏳ ' + s; const li = $$('#pending li')[pending.indexOf(p)]; const el = li && $('.st', li); if (el) el.textContent = p.status; else renderPending(); };
+      const st = s => { p.status = '⏳ ' + s; window.JundRecs?.step?.(p, s); const li = $$('#pending li')[pending.indexOf(p)]; const el = li && $('.st', li); if (el) el.textContent = p.status; else renderPending(); };
       try {
         let text;
         if (p.yt) text = await hearYouTube(p, hearCtl.signal, st);
@@ -1736,7 +1770,7 @@ const linkMsg = (code, site) => {
 async function fromLink(raw) {
   const base = await getServer();
   let res;
-  try { res = await fetch(base + '/link', { method: 'POST', headers: { ...aiHeaders(), 'content-type': 'application/json' }, body: JSON.stringify({ url: raw }) }); }
+  try { res = await timedFetch(base + '/link', { method: 'POST', headers: { ...aiHeaders(), 'content-type': 'application/json' }, body: JSON.stringify({ url: raw }) }, callLimit('/link')); }
   catch { throw new Error(navigator.onLine === false ? 'No internet connection right now.' : 'Could not reach Mustatar’s server. Try again in a moment.'); }
   const type = res.headers.get('x-link-type');
   if (res.ok && type !== null) {
@@ -2260,10 +2294,13 @@ async function makeAttachmentNotes(files, onProgress, pageRanges = []) {
           // a recording or video added in the chat: heard right here, piece by piece (kept if it stops; the server
           // hears it when signed in, so it goes on with the app closed), then written as notes — no separate screen
           if (pageRanges.length) throw new Error(window.ZadLang === 'ar' ? 'تحديد الصفحات متاح لملفات PDF فقط.' : 'Page ranges are available for PDF files.');
-          heard = { media: true, file, unit: file.name.replace(/\.[^.]+$/, ''), text: '' };
-          window.JundRecs?.started(heard);
+          heard = { media: true, file, unit: file.name.replace(/\.[^.]+$/, ''), text: '', txid: file._txid || '' };
+          text = await window.JundRecs?.wordsOf?.(heard.txid) || '';   // heard already, only the notes were missing
+          if (!text) window.JundRecs?.started(heard);
+          file._txid = heard.txid;
           try {
-            if (await useServerJob(heard)) {
+            if (text) status(window.ZadLang === 'ar' ? 'سُمع من قبل' : 'Already heard');
+            else if (await useServerJob(heard)) {
               try { text = await hearOnServer(heard, controller.signal, status); }
               catch (e) { if (controller.signal.aborted || !e.early) throw e; text = await hearFile(heard, controller.signal, status); }
             } else text = await hearFile(heard, controller.signal, status);
@@ -2273,7 +2310,8 @@ async function makeAttachmentNotes(files, onProgress, pageRanges = []) {
               : ` — stopped at part ${ar(e.stoppedAt.at)} of ${ar(e.stoppedAt.of)}; everything before it is saved. Send the request again to carry on from there.`);
             window.JundRecs?.finished(heard, errText(e)); throw e;
           }
-          window.JundRecs?.finished(heard, text ? '' : 'No speech');
+          heard.text = text;
+          await window.JundRecs?.finished(heard, text ? '' : 'No speech');
           if (!text) throw new Error(window.ZadLang === 'ar' ? 'لم يُسمع كلام في هذا الملف.' : 'No speech was heard in this file.');
           if (store.get('autoCorrect', true) && navigator.onLine && text.split(/\s+/).length > 30) {
             try { const fixed = await cleanText(text, controller.signal, (i, n) => status(n > 1 ? `Correcting the text… part ${i} of ${n}` : 'Correcting the text…')); if (fixed) text = fixed; }
@@ -3218,6 +3256,9 @@ async function renderLearned() {
 // everyone moves to it once, and the classic looks stay in Settings → Theme
 if ((store.get('designV', 0) || 0) < 2) { const th = store.get('theme', ''); if (!th || /^calm/.test(th) || (store.get('designV', 0) || 0) < 1) store.set('theme', 'mustatar'); store.set('appBg', ''); store.set('designV', 2); }
 function applyTheme() {
+  dressTheme(); window.JundBg?.draw(); window.JundBg?.paintSetting();
+}
+function dressTheme() {
   const pick = store.get('theme', 'mustatar');
   if (/^mustatar/.test(pick)) {
     const night = pick === 'mustatar-night' || (pick === 'mustatar' && !matchMedia('(prefers-color-scheme: light)').matches);
@@ -3230,9 +3271,10 @@ function applyTheme() {
   delete document.documentElement.dataset.ink;
   let t = pick === 'auto' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'navy') : pick;
   // a wallpaper decides day or night so words stay readable on it
-  const wall = store.get('appBg', '');
+  const wall = pick === 'nature' ? store.get('appBg', '') || 'meadow' : store.get('appBg', '');
+  if (pick === 'nature') t = 'light';
   if (wall === 'nightsky') t = 'navy'; else if (wall === 'desert') t = 'light';
-  const glass = /^glass/.test(t) || wall === 'nightsky' || wall === 'desert';
+  const glass = /^glass/.test(t) || pick === 'nature' || wall === 'nightsky' || wall === 'desert';
   if (t === 'glass') t = 'navy'; else if (t === 'glass-light') t = 'light';
   document.documentElement.dataset.theme = t;
   if (glass) document.documentElement.dataset.glass = /^glass/.test(pick) ? 'own' : 'wall'; else delete document.documentElement.dataset.glass;
@@ -3334,7 +3376,7 @@ async function checkServer() {
   if (st) st.textContent = 'Checking…';
   try {
     const base = await getServer();
-    const j = await (await fetch(base + '/', { cache: 'no-store' })).json();
+    const j = await (await timedFetch(base + '/', { cache: 'no-store' }, 15_000)).json();
     dot.dataset.ok = j.key ? '1' : '0';
     if (st) st.textContent = j.key ? '✓ The server is running, with its free AI (' + [j.engine?.hear?.length ? 'hearing' : '', j.engine?.write?.length ? 'writing' : ''].filter(Boolean).join(' and ') + ').' : '⚠ The server runs but has no AI yet. Add GROQ_API_KEY in the GitHub secrets.';
   } catch (e) {
@@ -3465,6 +3507,7 @@ async function receiveShared() {
   if (view === 'alarm') setTimeout(() => window.JundAlarm?.open(), 600);
   if (view === 'habits') setTimeout(() => show('habits'), 0);
   if (view === 'adhkar') setTimeout(() => window.JundAdhkar?.open(), 300);
+  { const set = { morningadhkar: 'morning', eveningadhkar: 'evening', sleepadhkar: 'sleep' }[view]; if (set) setTimeout(() => window.JundAdhkar?.open(set), 300); }
   if (view === 'islam') setTimeout(() => window.JundIslam?.open(), 300);
   if (['plan', 'worship', 'tools'].includes(view)) setTimeout(() => window.JundHub?.open(view), 300);
   if (u.search) history.replaceState(null, '', location.pathname);

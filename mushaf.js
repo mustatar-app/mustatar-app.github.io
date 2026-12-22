@@ -189,6 +189,7 @@ const IC = {
   mark: '<path d="M7 3.5h10v17l-5-4-5 4z"/>', ribbon: '<path d="M7 3h10v18l-5-4.5L7 21z" fill="currentColor" stroke="none"/>', addnote: '<path d="M5 4h14v9M5 4v16h8"/><path d="M17 15v6M14 18h6"/>', dots: '<circle cx="12" cy="5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="19" r="1.6"/>', pen: '<path d="M4 20h4L19 9l-4-4L4 16z"/>', note: '<path d="M5 4h14v12l-4 4H5z"/><path d="M15 20v-4h4M9 9h6M9 13h4"/>',
   book: '<path d="M4 5.5C7 4.5 10 4.5 12 6c2-1.5 5-1.5 8-.5v13c-3-1-6-1-8 .5-2-1.5-5-1.5-8-.5z"/><path d="M12 6v13"/>', globe: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c3 3 3 14 0 17M12 3.5c-3 3-3 14 0 17"/>',
   copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/>', share: '<path d="M12 15V4M7.5 8.5L12 4l4.5 4.5"/><path d="M5 12v7h14v-7"/>',
+  moon: '<path d="M19.5 14.2A8 8 0 0 1 9.8 4.5a8 8 0 1 0 9.7 9.7z"/>',
   studio: '<rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M8 16l3-8 3 8M9 13.5h4"/>', back: '<path d="M15 6l-6 6 6 6"/>', next: '<path d="M9 6l6 6-6 6"/>',
   repeat: '<path d="M17 3l3 3-3 3"/><path d="M4 12V9a3 3 0 0 1 3-3h13M7 21l-3-3 3-3"/><path d="M20 12v3a3 3 0 0 1-3 3H4"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>',
 };
@@ -359,7 +360,7 @@ async function read(s, a) {
 }
 async function paintRead() {
   const st0 = set();
-  if (st0.mode === 'mushaf' && st0.pages !== false) return paintPages();
+  if (st0.mode === 'mushaf' && st0.pages !== false && !pagesFailed) return paintPages();
   document.body.classList.remove('q-pages');
   settle();
   const sc = screen(), st = set(), { s } = cur, [ar, lat, mean, type, n] = M.s[s - 1], vs = T[s - 1][1], mk = marks();
@@ -412,6 +413,8 @@ async function paintRead() {
 /* ---------- the printed Mushaf: page by page in the King Fahd Complex script (Madinah Mushaf 1441H, QCF4),
    turned right to left like a real copy. Each page's font is read only when that page is reached, then kept. ---------- */
 const MP = () => get('data/mushaf.json');
+let pagesFailed = false;                // the pages could not be read (offline, first time): text for this visit only
+addEventListener('online', () => { pagesFailed = false; });
 const fontsOn = new Map();
 const fontName = n => n ? 'QCF4_Hafs_' + String(n).padStart(2, '0') : 'QCF4_QBSML';
 function pageFont(n) {
@@ -436,45 +439,91 @@ let pageObs = null, pageNow = 0, pageT = 0;
 async function paintPages() {
   settle(2500);
   const sc = screen(), mp = await MP().catch(() => null);
-  if (!mp) { toast(L('The Mushaf pages need the internet the first time.', 'صفحات المصحف تحتاج الإنترنت أول مرة.')); saveSet({ pages: false }); return paintRead(); }
+  if (!mp) { toast(L('The Mushaf pages need the internet the first time — showing the text for now.', 'صفحات المصحف تحتاج الإنترنت أول مرة — يُعرض النص الآن.')); pagesFailed = true; return paintRead(); }
   const start = cur.page || await versePage(cur.s, cur.a || 1);
   document.body.classList.add('q-reading', 'q-pages');
-  const st = set();
-  sc.innerHTML = `<div class="q-bar"><button type="button" class="q-ib" id="q-back" aria-label="${L('All surahs', 'كل السور')}">${svg(A() ? IC.next : IC.back)}</button>
+  const st = set(), tips = store.get('mushafTips', 0) || 0;
+  sc.innerHTML = `<div class="mp-view bars" id="mp-view" data-paper="${esc(st.paper || 'auto')}">
+    <div class="q-bar mp-bar mp-up"><button type="button" class="q-ib" id="q-back" aria-label="${L('All surahs', 'كل السور')}">${svg(A() ? IC.next : IC.back)}</button>
       <span class="q-bar-t"><b id="mp-name"></b><small id="q-where"></small></span>
       <button type="button" class="q-ib" id="q-ribbtn" aria-label="${L('Bookmark where you are', 'ضع علامة حيث وصلت')}">${svg(IC.mark)}</button>
       <button type="button" class="q-ib" id="q-find" aria-label="${L('Search', 'بحث')}">${svg(IC.search)}</button>
-      <button type="button" class="q-ib" id="q-set" aria-label="${L('Reading settings', 'إعدادات القراءة')}">${svg(IC.gear)}</button>${modeBar(st)}</div>
-    <div class="mp-wrap" id="mp" dir="rtl" tabindex="0" aria-label="${L('Mushaf pages', 'صفحات المصحف')}">${Array.from({ length: 604 }, (_, i) => `<section class="mp-pg" data-p="${i + 1}"></section>`).join('')}</div>`;
+      <button type="button" class="q-ib" id="q-set" aria-label="${L('Reading settings', 'إعدادات القراءة')}">${svg(IC.gear)}</button></div>
+    <div class="mp-wrap" id="mp" dir="rtl" tabindex="0" aria-label="${L('Mushaf pages. Press Enter to show or hide the tools.', 'صفحات المصحف. اضغط Enter لإظهار الأدوات أو إخفائها.')}">${Array.from({ length: 604 }, (_, i) => `<section class="mp-pg" data-p="${i + 1}"></section>`).join('')}</div>
+    <div class="mp-bar mp-down">${tips < 5 ? `<p class="mp-tip">${L('Tap the page to show or hide these. While they show, tap a verse for its meaning.', 'المس الصفحة لإظهار هذه الأدوات أو إخفائها. وهي ظاهرة: المس الآية لمعناها.')}</p>` : ''}
+      <div class="mp-slide"><output id="mp-at" for="mp-range"></output><input type="range" id="mp-range" dir="rtl" min="1" max="604" step="1" value="${start}" aria-label="${L('Go to a page', 'انتقل إلى صفحة')}"></div>
+      <div class="mp-row">${modeBar(st)}<button type="button" class="q-ib" id="mp-moon" aria-label="${L('Light or dark page', 'صفحة فاتحة أو داكنة')}">${svg(IC.moon)}</button></div></div></div>`;
+  if (tips < 5) store.set('mushafTips', tips + 1);
   $('#q-back', sc).onclick = () => back();
   $('#q-find', sc).onclick = () => { document.body.classList.remove('q-pages'); view = 'list'; paint().then(() => $('#q-q')?.focus()); };
   $('#q-ribbtn', sc).onclick = () => ribbonSheet(cur.s, cur.a || 1);
   $('#q-set', sc).onclick = settings;
+  $('#mp-moon', sc).onclick = () => setPaper(paperDark() ? 'cream' : 'dark');
   wireModes(sc);
-  const wrap = $('#mp', sc);
-  // tap a word: that verse's sheet (bookmark, colour, notes, meaning, listen, share)
-  wrap.onclick = e => { const w = e.target.closest('[data-v]'); if (!w || getSelection()?.toString()) return; const [vs, va] = w.dataset.v.split(':').map(Number); verseSheet(vs, va); };
-  wrap.onkeydown = e => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); goPage(pageNow + (e.key === 'ArrowLeft' ? 1 : -1)); } };
+  const wrap = $('#mp', sc), rng = $('#mp-range', sc);
+  // sliding: a small label over the finger tells the place; the page opens when the finger is lifted
+  const at = $('#mp-at', sc);
+  rng.oninput = () => { at.classList.add('on'); pageAt(+rng.value); };
+  rng.onchange = () => { at.classList.remove('on'); goPage(+rng.value, true); };
+  rng.onblur = rng.onpointerup = rng.onpointercancel = () => setTimeout(() => at.classList.remove('on'), 300);
+  // one tap shows or hides the tools; while they show, a tap on a verse opens its sheet (bookmark, colour, notes,
+  // meaning, listen, share). Two quick taps on a verse open it at once.
+  let tap = { v: '', t: 0 };
+  const openV = v => { const [vs, va] = v.split(':').map(Number); verseSheet(vs, va); };
+  wrap.onclick = e => {
+    if (getSelection()?.toString()) return;
+    const v = e.target.closest('[data-v]')?.dataset.v || '', twice = Date.now() - tap.t < 400 ? tap.v : '', were = barsOn();
+    tap = { v: twice ? '' : v, t: Date.now() };
+    if (twice) return openV(twice);
+    if (were && v) return openV(v);
+    bars(!were);
+  };
+  wrap.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); bars(!barsOn()); } if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); goPage(pageNow + (e.key === 'ArrowLeft' ? 1 : -1)); } };
   pageObs?.disconnect();
   pageNow = 0;
-  fitWrap();
+  fitWrap(); bars(true);
   await fillPage(start);
   goPage(start, true);
+  // the tools show for a moment on opening, so everyone knows they are there; touching them keeps them
+  clearTimeout(barsT); barsT = setTimeout(() => { if (wrap.isConnected) bars(false); }, tips < 5 ? 5000 : 2500);
+  $$('.mp-bar', sc).forEach(x => ['pointerdown', 'focusin'].forEach(k => x.addEventListener(k, () => clearTimeout(barsT))));
   // watching which page is in view starts only now, so the pages before the one opened are not read for nothing
   pageObs = new IntersectionObserver(es => es.forEach(en => { if (en.isIntersecting && en.intersectionRatio > 0.6) pageShown(+en.target.dataset.p); }), { root: wrap, threshold: [0.6] });
   requestAnimationFrame(() => $$('.mp-pg', wrap).forEach(x => pageObs.observe(x)));
   if (cur.a && cur.a > 1 && cur.flash !== false) flashVerse(cur.s, cur.a);
   wrap.focus({ preventScroll: true });
 }
+/* the page fills the whole screen; the tools float above and below it. When they show, the page steps back a little
+   between them, so nothing on it is covered and every verse can be reached. */
+let barsT = 0;
+const barsOn = () => !!$('#mp-view.bars');
+function bars(on) {
+  const v = $('#mp-view'), w = $('#mp'); if (!v || !w) return;
+  clearTimeout(barsT);
+  v.classList.toggle('bars', on);
+  $$('.mp-bar', v).forEach(x => { x.inert = !on; });
+  if (!on && document.activeElement !== w) w.focus({ preventScroll: true });
+  const up = $('.mp-up', v).offsetHeight + 8, H = w.offsetHeight || innerHeight, room = H - up - $('.mp-down', v).offsetHeight - 8;
+  w.style.transform = on ? `translateY(${up}px) scale(${Math.max(.4, room / H).toFixed(4)})` : '';
+}
+const paperDark = () => { const p = set().paper || 'auto'; return p === 'dark' || (p === 'auto' && document.documentElement.dataset.theme !== 'light'); };
+function setPaper(p) { saveSet({ paper: p }); const v = $('#mp-view'); if (v) v.dataset.paper = p; }
+async function pageAt(p) {
+  const o = $('#mp-at'); if (!o) return;
+  const f = firstVerse((await MP()).pages[p - 1]);
+  o.textContent = `${sName(f.s)} · ${L('Juz', 'الجزء')} ${N(M.juz[gi(f.s, f.a)])} · ${L('page', 'صفحة')} ${N(p)}`;
+}
 function goPage(p, now) {
   p = Math.max(1, Math.min(604, p));
   const el = $(`#mp .mp-pg[data-p="${p}"]`); if (!el) return;
   el.scrollIntoView({ inline: 'center', block: 'nearest', behavior: now ? 'instant' : 'smooth' });
-  if (now) pageShown(p);
+  if (now) pageShown(p, true);
 }
-async function pageShown(p) {
+async function pageShown(p, jumped) {
   if (p === pageNow) return;
+  if (pageNow && !jumped) bars(false);   // turning the page: back to reading
   pageNow = p;
+  const rg = $('#mp-range'); if (rg) rg.value = p;
   for (const q of [p, p + 1, p - 1, p + 2]) if (q >= 1 && q <= 604) fillPage(q);
   const mp = await MP(), f = firstVerse(mp.pages[p - 1]), k = gi(f.s, f.a);
   $('#mp-name') && ($('#mp-name').textContent = sName(f.s));
@@ -521,7 +570,8 @@ function fitPage(el) {
   const cs = getComputedStyle(box), W = box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), H = box.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom), n = 15;
   let fs = Math.min(H / n / 1.55, W / 15);
   box.style.fontSize = fs + 'px';
-  const natural = ln => [...ln.children].reduce((w, c) => w + c.getBoundingClientRect().width, 0);
+  const z = box.offsetWidth ? box.getBoundingClientRect().width / box.offsetWidth || 1 : 1;   // smaller while the tools show
+  const natural = ln => [...ln.children].reduce((w, c) => w + c.getBoundingClientRect().width, 0) / z;
   const lns = $$('.mp-ln:not(.mp-h):not(.mp-b)', box);
   const widest = Math.max(1, ...lns.map(natural));
   if (widest > W * 0.995 || widest < W * 0.9) { fs = Math.min(fs * (W * 0.985) / widest, H / n / 1.35); box.style.fontSize = fs + 'px'; }
@@ -538,9 +588,10 @@ function markPageRibbons(el) {
 function flashVerse(s, a) {
   setTimeout(() => { const ws = $$(`#mp [data-v="${s}:${a}"]`); ws.forEach(x => x.classList.add('qa-flash')); setTimeout(() => ws.forEach(x => x.classList.remove('qa-flash')), 1600); }, 350);
 }
-// the pages take all the height under the top bar (the bar is taller when the reading modes wrap)
-function fitWrap() { const w = $('#mp'); if (w) w.style.height = Math.max(320, innerHeight - w.getBoundingClientRect().top - (document.body.classList.contains('q-playing') ? 76 : 0)) + 'px'; }
-addEventListener('resize', () => { if (!document.body.classList.contains('q-pages')) return; fitWrap(); $$('#mp .mp-pg.full').forEach(fitPage); if (pageNow) goPage(pageNow, true); });
+// the pages take the whole screen, down to the player when something is playing
+function fitWrap() { const v = $('#mp-view'); if (v) v.style.height = Math.max(240, innerHeight - (document.body.classList.contains('q-playing') ? 84 : 0)) + 'px'; }
+function refitPages() { if (!document.body.classList.contains('q-pages') || !$('#mp-view')) return; fitWrap(); bars(barsOn()); $$('#mp .mp-pg.full').forEach(fitPage); if (pageNow) goPage(pageNow, true); }
+addEventListener('resize', refitPages);
 function topVerse() {
   if (document.body.classList.contains('q-pages')) return cur?.a || 1;
   const top = ($('.q-bar')?.getBoundingClientRect().bottom || 60) + 8;
@@ -854,6 +905,7 @@ function settings() {
     <div class="q-set-row"><span>${L('Text size', 'حجم الخط')}</span><span class="q-size"><button type="button" class="az-tb" data-sz="-1">A−</button><b id="q-sz">${N(Math.round(st.size * 100))}%</b><button type="button" class="az-tb" data-sz="1">A+</button></span></div>
     <div class="q-set-row q-ls-col"><span>${L('How to read', 'طريقة القراءة')}</span><span class="q-chips">${MODES().map(([k, t]) => `<button type="button" data-sm="${k}" class="${st.mode === k ? 'on' : ''}">${t}</button>`).join('')}</span></div>
     <label class="q-set-row"><span>${L('Mushaf as printed pages (turn right to left)', 'المصحف صفحات كالمطبوع (تقليب من اليمين)')}</span><input type="checkbox" id="q-set-pages" ${st.pages !== false ? 'checked' : ''}></label>
+    ${st.pages !== false ? `<div class="q-set-row q-ls-col"><span>${L('Colour of the page', 'لون الصفحة')}</span><span class="q-chips">${[['auto', L('Same as the app', 'كالتطبيق')], ['cream', L('Cream', 'كريمي')], ['white', L('White', 'أبيض')], ['dark', L('Dark', 'داكن')]].map(([k, t]) => `<button type="button" data-paper-set="${k}" class="${(st.paper || 'auto') === k ? 'on' : ''}">${t}</button>`).join('')}</span></div>` : ''}
     <label class="q-set-row"><span>${L('Translation language', 'لغة الترجمة')}</span><select id="q-set-tr">${TR.map(([c, n, by]) => `<option value="${c}" ${c === st.tr ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
     <label class="q-set-row"><span>${L('Transliteration (Latin letters)', 'النطق بالحروف اللاتينية')}</span><input type="checkbox" id="q-set-tl" ${st.tl ? 'checked' : ''}></label>
     <label class="q-set-row"><span>${L('Reciter', 'القارئ')}</span><select id="q-set-rec">${RECITERS.map(([k, ar, en]) => `<option value="${k}" ${k === st.rec ? 'selected' : ''}>${A() ? ar : en}</option>`).join('')}</select></label>
@@ -868,6 +920,7 @@ function settings() {
   $$('[data-sz]', d).forEach(b => b.onclick = () => { const v = Math.max(0.7, Math.min(2.2, Math.round((set().size + 0.1 * +b.dataset.sz) * 10) / 10)); saveSet({ size: v }); $('#q-sz', d).textContent = N(Math.round(v * 100)) + '%'; screen().style.setProperty('--q-size', v.toFixed(2)); });
   $('#q-set-tr', d).onchange = e => { saveSet({ tr: e.target.value, mode: 'tr' }); d.close(); done(); };
   $$('[data-sm]', d).forEach(b => b.onclick = () => { d.close(); setMode(b.dataset.sm); });
+  $$('[data-paper-set]', d).forEach(b => b.onclick = () => { setPaper(b.dataset.paperSet); $$('[data-paper-set]', d).forEach(x => x.classList.toggle('on', x === b)); });
   $('#q-set-tl', d).onchange = e => { saveSet({ tl: e.target.checked }); done(); };
   $('#q-set-pages', d).onchange = e => { saveSet({ pages: e.target.checked }); if (view === 'read' && cur) { cur = { s: cur.s, a: cur.a, flash: false }; paintRead(); } };
   $('#q-set-rec', d).onchange = e => { saveSet({ rec: e.target.value }); if (player.on) player.play(); };
@@ -922,7 +975,7 @@ const player = {
   },
   skip(d) { if (!this.on) return; let { s, a } = this; a += d; if (a < 1) { if (s === 1) a = 1; else { s--; a = M.s[s - 1][4]; } } else if (a > M.s[s - 1][4]) { if (s === 114) return; s++; a = 1; } this.basmala = false; this.left = this.reps(this.r?.rep); if (s !== this.s) this.r = { ...this.r, from: 1, to: M.s[s - 1][4] }; const ns = s !== this.s; this.s = s; this.a = a; if (ns && view === 'read' && isOpen()) { cur = { s, a }; paintRead(); } this.play(); },
   toggle() { if (!this.el) return; if (this.el.paused) this.el.play().catch(() => {}); else this.el.pause(); this.paintBar(); },
-  stop() { this.on = false; if (this.el) { this.el.pause(); this.el.removeAttribute('src'); } this.bar?.remove(); this.bar = null; $$('.qa-play').forEach(x => x.classList.remove('qa-play')); document.body.classList.remove('q-playing'); },
+  stop() { this.on = false; if (this.el) { this.el.pause(); this.el.removeAttribute('src'); } this.bar?.remove(); this.bar = null; $$('.qa-play').forEach(x => x.classList.remove('qa-play')); document.body.classList.remove('q-playing'); refitPages(); },
   mark(scroll) {
     $$('.qa-play').forEach(x => x.classList.remove('qa-play'));
     if (view === 'read' && isOpen() && document.body.classList.contains('q-pages')) {
@@ -935,7 +988,7 @@ const player = {
     el.classList.add('qa-play'); if (scroll) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
   },
   paintBar() {
-    if (!this.bar) { this.bar = document.createElement('div'); this.bar.className = 'q-player'; this.bar.setAttribute('data-noi18n', ''); document.body.appendChild(this.bar); document.body.classList.add('q-playing'); }
+    if (!this.bar) { this.bar = document.createElement('div'); this.bar.className = 'q-player'; this.bar.setAttribute('data-noi18n', ''); document.body.appendChild(this.bar); document.body.classList.add('q-playing'); refitPages(); }
     const R = RECITERS.find(r => r[0] === set().rec) || RECITERS[0], paused = this.el?.paused && this.el?.currentTime > 0;
     this.bar.dir = A() ? 'rtl' : 'ltr';
     this.bar.innerHTML = `<button type="button" class="q-ib" data-p="stop" aria-label="${L('Stop', 'إيقاف')}">${svg(IC.stop, 16)}</button>
@@ -950,7 +1003,12 @@ const player = {
 
 /* ---------- open, back, sync ---------- */
 function open(s, a, mode) { screen(); if (mode) saveSet({ mode }); if (s) return read(s, a); view = 'list'; cur = null; J.show('quran'); paint(); scrollTo(0, 0); }
-addEventListener('mustatar-screen', () => { document.body.classList.toggle('q-reading', isOpen() && view === 'read'); });
+addEventListener('mustatar-screen', () => {
+  const reading = isOpen() && view === 'read';
+  document.body.classList.toggle('q-reading', reading);
+  // the page view locks the screen's scrolling; leaving the Quran by a tab, a notification or the menu must unlock it
+  if (!reading || !$('#mp')) document.body.classList.remove('q-pages');
+});
 // bookmarks and the reading place saved by other phones (already brought down by the app's sync)
 function loadCloud() {
   try {

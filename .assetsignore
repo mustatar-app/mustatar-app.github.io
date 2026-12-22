@@ -10,3 +10,4 @@ site
 tests
 node_modules
 *.md
+docs

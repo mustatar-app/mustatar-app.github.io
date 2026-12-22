@@ -1,0 +1,22 @@
+# Decisions
+
+Newest first. One line each: date, what, why.
+
+| Date | Decision | Why |
+|---|---|---|
+| 2026-12-22 | The Quran page is the whole screen. One tap shows or hides the tools; while they show the page steps back so nothing is covered, and only then a tap on a verse opens it (or two quick taps). Page colour: like the app, cream, white, dark | "It hides a lot of things, I can't read under the tab". A finger resting on the page must not open a verse, so no press-and-hold (outside review) |
+| 2026-12-22 | The one-tap download of all Mushaf pages waits for the King Fahd Complex's written permission | Its font notice asks for express written approval to reproduce the fonts |
+| 2026-12-22 | The app opens from the copy on the phone, at once; a new version is fetched whole in the background and takes over at a calm moment. Every release needs a new CACHE number (checked automatically) | On weak internet it waited for every one of 70 files |
+| 2026-12-22 | Prayer times are worked out on the phone (adhan, MIT licence, 15 KB). Saudi Arabia: Umm al-Qura, nothing fetched. Elsewhere the local authority's online timetable comes first, and its rule is used offline | Without internet at the start of a month there were no times and no reminders |
+| 2026-12-22 | One true record of all work (recordings, files, YouTube) lives in the recordings store; the assistant answers about progress only from it and never promises to write later | It said "in progress" about a job that had failed |
+| 2026-12-22 | Decoration is real nature only: greenery, rain, breeze, water, open sky. No lanterns, candles, crescents or mosque drawings as ornament, in the app, the Studio, the widgets and the store pictures | The owner: these are not Islamic, only decoration; he wants the calm of real nature |
+| 2026-12-22 | Reopening the app within 2 hours continues the same chat; later it opens a fresh page with a "Continue the chat" row for a day | People felt the app forgot their work. Replaces "always a new chat" |
+| 2026-12-22 | The Mushaf pages are never switched off because of one failed download | A single offline moment changed the setting for good |
+| 2026-12-22 | Every call to the server has a time limit: 30 s, 2 min for sending notes, 5 min for AI and sound | On weak internet the app waited for ever |
+| 2026-12-22 | "Start of the Hijri year" / «بداية السنة الهجرية», not "Islamic New Year" | The owner's wording: it is a date, not a celebration |
+| 2026-12-22 | The repository stays public | Free checks and hosting; it holds no keys. A private one would pass the free minutes |
+| 2026-12-22 | Order of work: safety and quick fixes, prayer times and offline Quran, one place for all jobs, new Notes and menus, Google Play, then iPhone | The final plan agreed after an outside review |
+| 2026-12-22 | iPhone: the same app in a Capacitor shell with native widgets and alarms, after Google Play | One code base; a bare website shell is refused by Apple |
+| 2026-12-05 | Five tabs: Today, Notes, Plan, Worship (optional), Me | Too many entries before |
+| 2026-12-05 | The sound of a recording stays on the phone 7 days after its notes, 30 days if it never became notes | So a person can listen again |
+| 2026-12-05 | Free AI first (Groq, Cloudflare); Claude only when the server allows it, within a daily limit | Cost |

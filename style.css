@@ -2150,7 +2150,8 @@ body.sr-open { overflow: hidden; }
 .cc-li { display: grid; grid-template-columns: 22px 1fr; gap: 2px 8px; align-items: start; padding: 8px 10px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font: inherit; text-align: start; }
 .cc-li span { font-weight: 700; } .cc-li.done span { color: #3FBF7F; } .cc-li.not span { color: #E5484D; } .cc-li.part span { color: #E0A43A; }
 .cc-li small { grid-column: 2; color: var(--ink-2); font-size: .8rem; }
-.hs-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; margin-top: 6px; }
+.hs-grid { display: grid; grid-template-columns: 1fr; gap: 2px 12px; margin-top: 6px; }   /* one under the other: two columns pushed the arrows off a phone's screen */
+@media (min-width: 720px) { .hs-grid { grid-template-columns: 1fr 1fr; } }
 .hb-fold { margin-top: 0; }
 .hb-body { margin-top: 10px; }
 .hb-body .link { margin-top: 8px; }
@@ -2538,10 +2539,14 @@ body:not(.as-talking) #top-new, body:not(.on-home) #top-new { display: none !imp
 /* boxes: flat paper cards with a thin rule, like index cards — no glow, no gradients */
 :root[data-ink] .card, :root[data-ink] .hm-card, :root[data-ink] .pt-card, :root[data-ink] .ov-card, :root[data-ink] .az-card,
 :root[data-ink] .az-tile, :root[data-ink] .is-tile, :root[data-ink] .is-link, :root[data-ink] .is-ev, :root[data-ink] .px-big,
-:root[data-ink] .lib-item, :root[data-ink] .rs-row, :root[data-ink] .tl-fold, :root[data-ink] .az-home, :root[data-ink] .kp-card {
+:root[data-ink] .lib-item, :root[data-ink] .rs-row, :root[data-ink] .tl-fold, :root[data-ink] .az-home {
   background: var(--surface) !important; border: 1px solid var(--line) !important; box-shadow: none !important; border-radius: 16px;
 }
+/* only the colour is set here, so a note keeps its background picture */
+:root[data-ink] .kp-card:not([data-c]), :root[data-ink] .kp-card[data-c=""] { background-color: var(--surface) !important; border: 1px solid var(--line) !important; box-shadow: none !important; border-radius: 16px; }
 :root[data-ink] .ov-card { border-style: solid !important; }
+/* a coloured note keeps its colour in every theme (the theme only sets the plain cards) */
+:root[data-ink] .kp-card[data-c]:not([data-c=""]) { background-color: var(--kc) !important; border: 1px solid color-mix(in srgb, var(--kc) 70%, var(--line)) !important; box-shadow: none !important; border-radius: 16px; }
 
 /* lists (Me, the + sheet): rows on the page with rules between them */
 :root[data-ink] .mx-group { background: transparent !important; border: 0 !important; border-radius: 0; box-shadow: none !important; }
@@ -2928,12 +2933,36 @@ body.nav2.on-home .toast { bottom: calc(170px + env(safe-area-inset-bottom, 0px)
 
 /* ---------- the printed Mushaf, page by page (King Fahd Complex script), turned right to left ---------- */
 body.q-pages { overflow: hidden; }
-.mp-wrap { display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; height: calc(100dvh - 120px); outline: none; width: 100vw; margin-inline: calc(50% - 50vw); }
+/* the page is the whole screen; its colours are its own (cream, white or dark), and the tools take them too */
+.mp-view { --bg: #FFFDF5; --surface: #F4EEDC; --ink: #141414; --ink-2: #6A6455; --line: #E2D9C2; --q-s: #B07A1E; position: fixed; inset: 0 0 auto; height: 100dvh; z-index: 40; overflow: hidden; background: var(--bg); color: var(--ink); transition: background-color .22s; }
+.mp-view[data-paper="white"] { --bg: #FFFFFF; --surface: #F1F2F4; --ink-2: #5F6368; --line: #E3E5E8; }
+.mp-view[data-paper="dark"], :root:not([data-theme="light"]) .mp-view[data-paper="auto"] { --bg: #15161A; --surface: #22242B; --ink: #ECE6D6; --ink-2: #A8A294; --line: #33353D; --q-s: #E0AE5A; }
+.mp-view.bars { background: color-mix(in srgb, var(--bg) 88%, #000); }
+.mp-wrap { display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; height: 100%; width: 100%; outline: none !important; transform-origin: top center; transition: transform .22s ease; }
 .mp-wrap::-webkit-scrollbar { display: none; }
-.mp-pg { flex: 0 0 100vw; height: 100%; scroll-snap-align: center; scroll-snap-stop: always; display: flex; align-items: stretch; justify-content: center; padding: 4px 8px 10px; box-sizing: border-box; }
-.mp-in { width: min(100%, 560px); display: flex; flex-direction: column; background: #FFFDF5; color: #141414; border: 1px solid color-mix(in srgb, var(--q-s) 40%, #d8cfb8); border-radius: 8px; box-shadow: 0 6px 22px rgb(0 0 0 / .12), inset 0 0 0 3px #FFFDF5, inset 0 0 0 4px color-mix(in srgb, var(--q-s) 30%, transparent); padding: 8px 14px 4px; box-sizing: border-box; }
-:root[data-ink="night"] .mp-in, :root[data-theme="dark"] .mp-in { background: #15161A; color: #ECE6D6; border-color: #3a3428; box-shadow: 0 6px 22px rgb(0 0 0 / .4), inset 0 0 0 3px #15161A, inset 0 0 0 4px #3a3428; }
-.mp-top { display: flex; justify-content: space-between; direction: rtl; font-size: .72rem; color: color-mix(in srgb, currentColor 55%, transparent); padding: 0 2px 4px; border-bottom: 1px solid color-mix(in srgb, var(--q-s) 30%, transparent); font-family: 'Amiri', serif; }
+.mp-pg { flex: 0 0 100%; height: 100%; scroll-snap-align: center; scroll-snap-stop: always; display: flex; align-items: stretch; justify-content: center; box-sizing: border-box; background: var(--bg); }
+.mp-in { width: min(100%, max(560px, 64dvh)); display: flex; flex-direction: column; padding: calc(10px + env(safe-area-inset-top, 0px)) 12px calc(8px + env(safe-area-inset-bottom, 0px)); box-sizing: border-box; }
+.bars .mp-pg { border-radius: 18px; }
+.mp-bar { position: absolute; inset-inline: 0; z-index: 2; margin: 0; background: var(--bg); color: var(--ink); visibility: hidden; opacity: 0; transition: transform .22s ease, opacity .18s, visibility 0s .22s; }
+.mp-up { top: 0; padding: calc(6px + env(safe-area-inset-top, 0px)) 8px 6px; transform: translateY(-100%); border-bottom: 1px solid var(--line); backdrop-filter: none; -webkit-backdrop-filter: none; flex-wrap: nowrap; }
+.mp-down { bottom: 0; padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px)); transform: translateY(100%); border-top: 1px solid var(--line); }
+.bars .mp-bar { visibility: visible; opacity: 1; transform: none; transition: transform .22s ease, opacity .18s; }
+.mp-tip { margin: 0 0 8px; text-align: center; font-size: .8rem; line-height: 1.5; color: var(--ink-2); }
+.mp-slide { position: relative; }
+#mp-at { position: absolute; left: 50%; bottom: calc(100% + 26px); transform: translateX(-50%); padding: 8px 16px; border-radius: 999px; background: var(--ink); color: var(--bg); font-size: .92rem; font-weight: 600; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .15s; }
+#mp-at.on { opacity: 1; }
+.mp-slide input { width: 100%; height: 36px; margin: 0; padding: 0; background: transparent; accent-color: var(--q-s) !important; }
+.mp-row { display: flex; align-items: center; gap: 8px; }
+.mp-row .q-modes { flex: 1; padding: 4px 0 0; justify-content: center; }
+.mp-row .q-ib { border: 1px solid var(--line); border-radius: 50%; }
+/* a phone lying on its side: the page takes the width and slides up and down */
+@media (max-height: 520px) and (orientation: landscape) {
+  .mp-pg { overflow-y: auto; align-items: flex-start; }
+  .mp-in { width: min(100%, 680px); min-height: calc(min(100vw, 680px) * 1.5); }
+  .mp-tip { display: none; } .mp-down { display: flex; align-items: center; gap: 14px; } .mp-slide { flex: 1; } .mp-row { flex: none; }
+}
+@media (prefers-reduced-motion: reduce) { .mp-wrap, .mp-bar, .bars .mp-bar { transition: none; } }
+.mp-top { display: flex; justify-content: space-between; direction: rtl; font-size: .8rem; color: var(--ink-2); padding: 0 2px 4px; border-bottom: 1px solid color-mix(in srgb, var(--q-s) 30%, transparent); font-family: 'Amiri', serif; }
 .mp-lines { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: space-between; padding: 6px 0 4px; }
 .mp-lines.mp-open { justify-content: center; gap: .55em; padding-inline: 9%; }
 .mp-ln { display: flex; justify-content: space-between; align-items: center; white-space: nowrap; line-height: 1.45; direction: rtl; }
@@ -2942,6 +2971,59 @@ body.q-pages { overflow: hidden; }
 .mp-h { color: color-mix(in srgb, var(--q-s) 75%, currentColor); font-size: 1.12em; }
 .mp-ln span { cursor: pointer; border-radius: 4px; }
 .mp-ln .mp-q { color: var(--q-s); }
-.mp-foot { text-align: center; font-size: .74rem; color: color-mix(in srgb, currentColor 55%, transparent); padding-top: 2px; }
+.mp-foot { text-align: center; font-size: .8rem; color: var(--ink-2); padding-top: 2px; }
 .mp-rib { width: 0; display: inline-block; position: relative; }
 .mp-rib svg { position: absolute; top: -.9em; inset-inline-start: -.35em; }
+
+/* ---------- Today: the chat you were in, one tap away ---------- */
+.as-goon { display: flex; align-items: center; gap: 10px; width: 100%; margin: 0 0 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); color: var(--ink); font: inherit; text-align: start; }
+.as-goon[hidden], #screen-assistant.talking .as-goon { display: none; }
+.as-goon b { flex: none; font-size: .86rem; font-weight: 600; }
+.as-goon span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: .86rem; }
+.as-goon i { flex: none; font-style: normal; color: var(--muted); }
+[dir="rtl"] .as-goon i { transform: scaleX(-1); }
+#screen-assistant.resting .as-log { display: none; }
+.as-carry { margin-top: 10px; }
+
+/* ---------- nature: greenery, rain, breeze, water, open sky (bg.js) ---------- */
+/* (:root three times: this must win over the colours that each theme sets on its cards)
+   on a note the picture stands at the foot, in its own room, so words never sit on it */
+:root:root:root .kp-card[style*="--pic"] { background-image: linear-gradient(transparent, var(--pic-dim, transparent) 45%), var(--pic) !important; background-repeat: no-repeat !important; background-position: bottom !important; background-size: 100% 96px !important; padding-bottom: 104px; }
+:root:root:root .kp-ed[style*="--pic"] { background-image: linear-gradient(transparent, var(--pic-dim, transparent) 45%), var(--pic) !important; background-repeat: no-repeat !important; background-position: bottom !important; background-size: 100% 230px !important; }
+.kp-ed[style*="--pic"] .kp-ed-body { padding-bottom: 190px; -webkit-mask-image: linear-gradient(#000 calc(100% - 190px), transparent calc(100% - 130px)); mask-image: linear-gradient(#000 calc(100% - 190px), transparent calc(100% - 130px)); }
+.kp-ed[style*="--pic"] .kp-ed-bot { background: color-mix(in srgb, var(--kc, var(--surface)) 88%, transparent); border-top: 0; }
+/* the keyboard is open: all the room goes to the words */
+@media (max-height: 560px) {
+  :root:root:root .kp-ed[style*="--pic"] { background-size: 100% 0 !important; }
+  .kp-ed[style*="--pic"] .kp-ed-body { padding-bottom: 20px; -webkit-mask-image: none; mask-image: none; }
+}
+:root:not([data-theme="light"]) { --pic-dim: rgb(8 12 24 / .38); }   /* softer at night */
+.bg-sw.nat { width: 58px; height: 84px; border-radius: 14px; background-size: cover; background-position: bottom; }
+.kp-bgs:has(.nat) { display: grid; grid-template-columns: repeat(4, 58px); justify-content: center; align-items: center; justify-items: center; gap: 10px; }
+/* behind the whole app: the picture breathes, slowly in and slowly out */
+:root[data-nature] #app-bg-layer { opacity: 1; overflow: hidden; }
+#app-bg-layer b { position: absolute; inset: -2%; background-size: cover; background-position: bottom; animation: nat-breath 11s ease-in-out infinite alternate; }
+#app-bg-layer::after { content: none; }
+:root[data-nature] #app-bg-layer::after { content: ''; position: absolute; inset: 0; background: #F6F8F2; opacity: .78; transition: opacity .6s; }
+:root[data-nature] body.on-home:has(#screen-assistant:not(.talking)) #app-bg-layer::after { opacity: .12; }
+@keyframes nat-breath { from { transform: scale(1); } to { transform: scale(1.035); } }
+/* rain: two sheets, the far one slower and finer */
+.bl-rain { position: absolute; inset: -300px 0 0; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='300'%3E%3Cg stroke='%23fff' stroke-width='1.1' stroke-linecap='round'%3E%3Cpath d='M20 10l-4 24M74 60l-4 26M130 20l-3 20M190 84l-4 24M46 140l-4 26M108 170l-3 22M168 190l-4 28M210 150l-3 18M30 230l-4 24M92 250l-4 26M150 262l-3 20'/%3E%3C/g%3E%3C/svg%3E"); opacity: .55; animation: nat-rain .95s linear infinite; }
+.bl-rain.far { background-size: 130px 178px; opacity: .35; animation: nat-rain-far 1.05s linear infinite; }
+@keyframes nat-rain { to { transform: translate3d(0, 300px, 0); } }
+@keyframes nat-rain-far { to { transform: translate3d(0, 178px, 0); } }
+/* leaves on the breeze: each takes its own way and its own time */
+.bl-leaf { position: absolute; left: -40px; top: var(--y, 20%); width: 20px; height: 13px; background: #7DB46C; border-radius: 0 100% 0 100%; opacity: 0; animation: nat-leaf var(--s, 16s) linear var(--w, 0s) infinite; }
+.bl-leaf:nth-of-type(2) { --y: 34%; --s: 21s; --w: -6s; width: 14px; height: 9px; background: #A8C95F; } .bl-leaf:nth-of-type(3) { --y: 12%; --s: 18s; --w: -11s; width: 16px; height: 10px; background: #5E9E5B; }
+.bl-leaf:nth-of-type(4) { --y: 46%; --s: 24s; --w: -15s; width: 12px; height: 8px; background: #C9D27A; } .bl-leaf:nth-of-type(5) { --y: 26%; --s: 19s; --w: -3s; } .bl-leaf:nth-of-type(6) { --y: 55%; --s: 26s; --w: -19s; width: 15px; height: 10px; background: #A8C95F; }
+@keyframes nat-leaf {
+  0% { transform: translate3d(0, 0, 0) rotate(0); opacity: 0; } 8% { opacity: .9; }
+  30% { transform: translate3d(34vw, 5vh, 0) rotate(140deg); } 55% { transform: translate3d(62vw, -3vh, 0) rotate(250deg); }
+  80% { transform: translate3d(90vw, 7vh, 0) rotate(400deg); opacity: .9; } 100% { transform: translate3d(120vw, 4vh, 0) rotate(520deg); opacity: 0; }
+}
+.bl-mist { position: absolute; left: -60%; right: -60%; top: 52%; height: 22%; background: radial-gradient(closest-side, rgb(255 255 255 / .6), transparent) 0 0 / 50% 100%; animation: nat-mist 38s ease-in-out infinite alternate; }
+@keyframes nat-mist { from { transform: translate3d(-12%, 0, 0); } to { transform: translate3d(14%, -8%, 0); } }
+/* the cards are nearly solid here and do not blur the picture: words stay clear, and the phone stays cool */
+:root[data-nature][data-glass] :is(.card, .hm-card, .pt-card, .ov-card, .tl-fold, .lb-card:not([data-c]), .lb-card[data-c=""], .kp-card[data-c=""], .mx-group, .pl-line, .settings-sec, .ci-card, .as-dock .as-input, .dr-panel, .tabbar) { background-color: color-mix(in srgb, var(--surface) 90%, transparent) !important; -webkit-backdrop-filter: none; backdrop-filter: none; }
+:root:root:root[data-nature][data-glass] .tabbar { background-color: color-mix(in srgb, var(--surface) 97%, transparent) !important; }
+@media (prefers-reduced-motion: reduce) { #app-bg-layer b, #app-bg-layer i { animation: none; } .bl-leaf { display: none; } }

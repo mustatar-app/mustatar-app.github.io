@@ -10,25 +10,29 @@ const pad = n => String(n).padStart(2, '0');
 const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
-let log = store.get('assistantLog', []).map(message => message.working ? {
-  ...message, working: false,
-  text: window.ZadLang === 'ar' ? 'توقّف الطلب قبل أن يكتمل.' : 'This request was interrupted before it finished.',
-} : message);
+// an answer that was still being worked on when the app closed: it says so, and offers to carry on
+const wake = m => m.working ? {
+  ...m, working: false, interrupted: true,
+  text: m.txids?.length
+    ? (window.ZadLang === 'ar' ? 'توقّف العمل عند إغلاق التطبيق. ما سُمع محفوظ.' : 'This stopped when the app closed. What was already heard is saved.')
+    : (window.ZadLang === 'ar' ? 'أُغلق التطبيق قبل أن يكتمل الرد.' : 'The app closed before this was finished.'),
+} : m;
+let log = store.get('assistantLog', []).map(wake);
 let chatId = store.get('chatId') || ('c' + Date.now().toString(36));
 // past conversations, newest first: [{ id, title, t, log }]
 const chats = () => store.get('chats', []);
-function saveChat() {
+function saveChat(when = Date.now()) {
   if (!log.length) return;
   const prev = chats().find(c => c.id === chatId), all = chats().filter(c => c.id !== chatId);
   const first = log.find(m => m.who === 'me')?.text || 'Chat';
   // the one-line summary stays while the chat is unchanged
   const summary = prev?.summary && (prev.log || []).length === Math.min(60, log.length) ? prev.summary : undefined;
-  all.unshift({ id: chatId, title: first.replace(/^📎[^\n]*\n/, '📎 ').slice(0, 60), t: summary ? prev.t : Date.now(), log: log.slice(-60), ...(summary ? { summary } : {}), ...(scope.length ? { scope } : {}) });
+  all.unshift({ id: chatId, title: first.replace(/^📎[^\n]*\n/, '📎 ').slice(0, 60), t: summary ? prev.t : when, log: log.slice(-60), ...(summary ? { summary } : {}), ...(scope.length ? { scope } : {}) });
   store.set('chats', all.slice(0, 50));
 }
 // notes picked in My notes for this chat (Ask about them / Quiz me): the answers come from these
 let scope = [];
-function newChat() { if (busy) return; const was = chatId; saveChat(); chatId = 'c' + Date.now().toString(36); store.set('chatId', chatId); log = []; scope = []; persist(); if (built) render(); summarize(was); }
+function newChat() { if (busy) return; resting = false; const was = chatId; saveChat(); chatId = 'c' + Date.now().toString(36); store.set('chatId', chatId); log = []; scope = []; persist(); if (built) render(); summarize(was); }
 function scopeChip() {
   const box = $('#as-scope'); if (!box) return;
   box.hidden = !scope.length;
@@ -59,17 +63,27 @@ async function summarize(id) {
     store.set('chats', chats().map(x => x.id === id ? { ...x, summary: sum } : x));
   } catch {}
 }
-// every time the app opens it starts on a new, empty chat, like Claude; the last one is kept in the ☰ list
+// Today's page while an answer is still being worked on: the chat stays, one tap away
+let resting = false;
+function rest() { if (busy) { resting = true; if (built) render(); } else newChat(); }
+// the app opened again: within two hours the same chat goes on; later it starts fresh, and the last chat is
+// one tap away on Today for a day (and always in the ☰ list)
+const SAME_CHAT = 2 * 3600e3;
 (() => {
   if (!log.length) return;
-  const was = chatId; saveChat();
+  const last = chats().find(c => c.id === chatId);
+  // a chat kept by an older version may not be in the list yet: its last message tells when it was
+  const at = last?.t || log[log.length - 1].t || 0;
+  if (!last) saveChat(at);
+  if (Date.now() - at < SAME_CHAT) { scope = last?.scope || []; return; }
+  const was = chatId;
   chatId = 'c' + Date.now().toString(36); store.set('chatId', chatId); log = []; store.set('assistantLog', []);
   setTimeout(() => summarize(was), 4000);
 })();
 function openChat(id) {
   if (busy) return;
   const c = chats().find(x => x.id === id); if (!c) return;
-  const was = chatId; saveChat(); if (was !== id) summarize(was); chatId = c.id; store.set('chatId', chatId); log = c.log || []; scope = c.scope || []; persist(); if (built) render();
+  const was = chatId; saveChat(); if (was !== id) summarize(was); chatId = c.id; store.set('chatId', chatId); resting = false; log = (c.log || []).map(wake); scope = c.scope || []; persist(); if (built) render();
   setTimeout(() => $('#as-log')?.lastElementChild?.scrollIntoView({ block: 'end' }), 50);
 }
 function deleteChat(id) {
@@ -90,6 +104,7 @@ function build() {
     <div class="intro" id="hm-about" hidden><b>Welcome!</b> Tell the app your name, and whether you use it for study or work, so everything fits you. <button type="button" class="link" data-go="settings">Open Settings → About you</button></div>
     <div class="intro due" id="rec-banner" hidden></div>
     <div class="chips hm-study" id="hm-study" hidden></div>
+    <button type="button" class="as-goon" id="as-goon" hidden></button>
     <div class="rs-banner" id="rs-banner" hidden data-noi18n></div>
     <div class="hm-sec pt-sec" id="hm-pt" data-noi18n></div>
     <div class="as-log" id="as-log"></div>
@@ -150,8 +165,12 @@ function build() {
   render();
 }
 
+// kept on the phone at once, also while an answer is being worked on (Android can close the app without warning)
+function keepChat() { store.set('assistantLog', log.slice(-60)); store.set('chatId', chatId); saveChat(); }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && log.length && busy) keepChat(); });
+addEventListener('pagehide', () => { if (log.length && busy) keepChat(); });
 function persist() {
-  store.set('assistantLog', log.slice(-60)); store.set('chatId', chatId); saveChat();
+  keepChat();
   clearTimeout(persist.t);
   persist.t = setTimeout(() => J.cloud.putData('assistant', { saved: Date.now(), log: log.slice(-60) }).catch(() => {}), 3000);
 }
@@ -205,7 +224,13 @@ function prayerCard() {
   const NAMES = AR ? { Fajr: 'الفجر', Sunrise: 'الشروق', Dhuhr: 'الظهر', Asr: 'العصر', Maghrib: 'المغرب', Isha: 'العشاء' } : { Fajr: 'Fajr', Sunrise: 'Sunrise', Dhuhr: 'Dhuhr', Asr: 'Asr', Maghrib: 'Maghrib', Isha: 'Isha' };
   const toM = v => { const [h, m] = String(v || '').split(':').map(Number); return Number.isFinite(h) && Number.isFinite(m) ? h * 60 + m : null; };
   const fmt = v => { const m = toM(v); if (m == null) return '—'; const h = Math.floor(m / 60), mm = String(m % 60).padStart(2, '0'); return DIG(`${(h % 12) || 12}:${mm}`) + (AR ? (h < 12 ? ' ص' : ' م') : (h < 12 ? ' am' : ' pm')); };
-  const hijri = (() => { try { return new Intl.DateTimeFormat(AR ? 'ar-SA-u-ca-islamic-umalqura' : 'en-u-ca-islamic-umalqura', { day: 'numeric', month: 'long', year: 'numeric' }).format(now); } catch { return ''; } })();
+  const hijri = (() => {
+    try {
+      const h = window.JundFeatures?.hijriParts?.(now); if (!h) return '';
+      const AR_M = ['محرم', 'صفر', 'ربيع الأول', 'ربيع الآخر', 'جمادى الأولى', 'جمادى الآخرة', 'رجب', 'شعبان', 'رمضان', 'شوال', 'ذو القعدة', 'ذو الحجة'];
+      return AR ? `${DIG(String(h.d))} ${AR_M[h.m - 1]} ${DIG(String(h.y))} هـ` : window.JundFeatures.hijri(now);
+    } catch { return ''; }
+  })();
   const greg = now.toLocaleDateString(AR ? 'ar-SA-u-ca-gregory-nu-arab' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
   if (!t) return `<div class="pt-card"><div class="pt-date">${esc(greg)}${hijri ? ' · ' + esc(hijri) : ''}</div><button type="button" class="link" data-go="settings">${AR ? 'اختر مدينتك لتظهر أوقات الصلاة' : 'Choose your city to see prayer times'}</button></div>`;
   const list = ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'];
@@ -359,21 +384,54 @@ function armHello() {
   $('#as-att')?.addEventListener('pointerdown', foldHello, { once: true });
   $('#hm-quick')?.addEventListener('click', foldHello, { once: true });
 }
+// Today: the chat you were in, one tap away (or the work still going on in it)
+function goOnRow() {
+  const box = $('#as-goon'); if (!box) return;
+  const c = resting ? { id: chatId, log, title: (log.find(m => m.who === 'me')?.text || '').replace(/^📎 ?/, '') }
+    : !log.length && !scope.length ? chats().find(x => Date.now() - x.t < 864e5 && (x.log || []).length) : null;
+  box.hidden = !c; if (!c) return;
+  const A = AR_(), l = (c.log || []).at(-1), stopped = l && (l.interrupted || (l.working && !busy));
+  const say = resting && busy ? (A ? '⏳ يعمل الآن' : '⏳ Working on it') : stopped ? (A ? '⏸ توقّف — أكمِل' : '⏸ Stopped — carry on')
+    : resting ? (A ? '✓ جاهز' : '✓ Ready') : (A ? 'تابع المحادثة' : 'Continue the chat');
+  box.innerHTML = `<b>${say}</b><span dir="auto">${esc(String(c.title || '').split('\n')[0].slice(0, 70))}</span><i aria-hidden="true">›</i>`;
+  box.onclick = () => { if (resting) { resting = false; render(); } else openChat(c.id); };
+}
+// carry on with an answer that stopped when the app closed: a recording goes on from the part it reached
+async function carryOn(auto = false) {
+  const m = log.at(-1); if (busy || !m?.interrupted) return;
+  if (!built) build();
+  const before = log.at(-2), files = [];
+  for (const id of m.txids || []) { const f = await window.JundRecs?.fileFor?.(id).catch(() => null); if (f) files.push(f); }
+  const kept = await J.noteRetry().catch(() => null);
+  if (kept?.chatId === chatId) for (const f of kept.files || []) if (!files.some(x => x.name === f.name && x.size === f.size)) files.push(f);
+  const tries = (m.tries || 0) + 1;
+  if (files.length) {
+    recentAttachment = { chatId, files, retryFiles: files, noteRequest: m.noteRequest || kept?.noteRequest || '' };
+    log.pop(); return send({ retryNotes: true, quiet: true, tries });
+  }
+  if (auto) return;
+  if (before?.who === 'me' && !/^📎/.test(before.text)) { log.splice(-2, 2); $('#as-text').value = before.text; return send(); }
+  m.interrupted = false; m.text = AR_() ? 'لم أجد الملف على الهاتف. أرفقه مرة أخرى.' : 'The file is no longer on the phone. Please attach it again.'; persist(); render();
+}
 function render() {
   armHello();
   const mk = $('#hm-mark'); if (mk && !mk.innerHTML) mk.innerHTML = window.MustatarMark?.(40, false) || '';
-  $('#screen-assistant')?.classList.toggle('talking', log.length > 0 || scope.length > 0);
-  document.body.classList.toggle('as-talking', log.length > 0 || scope.length > 0);
+  const talking = !resting && (log.length > 0 || scope.length > 0);
+  $('#screen-assistant')?.classList.toggle('talking', talking);
+  $('#screen-assistant')?.classList.toggle('resting', resting);
+  document.body.classList.toggle('as-talking', talking);
+  goOnRow();
   scopeChip();
   renderHome();
   const box = $('#as-log'); if (!box) return;
   box.innerHTML = log.length ? log.map((m, i) => m.who !== 'me' && m.working && busy ? `<div class="msg ai working" data-i="${i}"><details class="ws"><summary>${window.MustatarMark?.(22, true) || ''}<span class="ws-now"></span><span class="ws-chev">›</span></summary><div class="ws-body">${m.steps ? stepsHtml(m) : ''}</div></details><div class="ws-live" dir="auto">${esc(m.live || '')}</div></div>`
-    : `<div class="msg ${m.who === 'me' ? 'me' : 'ai'}" dir="auto" data-i="${i}">${m.quote ? `<div class="as-quote" dir="auto">${esc(m.quote)}</div>` : ''}${m.who !== 'me' && m.steps?.length ? `<details class="ws ws-done"><summary><span class="ws-now">${m.steps.length} ${AR_() ? 'خطوات' : m.steps.length > 1 ? 'steps' : 'step'} · ${((m.ms || 0) / 1000).toFixed(1)}s${m.steps.some(x => x.state === 'fail') ? ' · ✗' : ''}</span><span class="ws-chev">›</span></summary><div class="ws-body">${stepsHtml(m)}</div></details>` : ''}${m.who === 'me' ? esc(m.text) : md(m.text)}${m.done?.length ? `<div class="as-done">${m.done.map(d => `<div dir="auto">✓ ${esc(d)}</div>`).join('')}</div>` : ''}${lessonLinks(m)}${m.retryNotes && i === log.length - 1 ? `<div><button type="button" class="link as-notes-retry">${AR_() ? 'أعد المحاولة' : 'Retry notes'}</button></div>` : ''}</div>${msgTools(m, i)}`).join('')
+    : `<div class="msg ${m.who === 'me' ? 'me' : 'ai'}" dir="auto" data-i="${i}">${m.quote ? `<div class="as-quote" dir="auto">${esc(m.quote)}</div>` : ''}${m.who !== 'me' && m.steps?.length ? `<details class="ws ws-done"><summary><span class="ws-now">${m.steps.length} ${AR_() ? 'خطوات' : m.steps.length > 1 ? 'steps' : 'step'} · ${((m.ms || 0) / 1000).toFixed(1)}s${m.steps.some(x => x.state === 'fail') ? ' · ✗' : ''}</span><span class="ws-chev">›</span></summary><div class="ws-body">${stepsHtml(m)}</div></details>` : ''}${m.who === 'me' ? esc(m.text) : md(m.text)}${m.done?.length ? `<div class="as-done">${m.done.map(d => `<div dir="auto">✓ ${esc(d)}</div>`).join('')}</div>` : ''}${lessonLinks(m)}${m.retryNotes && i === log.length - 1 ? `<div><button type="button" class="link as-notes-retry">${AR_() ? 'أعد المحاولة' : 'Retry notes'}</button></div>` : ''}${m.interrupted && i === log.length - 1 ? `<div><button type="button" class="primary small as-carry">${AR_() ? 'أكمِل من حيث توقّف' : 'Carry on'}</button></div>` : ''}</div>${msgTools(m, i)}`).join('')
     : '';
   $$('[data-open]', box).forEach(b => b.onclick = async () => { const l = (await J.allLessons()).find(x => x.id === b.dataset.open); if (l) J.openLesson(l); });
   wireTools(box);
   const retry = $('.as-notes-retry', box);
   if (retry) retry.onclick = () => send({ retryNotes: true });
+  const go = $('.as-carry', box); if (go) go.onclick = () => { go.disabled = true; carryOn(); };
   const tries = J.me().use === 'work'
     ? ['What do I have this week?', 'Remind me to send the report tomorrow at 9']
     : AR_() ? ['ما مواعيدي هذا الأسبوع؟', 'اختبرني في آخر درس، سؤالًا واحدًا كل مرة.']
@@ -588,7 +646,7 @@ async function context(q) {
   const mine = scope.length ? [] : await (window.JundKeep?.search(q, deep ? 4 : 2) || []);
   const myNotes = mine.map(n => `### ${n.title || 'Note'}\n${n.text.slice(0, 1500)}`).join('\n\n');
   const subs = (J.me().use === 'work' ? [] : (window.SUBJECTS || [])).map(s => `${s.name}${s.book ? ' (' + s.book + ')' : ''}${s.place ? ' — ' + s.place : ''}`).join('; ');
-  const pt = window.JundFeatures?.timesFor(t);
+  const pt = window.JundFeatures?.timesFor(t), work = await (window.JundRecs?.activity?.() || '');
   // questions about himself (habits, progress, strengths, what he is missing) get his habit record and the coach's last study
   let self = '';
   if (window.JundHabits && /habit|routine|progress|streak|swot|gap|weak|strength|missing|improve|advice|suggest|coach|discipline|productiv|عاد|روتين|تقدم|تقدّم|ضعف|قوة|قوّة|ينقص|نصيح|اقترح|مدرب|مدرّب|انضباط|فجوة|تحليل/i.test(String(q))) {
@@ -602,6 +660,9 @@ Week starts on ${DAYS[Number(store.get('weekStart', 0))]}.
 ${window.JundGoals ? 'GOALS (id | title | due | priority quadrant | progress):\n' + (window.JundGoals.brief() || '(none yet)') + '\n' : ''}DAYS OFF (weekly lessons hidden on these days): ${(window.JundCal?.daysOff?.() || []).map(o => `${o.from} to ${o.to}${o.label ? ' ' + o.label : ''}`).join('; ') || 'none'}
 CALENDAR (past 2 weeks to next 2 months, plus weekly items):
 ${soon || '(empty)'}
+
+WORK NOW (recordings, files and YouTube links; the true state this minute):
+${work || '(nothing is being worked on)'}
 
 ALL LESSONS (newest first):
 ${all.slice(0, 25).map(l => `- id ${l.id} | ${l.date.slice(0, 10)} | ${l.subject?.name || ''} | ${l.notes?.title || l.unit}`).join('\n') || '(none yet)'}
@@ -653,7 +714,9 @@ Rules:
 - If he wants to turn a PDF or text file into study notes, tell him to attach it with + and say “Make complete study notes from this file”. For recordings, videos and photos, point to New notes. Never claim that you started or saved notes in a chat reply.
 - Only use ids that appear in the calendar or lessons below. Never invent calendar items or lesson content.
 - If the user asks about their saved lesson or work notes, use those notes and cite the lesson title and section. Put that lesson's id in "open". If the supplied notes don't answer it, say so. For general questions, answer normally. In a quiz, ask one question at a time and wait for the user's answer before grading.
-- When he gives a YouTube link and wants it transcribed or made into notes, use the "youtube" action and say you started it.
+- When he gives a YouTube link and wants it transcribed or made into notes, use the "youtube" action and say it is starting and that progress shows in Notes → Recordings.
+- WORK IN PROGRESS: "is it done?", "how long?", "what happened to my recording?" → answer ONLY from WORK NOW below (it is the true state this minute), in one or two sentences: working and its last step, finished, stopped, or failed with the reason. If WORK NOW is empty, say nothing is being worked on. Never guess that something is running, and never promise to tell him later: you cannot write to him by yourself.
+- A very short message ("waiting", "ok", "?", "منتظر", "طيب") gets one short sentence about the last thing you two were doing (with WORK NOW if it was a recording). Never answer it with a plan, a schedule or a web search.
 - "Save this as a note" / "اكتبها ملاحظة" / "احفظ هذا في ملاحظاتي" → a "note" action with the content (to My notes). Only when he asks.
 - "Set a timer for 10 minutes" / "مؤقت ربع ساعة" → a "timer" action. "Count down to my trip on 5 March" / "عدّ تنازلي لـ…" → a "countdown" action (yearly for birthdays and anniversaries). For "how many days until Ramadan/Eid/…" answer from COUNTDOWNS.
 - PLANS OVER DAYS: when he asks to split work over days ("split it into a 7-day plan", "how much should I memorise each day", "قسّمها على أسبوع"), DO THE ARITHMETIC yourself and add ONE dated "task" per day (starting today unless he says otherwise), each title with the exact amount for that day — e.g. "Memorise Quran: pages 3 (p. 41–43) + Surah Yusuf verses 1–16". Use real sizes you know (Surah Yusuf has 111 verses, about 13.5 pages; a juz is about 20 pages; a page is about 15 lines); for a book or course, divide the pages/lessons he gave evenly and put the remainder on the last days. Show the day-by-day table in the reply too. Add a "habit" only if he asks to track a repeated practice, never instead of the daily tasks.
@@ -752,8 +815,9 @@ function notePageSelection(text) {
   return { ranges: merged, only, invalid, rest: rest.replace(/^[\s,،:؛-]+/, '').trim() };
 }
 
-async function send({ retryNotes = false } = {}) {
-  if (busy) return;
+async function send({ retryNotes = false, quiet = false, tries = 0 } = {}) {
+  if (busy) { if (resting) { resting = false; render(); window.JundCal?.toast?.(AR_() ? 'ما زلت أعمل على طلبك السابق' : 'Still working on your last request'); } return; }
+  if (resting) newChat();   // written from Today's page: a fresh chat; the finished one stays in the ☰ list
   const files = retryNotes ? [] : window.JundAttach?.homeFiles() || [];
   const att = files[0];
   const input = retryNotes ? (AR_() ? 'أعد الملاحظات من الملف' : 'Retry study notes') : $('#as-text').value.trim();
@@ -774,10 +838,11 @@ async function send({ retryNotes = false } = {}) {
   busy = true; $('#as-send').disabled = true;
   if (att) recentAttachment = { chatId, files };
   const sentQuote = retryNotes ? null : replyTo; replyTo = null; paintReplyTo();
-  log.push({ who: 'me', text: (att ? files.map(f => '📎 ' + f.name).join('\n') + '\n' : '') + t, ...(sentQuote ? { quote: sentQuote.text.slice(0, 300) } : {}) });
+  if (!quiet) log.push({ who: 'me', text: (att ? files.map(f => '📎 ' + f.name).join('\n') + '\n' : '') + t, ...(sentQuote ? { quote: sentQuote.text.slice(0, 300) } : {}) });
   if (att) window.JundAttach.clearHome();
   if (!retryNotes) { $('#as-text').value = ''; $('#as-text').style.height = 'auto'; }
-  const pend = { who: 'ai', text: '…', working: true }; log.push(pend);
+  const pend = { who: 'ai', text: '…', working: true, ...(tries ? { tries } : {}) }; log.push(pend);
+  keepChat();
   const S = stepper(pend); render();
   const ar = AR_();
   let st;
@@ -806,13 +871,17 @@ async function send({ retryNotes = false } = {}) {
       // long recordings are already kept on the phone (Recordings); only small files are copied for a retry after closing
       await J.noteRetry({ chatId, files: sources.filter(f => !/^(audio|video)\//.test(f.type) && f.size < 60e6), noteRequest });
       pend.retryNotes = true;
-      store.set('chatId', chatId);
-      store.set('assistantLog', log.slice(-60));
+      pend.noteRequest = noteRequest;
+      keepChat();
       st = S.start(ar ? 'إعداد الملاحظات الدراسية' : 'Making study notes');
       // what he wrote with the file (shorter, only the rules, add questions…) shapes these notes
       window.__notesAsk = String(noteRequest || '').trim();
       let results;
-      try { results = await J.makeAttachmentNotes(sources, (file, status) => S.note(st, `${file.name} · ${status}`), pages.ranges); }
+      try { results = await J.makeAttachmentNotes(sources, (file, status) => {
+        // which recording this answer is about, so it can carry on after the app was closed
+        if (file._txid && !pend.txids?.includes(file._txid)) { pend.txids = [...(pend.txids || []), file._txid]; keepChat(); }
+        S.note(st, `${file.name} · ${status}`);
+      }, pages.ranges); }
       finally { window.__notesAsk = ''; }
       const saved = results.filter(result => result.lesson);
       const failed = results.filter(result => result.error);
@@ -985,7 +1054,11 @@ function listen() {
   r.start();
 }
 
-window.JundAssistant = { open() { if (!built) build(); render(); }, home: () => renderHome(), context, chats, newChat, openChat, deleteChat, withNotes, scope: () => scope, currentChat: () => chatId,
+// a recording this chat is waiting for (its server job is then taken here, not on the old New notes screen)
+const owns = id => !!id && log.some(m => m.txids?.includes(id) && (m.working || m.interrupted));
+// work on a recording goes on by itself when the app opens again (twice at most, then only when asked)
+setTimeout(() => { const m = log.at(-1); if (m?.interrupted && m.txids?.length && (m.tries || 0) < 2 && navigator.onLine) carryOn(true); }, 1500);
+window.JundAssistant = { rest, owns, carryOn, open() { if (!built) build(); render(); }, home: () => renderHome(), context, chats, newChat, openChat, deleteChat, withNotes, scope: () => scope, currentChat: () => chatId,
   addTalk(turns) { if (!turns?.length) return; turns.forEach(t => log.push({ who: t.who === 'me' ? 'me' : 'ai', text: t.text })); persist(); render(); } };
 J.cloud.getData('assistant').then(r => {
   // a chat saved from another phone goes into the ☰ list; the screen stays on the new, empty chat

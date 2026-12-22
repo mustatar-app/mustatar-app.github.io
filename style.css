@@ -2416,7 +2416,7 @@ body.sr-open { overflow: hidden; }
 .pt-sec { margin: 6px 0 14px; }
 .pt-card { padding: 14px 14px 12px; border-radius: 20px; border: 1px solid var(--line); background: var(--surface); }
 .pt-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 12px; }
-.pt-next { font-size: 1.05rem; } .pt-next b { font-size: 1.25rem; color: var(--gold, #e7c27d); margin-inline-end: 4px; }
+.pt-next { font-size: 1.05rem; white-space: nowrap; } .pt-next b { font-size: 1.25rem; color: var(--gold, #e7c27d); margin-inline-end: 4px; }
 .pt-date { color: var(--ink-2); font-size: .83rem; text-align: end; line-height: 1.5; }
 .pt-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .pt-p { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 2px; border-radius: 12px; }
@@ -3078,19 +3078,20 @@ body[data-screen="library"] #screen-library, body[data-screen="recordings"] #scr
 .nt-seg button { flex: 1 0 auto; min-height: 40px; padding: 6px 9px; white-space: nowrap; font-weight: 500; }
 .nt-h { font-family: var(--head); font-size: .91rem; font-weight: 600; color: var(--ink-2); letter-spacing: 0; margin: 18px 2px 4px; }
 #nt-all > .nt-h:first-child { margin-top: 4px; }
-.nt-row, :root[data-ink] .nt-row { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 10px 2px; border: 0; border-radius: 0 !important; background: none; color: var(--ink); font: inherit; text-align: start; cursor: pointer; }
+.nt-row, :root[data-ink] .nt-row { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 2px 12px; width: 100%; min-height: 64px; padding: 10px 2px; border: 0; border-radius: 0 !important; background: none; color: var(--ink); font: inherit; text-align: start; cursor: pointer; }
 .nt-row + .nt-row { border-top: 1px solid var(--line) !important; }
 .nt-row:active { opacity: .7; }
 .nt-ic { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--surface-2); color: var(--ink); }
 .nt-ic[data-c]:not([data-c=""]) { background: var(--kc); }
-.nt-tx { display: grid; gap: 2px; min-width: 0; }
+.nt-tx { display: contents; } .nt-ic { grid-area: 1 / 1 / 3; } .nt-tx > b { grid-area: 1 / 2; min-width: 0; } .nt-sub { grid-area: 2 / 2 / 3 / 4; }   /* the second line has the whole width; the date stands beside the title only */
+.nt-row:not(:has(.nt-sub)) .nt-tx > b, .nt-row:not(:has(.nt-sub)) time { grid-row: 1 / 3; align-self: center; }
 .nt-tx > b { font-size: 1rem; font-weight: 600; line-height: 1.45; }
 .nt-tx > b, .nt-sub small, .nt-sub i { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
 [dir="rtl"] .nt-tx > b, [dir="rtl"] .nt-sub small, [dir="rtl"] .nt-sub i { text-align: right; }
 .nt-sub { display: flex; align-items: baseline; gap: 8px; min-width: 0; color: var(--ink-2); line-height: 1.5; }
-.nt-sub i { flex: 0 0 auto; max-width: 62%; font-style: normal; font-size: .91rem; font-weight: 600; } .nt-sub i.left { color: var(--saffron-ink, var(--warn)); }
+.nt-sub i { flex: 0 0 auto; max-width: 70%; font-style: normal; font-size: .91rem; font-weight: 600; } .nt-sub i.left { color: var(--saffron-ink, var(--warn)); }
 .nt-sub small { flex: 1; min-width: 0; font-size: .91rem; }
-.nt-row time { align-self: start; padding-top: 3px; font-size: .87rem; color: var(--ink-2); white-space: nowrap; }
+.nt-row time { grid-area: 1 / 3; align-self: end; padding-bottom: 2px; font-size: .87rem; color: var(--ink-2); white-space: nowrap; }
 .nt-more { width: 100%; margin-top: 12px; }
 #rx-body > p:first-child { margin-top: 0; }
 /* a tab's page begins right under the top line: no empty band above its title */
@@ -3132,3 +3133,10 @@ button small, .hub-row small, .me-card small, .card small { font-weight: 400; }
 /* counting a dhikr: nothing shows through the bar of buttons, and the counter is a circle with no box */
 .azf-bar { background: var(--bg); border-radius: 20px 20px 0 0; box-shadow: 0 -10px 18px -10px color-mix(in srgb, var(--ink) 22%, transparent), 0 90px 0 var(--bg); }
 .azf-count { background: none; border: 0; box-shadow: none; }
+.nt-sub i:only-child { max-width: 100%; }
+/* the word of the day: only the words roll; the close mark and the buttons are always in sight, however small the phone */
+dialog.dw { overflow: hidden; max-height: 88dvh; }
+.dw-top, .dw-foot, .dw-off { flex: none; }
+.dw-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; align-content: start; overscroll-behavior: contain; }
+.dw-acts button { white-space: nowrap; }
+@media (max-width: 379px) { dialog.dw { padding: 14px 14px 12px; } .dw-foot { gap: 6px; } .dw-acts { flex: 1 1 100%; gap: 6px; } .dw-acts button { flex: 1 1 auto; padding-inline: 8px; } }

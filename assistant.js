@@ -239,7 +239,7 @@ function prayerCard() {
       return AR ? `${DIG(String(h.d))} ${AR_M[h.m - 1]} ${DIG(String(h.y))} هـ` : window.JundFeatures.hijri(now);
     } catch { return ''; }
   })();
-  const greg = now.toLocaleDateString(AR ? 'ar-SA-u-ca-gregory-nu-arab' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+  const greg = now.toLocaleDateString(AR ? 'ar-SA-u-ca-gregory-nu-arab' : 'en-GB', { weekday: innerWidth < 372 && !AR ? 'short' : 'long', day: 'numeric', month: 'long' });
   if (!t) return `<div class="pt-card"><div class="pt-date">${esc(greg)}${hijri ? ' · ' + esc(hijri) : ''}</div><button type="button" class="link" data-go="settings">${AR ? 'اختر مدينتك لتظهر أوقات الصلاة' : 'Choose your city to see prayer times'}</button></div>`;
   const list = ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'];
   let next = list.find(n => toM(t[n]) > mins), nextM = next ? toM(t[next]) : toM((tm || t).Fajr) + 1440;

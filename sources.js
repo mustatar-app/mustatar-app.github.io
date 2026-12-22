@@ -74,14 +74,38 @@ function recall(phrase, min = .58) {
   for (const h of H) { let s = 0, n = 0; for (const w of q) if (h.st.has(w)) { s += idfH(w); n++; } const r = s / all - h.len / 60000; if (n > 1 && r > top) { top = r; best = h; } }
   return top >= min ? best : null;
 }
+// the subjects people ask about most, with texts that speak about them directly (the hadiths are looked up by their words)
+const TOPICS = [
+  [/غضب|عصبي|anger|angry|temper/i, ['3:134'], ['ليس الشديد بالصرعة إنما الشديد الذي يملك نفسه عند الغضب', 'رجلا قال أوصني قال لا تغضب فردد مرارا']],
+  [/غيب[ةه]|[أا]غتاب|نميم|backbit|gossip/i, ['49:12'], ['أتدرون ما الغيبة ذكرك أخاك بما يكره', 'من كان يؤمن بالله واليوم الآخر فليقل خيرا أو ليصمت']],
+  [/زهد|zuhd|worldly/i, ['57:20', '28:77'], ['كن في الدنيا كأنك غريب أو عابر سبيل', 'ليس الغنى عن كثرة العرض ولكن الغنى غنى النفس']],
+  [/[إا]خلاص|نية|رياء|sincer|intention|show(?:ing)? off/i, ['98:5'], ['إنما الأعمال بالنيات وإنما لكل امرئ ما نوى', 'إن الله لا ينظر إلى أجسامكم ولا إلى صوركم ولكن ينظر إلى قلوبكم']],
+  [/حاسب|محاسبة|muhasaba|self.?account/i, ['59:18', '75:14', '91:9-10'], ['نعمتان مغبون فيهما كثير من الناس الصحة والفراغ']],
+  [/توب|ذنب|ذنوب|معصي|معاصي|repent|\bsins?\b/i, ['39:53', '3:135'], ['لله أفرح بتوبة عبده من أحدكم', 'والله إني لأستغفر الله وأتوب إليه في اليوم أكثر من سبعين مرة']],
+  [/صبر|مصيب|ابتلاء|بلاء|patien|hardship|\btest(?:ed)?\b/i, ['2:153', '2:155-157', '39:10'], ['عجبا لأمر المؤمن إن أمره كله له خير', 'ما يصيب المسلم من نصب ولا وصب ولا هم ولا حزن']],
+  [/قلبي|القلب|قسوة|heart/i, ['13:28', '57:16'], ['ألا وإن في الجسد مضغة إذا صلحت صلح الجسد كله', 'مثل الذي يذكر ربه والذي لا يذكره مثل الحي والميت']],
+  [/خشوع|[أا]خشع|khushu|focus in (?:my )?pray/i, ['23:1-2'], ['أن تعبد الله كأنك تراه فإن لم تكن تراه فإنه يراك']],
+  [/لماذا نصلي|الصلوات الخمس|فضل الصلاة|pray(?:er|ers|ing)?\b|salah/i, ['29:45'], ['أرأيتم لو أن نهرا بباب أحدكم يغتسل منه كل يوم خمس مرات']],
+  [/والدي|بر |[أا]مي|[أا]بي\s|parents|mother|father/i, ['17:23-24'], ['من أحق الناس بحسن صحابتي قال أمك']],
+  [/رحم|[أا]قارب|relatives|kinship/i, [], ['من أحب أن يبسط له في رزقه وينسأ له في أثره فليصل رحمه']],
+  [/حسد|envy|jealous/i, ['4:54'], ['لا تباغضوا ولا تحاسدوا ولا تدابروا وكونوا عباد الله إخوانا']],
+  [/كبر|تكبر|عجب|arrogan|pride/i, ['31:18'], ['لا يدخل الجنة من كان في قلبه مثقال ذرة من كبر']],
+  [/المداوم|داوم|[أا]ستمر|القليل|قليل|consisten|small deeds/i, [], ['وكان أحب الدين إليه ما داوم صاحبه عليه', 'لا تكن مثل فلان كان يقوم الليل فترك قيام الليل']],
+  [/رزق|توكل|مستقبل|tawakkul|trust in allah|provision/i, ['65:2-3'], ['احرص على ما ينفعك واستعن بالله ولا تعجز']],
+  [/دعاء|[أا]دعو|\bdua/i, ['2:186'], ['أقرب ما يكون العبد من ربه وهو ساجد فأكثروا الدعاء']],
+  [/موت|قبر|الآخرة|death|hereafter/i, ['3:185'], ['إذا مات الإنسان انقطع عمله إلا من ثلاث صدقة جارية أو علم ينتفع به']],
+  [/زوجت|زوجي|my wife|my husband|marriage/i, ['4:19'], ['لا يفرك مؤمن مؤمنة إن كره منها خلقا رضي منها آخر']],
+  [/القر[آا]ن|quran|qur'an/i, ['17:9'], ['خيركم من تعلم القرآن وعلمه', 'اقرؤوا القرآن فإنه يأتي يوم القيامة شفيعا لأصحابه']],
+];
 async function find({ words = [], verses = [], hadith: known = [] }) {
+  const sure = TOPICS.filter(([r]) => r.test(String(words[0] || ''))).slice(0, 3); known = [...sure.flatMap(x => x[2]), ...known]; verses = [...sure.flatMap(x => x[1]), ...verses];
   await load();
   const v = []; const add = x => { if (x && !v.some(y => y.s === x.s && y.a === x.a)) v.push(x); };
   for (const r of runs(String(words[0] || ''), 3).slice(0, 2)) if (r.s) { const x = verse(r.s, r.a); if (x) { x.his = true; add(x); } }   // words of a verse in his own message: that verse first
-  for (const r of verses.slice(0, 8)) { const m = /(\d{1,3})\s*:\s*(\d{1,3})(?:\s*[-–]\s*(\d{1,3}))?/.exec(latin(r)); if (m) for (let a = +m[2]; a <= Math.min(+(m[3] || m[2]), +m[2] + 3); a++) add(verse(m[1], a)); }
+  for (const r of verses.slice(0, 12)) { const m = /(\d{1,3})\s*:\s*(\d{1,3})(?:\s*[-–]\s*(\d{1,3}))?/.exec(latin(r)); if (m) for (let a = +m[2]; a <= Math.min(+(m[3] || m[2]), +m[2] + 3); a++) add(verse(m[1], a)); }
   for (const x of findVerses(words, v.length > 3 ? 4 : 7)) add(x);
-  const hs = []; for (const h of [...known.slice(0, 5).map(k => recall(k)), ...findHadith(words, 6), ...known.slice(0, 5).map(k => recall(k, .34))]) if (h && !hs.some(g => g.n === h.n || g.b.slice(-28) === h.b.slice(-28))) hs.push(h);
-  return { verses: v.slice(0, 11), hadith: hs.slice(0, 9), sayings: findSayings(words) };
+  const hs = []; for (const h of [...known.slice(0, 8).map(k => recall(k)), ...findHadith(words, 6), ...known.slice(0, 5).map(k => recall(k, .34))]) if (h && !hs.some(g => g.n === h.n || g.b.slice(-28) === h.b.slice(-28))) hs.push(h);
+  return { verses: v.slice(0, 12), hadith: hs.slice(0, 9), sayings: findSayings(words) };
 }
 // what the AI is shown: plain letters (short), each with the mark it must point with
 const forAI = f => 'SOURCES (the only texts you may use; point at one with its mark, and Mustatar writes its exact words and reference there):\n'
@@ -90,10 +114,14 @@ const forAI = f => 'SOURCES (the only texts you may use; point at one with its m
   + (f.sayings?.length ? '\nWORDS OF THE COMPANIONS AND SCHOLARS:\n' + f.sayings.map(x => `[[q${x.i}]] ${x.by}: ${plain(x.ar)}`).join('\n') : '');
 
 /* ---------- which questions need them ---------- */
-const CUE = /🕋|(?:^|[^\p{L}])(?:ال)?(?:قرآن|قران|آية|ايه|آيه|آيات|حديث|أحاديث|احاديث|سنة|السنة|فتوى|حكم|حلال|حرام|مكروه|مستحب|واجب شرع|صلاة|صلاه|الصلاة|وضوء|الوضوء|صيام|صوم|زكاة|الزكاة|حج|عمرة|طلاق|طالق|الطلاق|نكاح|ميراث|يمين|كفارة|توبة|التوبة|استغفار|ذنب|ذنوب|معصية|إيمان|ايمان|تقوى|زهد|الزهد|توكل|صبر|الصبر|إخلاص|اخلاص|رياء|توحيد|شرك|عقيدة|دعاء|أذكار|اذكار|الجنة|النار|القبر|الآخرة|سورة|تفسير|شرعا|شرعًا|الشرع|الدين|ديني|قلبي قاس|قسوة|محاسب|[أا]حاسب نفس|تزكية|خشوع|[أا]خشع|غيبة|الغيبة|نميمة|الحسد|حسد|الكبر|الع[ُ]?جب|[أا]توب|نيتي|النية|بر الوالدين|صلة الرحم|غض البصر|الورع|ورع|القناعة|الرضا بالقضاء|الموت|ذكر الله|عاشوراء|عرفة|ليلة القدر|الوتر|التراويح|التهجد|قيام الليل|ﷺ)/u;
-const CUE_EN = /\b(?:islam|islamic|muslims?|qur'?an|koran|hadith|sunnah|allah|prophet|halal|haram|fatwa|salah|salat|pray(?:er|ers|ing)? (?:in islam|five|times a day)|why do muslims|wudu|zakat|ramadan fast|fasting|hajj|umrah|tawbah|repent(?:ance)?|dua|dhikr|surah|ayah|verse|taqwa|zuhd|khushu|backbit\w*|muhasaba|tazkiyah|i'?m (?:a )?muslim|tawakkul|jannah|hereafter|shirk|tawhid|aqeedah|fiqh|divorced? (?:my|her)|talaq)\b/i;
-const DOING = /\b(?:remind|add|move|delete|timer|schedule|calendar|translate|summari[sz]e)\b|ذك[ّ]?رني|أضف|اضف|احذف|انقل|مؤقت|موعد|عندي (?:اختبار|درس|موعد|اجتماع)|ترجم|لخ[ّ]?ص|قس[ّ]?م|من ملاحظاتي|from my notes|كم باقي|how many days|جدول/i;
-const islamic = q => { const t = String(q); return /🕋/.test(t) || ((CUE.test(t) || CUE_EN.test(t)) && !DOING.test(t)); };
+// whole words only: «السنة» is also a year, «حديث» also means new, «محاسب» is a job, «حجز» is not «حج»
+const PRE = '(?:^|[^\\p{L}\\p{M}])(?:[وفبلك]{0,2}ال|[وف]?لل|[وفبلك])?', END = '(?:ه|ها|ي|ك|نا|هم|كم|ا|ًا|اً)?(?![\\p{L}\\p{M}])';
+const WORDS_ = 'قر[آا]ن|[آا]ية|آيه|آيات|[أا]حاديث|فتوى|فتاوى|حلال|حرام|مكروه|مستحب|صلاة|صلاه|صلات|[أا]صلي|صليت|يصلي|تصلي|يصلون|نصلي|وضوء|[أا]توض[أا]|صيام|صوم|[أا]صوم|صائم|زكاة|زكات|حج|[أا]حج|حججت|عمرة|[أا]عتمر|طلاق|طالق|طلقت|نكاح|ميراث|كفارة|توبة|[أا]توب|تبت|استغفار|[أا]ستغفر|ذنب|ذنوب|معصية|معاصي|إيمان|تقوى|زهد|[أا]زهد|توكل|صبر|[أا]صبر|إخلاص|رياء|توحيد|شرك|عقيدة|دعاء|[أا]دعية|[أا]ذكار|جنة|جهنم|قبر|سورة|شرعا|شرعًا|شرع|شريعة|قسوة|تزكية|خشوع|[أا]خشع|غيبة|نميمة|حسد|كبر|عجب|ورع|قناعة|موت|عاشوراء|عرفة|وتر|تراويح|تهجد|ركعة|ركعات|ربا|[إا]سلام|[إا]سلامي|حجاب|سنن|بدعة|سجود|ركوع|استخارة';
+const PHRASES = 'قيام الليل|ليلة القدر|واجب شرع|بر الوالدين|صلة الرحم|غض البصر|ذكر الله|الدار الآخرة|يوم القيامة|يوم الآخر|الرضا بالقضاء|قلبي قاس|محاسبة (?:ال)?نفس|[أا]?حاسب نفس|نحاسب [أا]نفس|تجديد النية|[إا]خلاص النية|(?:ما|وش|ايش|إيش|بيان|ماهو|ما هو)\\s+(?:هو\\s+)?حكم|الحكم الشرعي|حكم (?:ال(?!مبارا)|من|صلاة|صيام|لبس|[أا]كل|شرب|قراءة|سماع)|(?:ما|وش|ايش)\\s+فضل|فضل (?:رمضان|الجمعة|الذكر|الاستغفار)|تفسير (?:ال)?(?:[آا]ي|سور|قول|قر)|(?:السنة النبوية|من السنة|سنة النبي|سنة مؤكدة|والسنة|سن[ّ]?ة\\s*[؟?]$)|(?:هل|[أا]عطني|هات|اذكر|صحة|درجة|معنى|هذا|شرح|[أا]ريد)\\s+(?:ال)?حديث|حديثا? (?:نبوي|شريف|صحيح|ضعيف|قدسي|عن)|الحديث (?:النبوي|الشريف|القدسي)|(?:إلى|الى|مع|عند|رضا|محبة|رحمة|يغفر|غفر|خشية|طاعة|أحب|يحبني|كلام)\\s+الله|رسول الله|النبي|ربي|الصحابة|السلف الصالح|(?:أمور|في|تعاليم) الدين';
+const CUE = new RegExp(`🕋|ﷺ|${PRE}(?:${WORDS_})${END}|(?:^|[^\\p{L}\\p{M}])[وف]?(?:${PHRASES})`, 'u');
+const CUE_EN = /\b(?:islam|islamic|muslims?|qur['’]?an|koran|hadith|sunnah|allah|prophet|(?<!my )god|halal|haram|fatwa|ruling on|salah|salat|pray(?:er|ers|ing)? (?:in islam|five|times a day)|wudu|zakat|ramadan fast|(?<!intermittent )fasting|hajj|umrah|tawbah|repent(?:ance)?|dua|dhikr|surah|ayah|taqwa|zuhd|khushu|backbit\w*|muhasaba|tazkiyah|tawakkul|jannah|hereafter|shirk|tawhid|aqeedah|fiqh|divorced? (?:my|her)|talaq)\b/i;
+const DOING = /\b(?:remind|add|move|delete|timer|schedule|calendar|translate|summari[sz]e|minutes|e-?mail|what time is|when is my)\b|ذك[ّ]?رني|أضف|اضف|احذف|انقل|مؤقت|موعد|عندي (?:اختبار|درس|موعد|اجتماع)|(?:متى|كم) .*(?:درس|محاضرة|اختبار)|درس ال|ترجم|لخ[ّ]?ص|قس[ّ]?م|محضر|إيميل|ايميل|من ملاحظاتي|from my notes|كم باقي|how many days|جدول|شغ[ّ]?ل|هدفي/i;
+const islamic = q => { const t = String(q).replace(/(?:و?عليكم )?السلام(?: عليكم)?(?: ورحمة الله)?(?: وبركاته)?|[إا]ن شاء الله|ما شاء الله|بإذن الله|جزا(?:ك|كم) الله[^\s]*(?: خيرا?ً?)?/g, ' '); return /🕋/.test(t) || ((CUE.test(t) || CUE_EN.test(t)) && !DOING.test(t)); };
 // a ruling on his own life: never given by an AI
 const personal = q => /(?:طلق|طالق|الطلاق|حلفت|حلفي|يمين|نذرت|كفارة|ميراث|ورثة|تركة|قرض|ربا|أكلت|افطرت|أفطرت|جامعت|زوجتي|زوجي|طليق)/.test(q) && /(?:قلت|عليّ|علي|هل|أنا|انا|زوجتي|زوجي|لي\s|عندي|ماذا أفعل|وش اسوي|يجوز لي|حلفت|نذرت)/.test(q)
   || /\b(?:divorc|talaq|oath|swore|inherit|interest|loan|riba|broke my fast)/i.test(q) && /\b(?:I|my|me)\b/.test(q);
@@ -124,11 +152,13 @@ async function fill(text, lang = 'ar') {
     let before = out.replace(/\s*(?:[-–—•>]\s*)*$/, '');
     // «عن أبي قتادة أنه قال:» written by the AI just before the hadith that begins with the same words: once is enough
     if (block && k[0] === 'h') { const last = before.split('\n').at(-1), b = bones(last.split(/[.؟!]\s/).at(-1)), h = hadith(k.slice(1)); if (b.length > 14 && h.b.slice(0, b.length + 60).includes(b.slice(2, -2))) before = before.slice(0, before.length - last.split(/[.؟!]\s/).at(-1).length).trimEnd(); }
+    if (!block) before = before.replace(/(?:^|(?<=[\n.؟?!]))[^\n.؟?!]*[:：]\s*$/, '').trimEnd();   // «كما قال تعالى:» with nothing after it
     const after = parts[i + 1].replace(/^(?:[\s.,،:؛;\]\[)»"”]+|[-–—]\s*(?=سورة|Surah|\())+/, '').replace(/^\(?(?:سورة\s+[\u0621-\u064A\s]{2,16}|Surah\s+[A-Za-z' -]{2,20})[\s:،,]*(?:(?:آية|الآية|verse)\s*)?[\d٠-٩]*\)?\s*(?=\n|$)/, '').replace(/^\s+/, '');
     out = block ? (before ? before + '\n' : '') + block + (after ? '\n\n' + after : '') : before + (after ? (/[.!؟?:]$/.test(before) || /^[-–•>#\d]/.test(after) ? '\n' : ' ') + after : '');
   }
   return out.replace(/(﴾ \[[^\]\n]{3,30}\]|\(رياض الصالحين [٠-٩]+\)) +(?=\S)/g, '$1\n\n').replace(/\n{3,}/g, '\n\n').trim();
 }
+const DHIKR = new Set(['سبحان الله', 'الحمد لله', 'لا إله إلا الله', 'الله أكبر', 'أستغفر الله', 'أستغفر الله وأتوب إليه', 'أستغفر الله العظيم', 'سبحان الله وبحمده', 'سبحان الله العظيم', 'سبحان الله وبحمده سبحان الله العظيم', 'لا حول ولا قوة إلا بالله', 'حسبي الله ونعم الوكيل', 'اللهم صل على محمد', 'اللهم صل وسلم على نبينا محمد', 'إن شاء الله', 'أعوذ بالله من الشيطان الرجيم', 'بسم الله', 'سبحان الله والحمد لله ولا إله إلا الله والله أكبر', 'اللهم اغفر لي', 'رب اغفر لي'].map(bones));
 const NEAR = /قال (?:الله|تعالى|تعالي|النبي|رسول)|قوله تعالى|يقول (?:الله|تعالى|النبي|رسول)|النبي|رسول الله|ﷺ|حديث|الحديث|رواه|أخرجه|متفق عليه|البخاري|صحيح مسلم|الترمذي|أبو داود|سورة|آية|القرآن|\([\u0621-\u064A\s]{2,14}\s*[:：]?\s*[\d٠-٩]+\)|\b(?:Prophet|hadith|Qur['’ʾ]?an|Allah (?:says|said)|Bukhari|Muslim|narrated|Surah|verse)\b/i;
 // a quotation in the answer that is not one of ours: point at the real one if it is in the books, otherwise report it
 async function audit(text, said = '', religion = false) {
@@ -155,9 +185,10 @@ async function audit(text, said = '', religion = false) {
     const q = m[1] || m[2], b = bones(q), near = t.slice(Math.max(0, m.index - 90), m.index + m[0].length + 70);
     const plainQuote = !m[1] && !NEAR.test(near); if (plainQuote && !religion) continue;   // an ordinary quotation
     if (!/[\u0621-\u064A]{3}/.test(plain(q))) { if (!plainQuote && NEAR.test(near) && !(mine && mine.includes(b)) && !said.includes(q)) bad.push(m[0].replace(/\s*[([][^)\]]*[)\]]$/, '')); continue; }
+    if (DHIKR.has(b)) continue;                                                  // «أستغفر الله»: said, not quoted
     let mark = '';
     if (b.length >= 9) { for (const su of Q) { const i = su.b.findIndex(v => v.includes(b)); if (i >= 0) { mark = `[[${su.s}:${i + 1}]]`; break; } const whole = su.b.join(''), at = b.length > 24 ? whole.indexOf(b) : -1; if (at >= 0) { let k = 0, x = 0; while (k + su.b[x].length <= at) k += su.b[x++].length; let y = x, e = k + su.b[x].length; while (e < at + b.length && y + 1 < su.b.length) e += su.b[++y].length; mark = `[[${su.s}:${x + 1}-${y + 1}]]`; break; } }
-      if (!mark) { const h = H.find(x => x.b.includes(b)); if (h) mark = `[[h${h.n}]]`; } }
+      if (!mark) { const h = H.find(x => x.b.includes(b)) || (b.length > 44 && H.find(x => x.b.includes(b.slice(0, 30)))); if (h) mark = `[[h${h.n}]]`; } }
     if (b.length > 4 && mine.includes(b) && !(mark && religion && mark[2] !== 'h')) continue;   // his own words, said back to him
     if (mark) t = t.slice(0, m.index) + mark + t.slice(m.index + m[0].length); else if (!plainQuote) bad.push(m[0].replace(/\s*[([][^)\]]*[)\]]$/, ''));
   }

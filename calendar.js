@@ -416,6 +416,8 @@ $('#ev-delete').onclick = () => {
 let toastTimer;
 // a short message: a small banner at the top that slides in and away (tap or swipe it up to close it sooner)
 function toast(t, ms = 3200, act = null) {
+  // while the app is opening, a message waits until the first picture has gone
+  const intro = document.getElementById('intro'); if (intro && !intro.classList.contains('out')) { addEventListener('mustatar-open', () => setTimeout(() => toast(t, ms, act), 1500), { once: true }); return; }
   const el = $('#toast'); if (!el) return;
   const s = String(t || '').trim(), kind = /^✓/.test(s) ? 'ok' : /^✗|^⚠/.test(s) ? 'bad' : 'info';
   el.dataset.kind = kind; el.setAttribute('dir', 'auto');

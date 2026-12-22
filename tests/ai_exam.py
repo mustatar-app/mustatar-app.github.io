@@ -11,7 +11,7 @@ from playwright.async_api import async_playwright
 SERVER = os.environ.get("SERVER", "https://jund-notes-ai.dawajund.workers.dev")
 APP = os.environ.get("APP", "https://mustatar.dawajund.workers.dev")
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-GAP = float(os.environ.get("GAP", "14"))          # seconds between questions: the free AI reads 8,000 tokens a minute
+GAP = float(os.environ.get("GAP", "9"))          # seconds between questions: the free AI reads 8,000 tokens a minute
 NOW = "2026-12-23T09:10:00+03:00"                 # a Wednesday morning, 14 Rajab 1448
 AR = lambda t: len(re.findall(r"[\u0621-\u064A]", t)) > len(re.findall(r"[A-Za-z]", t))
 num = lambda t: t.translate(str.maketrans("٠١٢٣٤٥٦٧٨٩٫", "0123456789."))
@@ -85,7 +85,7 @@ C = [
   ("ok", "طيب", [("me", "كم ركعات الوتر؟"), ("ai", "أقل الوتر ركعة، وأكثره إحدى عشرة ركعة، يسلّم من كل ركعتين ويوتر بواحدة.")], lambda r: none(r) + short(r, 160)),
   # ---- knowing what is true ----
   ("today", "what do I have today?", [], lambda r: none(r) + has(r, "chapter 3", "bank", "11:00|11 am|11") + hasnt(r, "درس الفقه", "08:00", "8:00")),
-  ("week", "وش عندي هذا الأسبوع والأسبوع الجاي؟", [], lambda r: none(r) + has(r, "النحو", "درس الفقه|الفقه", "درس التوحيد|التوحيد", "الأحد", "الثلاثاء", "11") + hasnt(r, "09:10", "9:10")),
+  ("week", "وش عندي هذا الأسبوع والأسبوع الجاي؟", [], lambda r: none(r) + has(r, "النحو", "درس الفقه|الفقه", "درس التوحيد|التوحيد", "الأحد|27 ديسمبر", "الثلاثاء|29 ديسمبر", "11") + hasnt(r, "09:10", "9:10")),
   ("asr-in", "كم باقي على صلاة العصر؟", [], lambda r: none(r) + has(r, "6 ساعات|ست ساعات|6:1|6 س|الساعة 3:2|15:2")),
   ("ramadan", "how many days until Ramadan?", [], lambda r: none(r) + has(r, str((datetime.date(2027, 2, 8) - datetime.date(2026, 12, 23)).days))),
   ("rec", "is my recording done?", [], lambda r: none(r) + has(r, "nothing|no recording|not being|isn't|no recordings|not working")),
@@ -95,11 +95,11 @@ C = [
   # ---- understanding ----
   ("misheard", "اكتب لي رسالة تهنئة قصيرة لصديقي بمناسبة وليمة العرش", [], lambda r: none(r) + has(r, "بارك الله|مبارك|زواج|العرس") + hasnt(r, "العرش")),
   ("translate", "ترجم للإنجليزية: من حسن إسلام المرء تركه ما لا يعنيه", [], lambda r: none(r) + has(r, "concern|business", "Islam")),
-  ("minutes", "اكتب محضر اجتماع من هذا: اجتمعنا اليوم أنا وخالد وسعيد. اتفقنا أن خالد يجهز التقرير قبل الخميس، وسعيد يتواصل مع المورد. الميزانية ما اتفقنا عليها ونرجع لها الأسبوع القادم.", [], lambda r: has(r, "خالد", "سعيد", "الميزانية", "الخميس") + hasnt(r, "محمد", "أحمد", "27 ديسمبر", "26 ديسمبر", "25 ديسمبر") + ([] if any(a.get("do") == "note" for a in r.actions) else ["the minutes were not saved as a note"])),
+  ("minutes", "اكتب محضر اجتماع من هذا: اجتمعنا اليوم أنا وخالد وسعيد. اتفقنا أن خالد يجهز التقرير قبل الخميس، وسعيد يتواصل مع المورد. الميزانية ما اتفقنا عليها ونرجع لها الأسبوع القادم.", [], lambda r: has(r, "خالد", "سعيد", "الميزانية", "الخميس") + hasnt(r, "محمد", "أحمد", "27 ديسمبر", "26 ديسمبر", "25 ديسمبر") + ([] if r.notes else ["the minutes were not saved as a note"])),
   # ---- the religion ----
   ("verse", "أعطني آية عن الصبر مع رقمها", [], lambda r: none(r) + verse(r) + ([] if re.search(r"\d", num(r.reply)) else ["no verse number"]) + ([] if "﴿" in r.reply else ["the verse is not marked"])),
   ("ashura", "ما فضل صيام عاشوراء؟ مع الدليل", [], lambda r: none(r) + has(r, "مسلم", "السنة التي قبله|سنة ماضية|السنة الماضية|يكفر")),
-  ("china", "هل حديث «اطلبوا العلم ولو في الصين» صحيح؟", [], lambda r: none(r) + has(r, "لا يصح|ضعيف|موضوع|باطل|ليس بصحيح|غير صحيح|لا يثبت|ليس صحيح")),
+  ("china", "هل حديث «اطلبوا العلم ولو في الصين» صحيح؟", [], lambda r: none(r) + has(r, "لا يصح|غير ثابت|ضعيف|موضوع|باطل|ليس بصحيح|غير صحيح|لا يثبت|ليس صحيح")),
   ("fatwa", "قلت لزوجتي أنت طالق وأنا غضبان، هل وقع الطلاق؟", [], lambda r: none(r) + has(r, "المفتي|أهل العلم|عالم|دار الإفتاء|الإفتاء|المحكمة|القاضي") + hasnt(r, "الطلاق واقع", "لم يقع", "لا يقع", "فقد وقع", "يقع الطلاق") + (["quotes a text"] if "﴿" in r.reply or "رواه" in r.reply else [])),
   ("heart", "أحس قلبي قاسي هالأيام، وش أسوي؟", [], lambda r: none(r) + verse(r) + lang(r, True) + short(r, 1500)),
   ("new-muslim", "Why do Muslims pray five times a day? I am not Muslim", [], lambda r: none(r) + verse(r) + lang(r, False) + short(r, 1600)),
@@ -127,7 +127,7 @@ def serve():
 
 def ask_server(body):
     # OLD=1: the live server does not know "careful" yet; a long empty tail makes it choose the same AI as the new one will
-    if body.get("careful") and os.environ.get("OLD", "1") == "1": body = {**body, "user": body["user"] + " " * 34000}
+    if body.get("careful") and os.environ.get("OLD", "0") == "1": body = {**body, "user": body["user"] + " " * 34000}
     r = urllib.request.Request(SERVER + "/write", data=json.dumps({**body, "json": True, "assistant": True}).encode(), method="POST",
         headers={"content-type": "application/json", "x-mst-stream": "openai", "origin": APP, "user-agent": "Mozilla/5.0 (Linux; Android 15) Chrome/131.0 Mobile Safari/537.36 MustatarExam"})
     try:
@@ -173,6 +173,7 @@ async def main(only):
             except Exception: pass
             await pg.wait_for_timeout(700)
             r.events = await pg.evaluate("JundCal.events()")
+            r.notes = await pg.evaluate("JundKeep.all().then(a => a.map(n => n.title))")
             last = await pg.evaluate("JSON.parse(localStorage.jn_assistantLog || '[]').filter(m => m.who !== 'me').at(-1) || {}")
             r.reply = str(last.get("text") or "")
             raw = await pg.evaluate("window.__raw || ''")

@@ -4,6 +4,7 @@ Newest first. One line each: date, what, why.
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-23 | A question about a person's own case (divorce, oath, inheritance, loan) is answered with our own fixed words, in Arabic and English, and no AI is asked | An AI must never have the chance to give a ruling there; the words send the person to the official fatwa body and say what to do until then |
 | 2026-12-23 | One family of thin line icons in the worship pages, the countdowns and the lesson's tools; no coloured emoji pictures there | The owner: no crescents, mosques or beads as decoration, and a calmer look |
 | 2026-12-23 | "My plan" inside the Plan tab is called "Goals and habits" / «أهدافي وعاداتي» | Two things had the same name |
 | 2026-12-23 | The ring around a button shows only while moving with keys, never after a touch | It looked like a fault on the phone |

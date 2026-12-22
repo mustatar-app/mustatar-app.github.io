@@ -868,7 +868,7 @@ async function send({ retryNotes = false, quiet = false, tries = 0 } = {}) {
     // the chat so far, each message cut to a fair length so one long answer does not push everything else out
     const past = log.slice(-10, -2), history = past.map((m, i) => `${m.who === 'me' ? 'He' : 'You'}: ${String(m.text || '').slice(0, i >= past.length - 2 ? 1400 : 420)}`).join('\n');
     const S_ = window.JundSources, B = window.JundBrain, lastSaid = String([...past].reverse().find(m => m.who === 'me')?.text || '');
-    const deep = /^(from my notes|ask my notes|من ملاحظاتي)/i.test(t), fatwa = !att && !!S_?.islamic(t) && S_.personal(t);
+    const deep = /^(from my notes|ask my notes|من ملاحظاتي)/i.test(t), fatwa = !att && !!S_?.own(t);
     const tiny = t.length < 24 && /^[\s\p{P}]*(?:ok(?:ay)?|thanks?|thank you|yes|no|طيب|تمام|شكرا?ً?|جزاك الله خيرا?ً?|حسنا?ً?|نعم|لا|أوكي|اوكي|زين|ممتاز)[\s\p{P}]*$/iu.test(t);
     // (a chat about notes he picked is answered from those notes)
     const religion = !att && !deep && !tiny && !scope.length && !!S_ && (S_.islamic(t) || (t.length < 60 && S_.islamic(lastSaid) && /^(و|طيب|ثم|لماذا|كيف|ما|هل|why|how|and|what|explain|اشرح|زد|أكثر|more)/i.test(t)));
@@ -895,7 +895,10 @@ async function send({ retryNotes = false, quiet = false, tries = 0 } = {}) {
     // words that must be right (the religion, a letter, a translation, minutes): the AI with the better Arabic goes first
     const careful = !tiny && !fatwa && (religion || B.writing(t) || B.feeling(t));
     let r;
-    if (att) {
+    // asked for nothing else than a ruling on his own case, or to complete a verse: our own words, no AI at all
+    const said = (fatwa && S_.islamic(t) && S_.CASE[B.lang(t)]) || (!att && await S_?.complete(t).catch(() => '')) || '';
+    if (said) { st = S.start(ar ? 'يكتب' : 'Writing'); r = { stop: 'STOP', text: JSON.stringify({ reply: said, actions: [] }) }; }
+    else if (att) {
       st = S.start(ar ? `قراءة الملف: ${att.name}` : `Reading the file: ${att.name}`, `${(att.size / 1048576).toFixed(1)} MB`);
       r = await window.JundAttach.askFiles(files, { system: sys, user: user + '\n\n(The file above is attached to this message. Read it to answer; if it has dates, times or tasks and the student asks, add them with actions. A photo of a timetable or academic calendar: read every row, Hijri and Gregorian dates, and offer to add them all.)', json: true, assistant: true, maxTokens: /محضر|minutes/i.test(user) ? 10000 : 6000,
         signal: AbortSignal.timeout(180000),
@@ -908,7 +911,7 @@ async function send({ retryNotes = false, quiet = false, tries = 0 } = {}) {
     let out = null;
     // a finished answer is read the forgiving way (a stray fence or word around the JSON is fine); a cut-off one is asked again
     const readOut = x => { try { if (x && x.stop === 'STOP') { const o = J.parseJSON(x.text); return o && typeof o.reply === 'string' ? o : null; } } catch {} return null; };
-    out = readOut(r);
+    out = readOut(r); if (out && B.looping(out.reply)) out = null;   // the same words over and over: not an answer
     if (!out && !att) {
       // cut off or not readable: one quiet second try, asking for a shorter answer
       S.note(st, ar ? 'محاولة ثانية…' : 'trying again…');
@@ -932,7 +935,7 @@ async function send({ retryNotes = false, quiet = false, tries = 0 } = {}) {
     if (!out) throw Object.assign(new Error(ar ? 'لم يكتمل الرد. أعد المحاولة.' : 'The response was interrupted. Try sending it again.'), { code: 'ai_busy' });
     // a verse or a hadith from its own memory never reaches him: it is looked up, asked again once, and left out if unknown
     if (S_ && typeof out?.reply === 'string') {
-      try {
+      if (!said) try {
         let a = await S_.audit(out.reply, t + '\n' + (sentQuote?.text || ''), religion);
         if (a.bad.length && !att) {
           S.note(st, ar ? 'أتحقق من النصوص…' : 'checking the texts…');

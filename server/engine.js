@@ -375,7 +375,7 @@ export async function talk(env, ctx, h, { system = '', user = '', images = [], j
       const out = Math.max(256, Math.min(Number(maxTokens) || 8000, CF_OUT_MAX));
       const input = {
         messages: chatMessages(system, user, images), max_tokens: out, temperature: formatResult ? 0 : 0.3,
-        chat_template_kwargs: { enable_thinking: !!think },
+        chat_template_kwargs: { enable_thinking: false },   // Gemma's own thinking took 20 to 80 seconds an answer and used up the free day (23 December 2026); "think" is for Groq only
         ...(wantJson ? { response_format: { type: 'json_object' } } : {}),
       };
       try {

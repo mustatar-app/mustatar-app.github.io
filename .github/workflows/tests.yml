@@ -72,6 +72,7 @@ jobs:
           python3 tests/today_minimal_test.py http://localhost:8765/
           python3 tests/identity_test.py http://localhost:8765/
           python3 tests/readable_test.py http://localhost:8765/
+          python3 tests/notes_page_test.py http://localhost:8765/
           python3 tests/notes_editing_test.py http://localhost:8765/
           python3 tests/hubs_adhkar_test.py http://localhost:8765/
           python3 tests/quran_test.py http://localhost:8765/

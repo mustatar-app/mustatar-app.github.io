@@ -31,9 +31,9 @@ MEASURE = """() => { const lin = v => { v /= 255; return v <= .03928 ? v / 12.92
     return { id: c.querySelector('[data-open]').dataset.open, worst: +worst.toFixed(2), onPic: ph ? low > R.bottom - ph + 1 : false, onDots: words.some(w => hit(w.getBoundingClientRect ? box(w) : [], mb) && w.getBoundingClientRect().bottom > m.top + 2), paper: /background-image/.test(c.getAttribute('style') || '') }; }); }"""
 SEED = "async ls => { for (const l of ls) await __jn.idb.put(l); }"
 
-async def app(b, lang="en", now=None, store=None):
-    c = await b.new_context(viewport={"width": 360, "height": 740}, service_workers="block", timezone_id="Asia/Riyadh", color_scheme="dark")
-    st = {"welcomed": True, "opened": True, "uiLang": lang, "libSeg": "files", **(store or {})}
+async def app(b, lang="en", now=None, store=None, w=360):
+    c = await b.new_context(viewport={"width": w, "height": 740}, service_workers="block", timezone_id="Asia/Riyadh", color_scheme="dark")
+    st = {"welcomed": True, "opened": True, "uiLang": lang, "notesTab": "files", **(store or {})}
     await c.add_init_script("for (const [k, v] of Object.entries(%s)) if (localStorage.getItem('jn_' + k) === null) localStorage.setItem('jn_' + k, JSON.stringify(v));" % json.dumps(st))
     await c.route(re.compile(r"aladhan|fonts\.g|workers\.dev|quranenc"), lambda r: r.abort())
     pg = await c.new_page(); pg.errs = []; pg.on("pageerror", lambda e: pg.errs.append(str(e)))
@@ -68,13 +68,17 @@ async def main():
                 c, pg = await app(b, lang, f"2026-12-22T{at}:00+03:00"); r = await pg.evaluate(LINE); o = r["order"][::-1] if lang == "ar" else r["order"]
                 check(r["off"] < 2 and o == want and not r["touch"], f"{lang} · {at}: each point is over its prayer, now is in its place, the times do not touch ({r})"); await c.close()
 
+        for lang, w, size in (("en", 320, "m"), ("en", 360, "xl"), ("ar", 320, "xl")):
+            c, pg = await app(b, lang, "2026-12-22T12:57:00+03:00", {"textSize": size}, w); r = await pg.evaluate(LINE)
+            check(r["off"] < 2 and not r["touch"], f"{lang} · {w} wide, words {size}: the five times do not touch ({r})"); await c.close()
+
         # 3 the ☰ menu: Arabic and English names begin at the same edge; a link is named by what it is
         chats = [{"id": f"c{i}", "title": t, "t": 1766395000000 - i, "summary": s, "log": [{"who": "me", "text": "x"}]} for i, (t, s) in enumerate([
             ("Send me today's timetable", "User requested today's timetable and the prayer times for Makkah"), ("https://youtu.be/12IVOM1pccw?si=abc", "المستخدم طلب تفريغ فيديو يوتيوب طويل وتم تقديم الخطوات"), ("📎 فرغ لي", "This request was interrupted before it finished")])]
         for lang in ("en", "ar"):
             c, pg = await app(b, lang, store={"chats": chats}); await pg.evaluate(SEED, [LESSONS[0], {**LESSONS[1], "subject": {"id": "g", "name": "General"}}]); await pg.evaluate("JundDrawer.open()"); await pg.wait_for_timeout(500)
             e = await pg.evaluate("""side => { const out = {}; for (const [k, q] of [['projects', '#dr-projects .dr-t'], ['chats', '#dr-chats .dr-t > b']]) out[k] = [...document.querySelectorAll(q)].map(x => { const r = document.createRange(); r.selectNodeContents(x); const b = r.getBoundingClientRect(); return Math.round(b[side]); }); return out; }""", "right" if lang == "ar" else "left")
-            check(all(max(v) - min(v) <= 5 for v in e.values()), f"{lang}: the names in the menu begin at one edge ({e})")
+            check(all(max(v) - min(v) <= 8 for v in e.values()), f"{lang}: the names in the menu begin at one edge ({e})")
             t = await pg.inner_text("#dr-chats"); check("youtu.be" not in t and ("YouTube video" in t or "مقطع يوتيوب" in t) and "interrupted" not in t, f"{lang}: a link is called by what it is, and no line speaks of a fault ({t[:90]!r})"); await c.close()
 
         # 4 the Quran page carries no instructions

@@ -219,7 +219,7 @@ function homeLayout() {
     const hb = store.get('habits', []) || [], hdone = hb.filter(h => h.days?.[td]).length, gs = (window.JundGoals?.all?.() || []).filter(g => g.status !== 'done');
     const avg = gs.length ? Math.round(gs.reduce((a, g) => a + (window.JundGoals.progress(g) || 0), 0) / gs.length * 100) : 0;
     ov.innerHTML = `<div class="ov-card"><b>${A ? 'نظرة عامة على يومك' : 'Your day at a glance'}</b>
-      <div class="ov-grid"><span><b>${DIG(ev.filter(e => e.done).length + '/' + ev.length)}</b><small>${A ? 'مهام اليوم' : 'tasks today'}</small></span><span><b>${DIG(hdone + '/' + hb.length)}</b><small>${A ? 'عادات' : 'habits'}</small></span><span><b>${DIG(gs.length)}</b><small>${A ? 'أهداف' : 'goals'}</small></span><span><b>${A ? DIG(avg) + '٪' : avg + '%'}</b><small>${A ? 'تقدّم الأهداف' : 'goal progress'}</small></span></div></div>`;
+      <div class="ov-grid"><span><b>${DIG(ev.filter(e => e.done).length + '/' + ev.length)}</b><small>${A ? 'مهام اليوم' : 'tasks today'}</small></span><span><b>${DIG(hdone + '/' + hb.length)}</b><small>${A ? 'عادات' : 'habits'}</small></span><span><b>${DIG(gs.length)}</b><small>${A ? 'أهداف' : 'goals'}</small></span><span><b>${A ? DIG(avg) + '٪' : avg + '%'}</b><small>${A ? 'تقدّم الأهداف' : 'progress'}</small></span></div></div>`;
   } }
   const ed = $('#hm-edit'); if (ed) ed.onclick = () => window.JundHomeEdit?.();
 }

@@ -353,7 +353,7 @@ function show(name) {
   noteUse(name);
   window.dispatchEvent(new Event('mustatar-screen'));
   $$('.tabbar [data-nav]').forEach(b => b.classList.toggle('on', b.dataset.nav === tab));
-  if (name === 'library') { renderLibrary(); window.JundRecorder?.list(); }
+  if (name === 'library') renderLibrary();
   if (name === 'calendar') window.JundCal?.render();
   if (name === 'studio') window.JundStudio?.open();
   if (name === 'recordings') window.JundRecs?.open();
@@ -361,7 +361,7 @@ function show(name) {
   if (name === 'inbox') window.JundInbox?.open();
   if (name === 'assistant') window.JundAssistant?.open();
   if (name === 'me') window.JundNav?.me();
-  if (name === 'settings') { renderPaletteSettings(); renderTools(); renderLearned(); }
+  if (name === 'settings') { paintFonts(); renderPaletteSettings(); renderTools(); renderLearned(); }
   if (name === 'result') requestAnimationFrame(fitPages);
   window.scrollTo(0, 0);
 }
@@ -3036,6 +3036,12 @@ async function renderLibrary() {
   $$('[data-more]', list).forEach(b => b.onclick = () => lessonMenu(b, b.dataset.more));
 }
 let libSub = '';
+// a subject opened from the ☰ menu: Notes → Lessons, with that subject chosen
+async function openSubject(name) {
+  const l = (await allLessons()).find(x => (x.subject?.name || '') === name);
+  libSub = l?.subject?.id || ''; $('#lib-search').value = ''; $('#lib-search').dispatchEvent(new Event('input'));
+  store.set('notesTab', 'files'); show('library');
+}
 // ⋮ on a lesson card: colour, background drawing, delete
 const LCOLORS = ['', 'coral', 'peach', 'sand', 'mint', 'sage', 'fog', 'storm', 'dusk', 'blossom', 'clay', 'chalk'];
 function lessonMenu(btn, id) {
@@ -3358,30 +3364,31 @@ applyTheme();
 window.JundApplyTheme = applyTheme;
 /* the app's font: a few clear Arabic + English typefaces to choose from (loaded only when chosen) */
 const UI_FONTS = [
-  ['plex', 'IBM Plex Sans Arabic', 'IBM Plex Sans Arabic:wght@400;500;600;700', 'Readex Pro'],
-  ['tajawal', 'Tajawal', 'Tajawal:wght@400;500;700', 'Tajawal'],
-  ['cairo', 'Cairo', 'Cairo:wght@400;500;600;700', 'Cairo'],
-  ['almarai', 'Almarai', 'Almarai:wght@400;700', 'Almarai'],
-  ['kufi', 'Noto Kufi Arabic', 'Noto Kufi Arabic:wght@400;500;600;700', 'Noto Kufi Arabic'],
-  ['rubik', 'Rubik', 'Rubik:wght@400;500;600;700', 'Rubik'],
-  ['naskh', 'Noto Naskh Arabic', 'Noto Naskh Arabic:wght@400;500;600;700', 'Noto Naskh Arabic'],
+  ['main', 'Mustatar', null, "'Inter', 'Vazirmatn'"],   // Inter for English, Vazirmatn for Arabic: kept in the app, so also without internet
+  ['plex', 'IBM Plex Sans Arabic', 'IBM Plex Sans Arabic:wght@400;500;600;700', "'IBM Plex Sans Arabic'"],
+  ['tajawal', 'Tajawal', 'Tajawal:wght@400;500;700', "'Tajawal'"],
+  ['cairo', 'Cairo', 'Cairo:wght@400;500;600;700', "'Cairo'"],
+  ['almarai', 'Almarai', 'Almarai:wght@400;700', "'Almarai'"],
+  ['kufi', 'Noto Kufi Arabic', 'Noto Kufi Arabic:wght@400;500;600;700', "'Noto Kufi Arabic'"],
+  ['rubik', 'Rubik', 'Rubik:wght@400;500;600;700', "'Rubik'"],
+  ['naskh', 'Noto Naskh Arabic', 'Noto Naskh Arabic:wght@400;500;600;700', "'Noto Naskh Arabic'"],
 ];
+// 22 December 2026: the app's letters changed. Everyone moves to the new ones once; the old ones stay in the list
+if ((store.get('fontV', 0) || 0) < 1) { if (store.get('uiFont', 'plex') === 'plex') store.set('uiFont', 'main'); store.set('fontV', 1); }
+const fontNow = () => UI_FONTS.find(x => x[0] === store.get('uiFont', 'main')) || UI_FONTS[0];
+function fetchFont(f) { const id = 'font-' + f[0]; if (!f[2] || document.getElementById(id)) return; const l = document.createElement('link'); l.id = id; l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=' + f[2].replace(/ /g, '+') + '&display=swap'; document.head.appendChild(l); }
 function applyUiFont() {
-  const f = UI_FONTS.find(x => x[0] === store.get('uiFont', 'plex')) || UI_FONTS[0];
-  const root = document.documentElement.style;
-  if (f[0] === 'plex') { root.removeProperty('--ui'); root.removeProperty('--head'); return; }
-  const id = 'font-' + f[0];
-  if (!document.getElementById(id)) { const l = document.createElement('link'); l.id = id; l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=' + f[2].replace(/ /g, '+') + '&display=swap'; document.head.appendChild(l); }
-  root.setProperty('--ui', `'${f[1]}', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif`);
-  root.setProperty('--head', `'${f[3]}', '${f[1]}', system-ui, sans-serif`);
+  const f = fontNow(), root = document.documentElement.style;
+  if (f[0] === 'main') { root.removeProperty('--ui'); root.removeProperty('--head'); return; }
+  fetchFont(f);
+  for (const k of ['--ui', '--head']) root.setProperty(k, `${f[3]}, 'Inter', 'Vazirmatn', system-ui, sans-serif`);
 }
 applyUiFont();
 function paintFonts() {
   const box = $('#ui-font'); if (!box) return;
-  const cur = store.get('uiFont', 'plex');
-  box.innerHTML = UI_FONTS.map(f => `<button type="button" class="font-b ${f[0] === cur ? 'on' : ''}" data-font="${f[0]}"><b style="font-family:'${f[1]}'">مستطر Aa</b><small>${f[1]}</small></button>`).join('');
-  // a preview of each needs the font: load them while the settings are open
-  for (const f of UI_FONTS.slice(1)) { const id = 'font-' + f[0]; if (!document.getElementById(id)) { const l = document.createElement('link'); l.id = id; l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=' + f[2].replace(/ /g, '+') + '&display=swap'; document.head.appendChild(l); } }
+  const cur = fontNow()[0];
+  box.innerHTML = UI_FONTS.map(f => `<button type="button" class="font-b ${f[0] === cur ? 'on' : ''}" data-font="${f[0]}"><b style="font-family:${f[3]}">مستطر Aa</b><small>${f[1]}</small></button>`).join('');
+  if (!$('#screen-settings')?.hidden) UI_FONTS.forEach(fetchFont);   // a preview of each needs the font: asked for only while the settings are open
   box.querySelectorAll('[data-font]').forEach(b => b.onclick = () => { store.set('uiFont', b.dataset.font); applyUiFont(); paintFonts(); });
 }
 window.JundFonts = { applyUiFont, paintFonts };
@@ -3605,7 +3612,7 @@ setTimeout(() => {
 document.querySelectorAll('#screen-settings > details.card').forEach(d => { d.classList.add('set-sec'); d.classList.remove('card'); });
 show('assistant');
 receiveShared();
-const APP_VERSION = '8.13';
+const APP_VERSION = '8.14';
 renderQueue(); setTimeout(processQueue, 2500);
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => { r.update(); document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); }); }).catch(() => {});
@@ -3652,7 +3659,7 @@ $('#lib-ask').onclick = () => {
 // start transcribing a YouTube link from anywhere (the Assistant, a share)
 const startYouTube = url => window.JundWork?.link(url);
 // shared with calendar.js, studio.js and offline.js
-window.JN = { speechLangs, applyTools, saveProfile, TOOLS, HARD, store, cloud, esc, ar, show, callServer, serverFetch, readStream, shrinkImage, callBig, parseJSON, getJSON, langOf, errText, allLessons, openLesson,
+window.JN = { openSubject, speechLangs, applyTools, saveProfile, TOOLS, HARD, store, cloud, esc, ar, show, callServer, serverFetch, readStream, shrinkImage, callBig, parseJSON, getJSON, langOf, errText, allLessons, openLesson,
   noteRetry: value => pdfProgress('attachment', 'latest', value),
   saveLesson, download, safeName, addFiles, makeAttachmentNotes, makeWork, filesOk: validateAndQueueFiles, fullPage, ytList, fromLink, isPdfFile, pdfPages, startYouTube, me, keepAwake, engineKind, splitText, cleanHeator: cleanHeard, current: () => current };
 // for testing only

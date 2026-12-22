@@ -57,13 +57,11 @@ const HUBS = {
       { k: 'pin', ic: 'pin', t: () => L('Prayer times & alerts', 'أوقات الصلاة والتنبيه'), s: () => $('#prayer-place')?.selectedOptions?.[0]?.textContent || L('Choose your city', 'اختر مدينتك'), go: () => { J.show('settings'); setTimeout(() => { const c = $('#prayer-place')?.closest('details,.card'); if (c) { if (c.tagName === 'DETAILS') c.open = true; c.scrollIntoView({ block: 'start', behavior: 'smooth' }); } }, 120); } },
       { k: 'islam', ic: 'islam', t: () => L('Discover Islam', 'تعرّف على الإسلام'), s: () => L('Short answers from trusted sources, in your language', 'إجابات قصيرة من مصادر موثوقة، بلغتك'), go: () => window.JundIslam?.open(), screen: 'islam' },
     ] },
-  tools: { ic: 'tools', t: () => L('My tools', 'أدواتي'), sub: () => L('Studio, recordings, the alarm and your chats.', 'الاستوديو والتسجيلات والمنبّه ومحادثاتك.'), now: () => '',
+  tools: { ic: 'tools', t: () => L('My tools', 'أدواتي'), sub: () => L('The alarm, focus lock, and bringing your work here.', 'المنبّه وقفل التركيز ونقل أعمالك إلى هنا.'), now: () => '',
+    // one home for each thing: recordings are in Notes, Studio is on Me, chats are in the ☰ menu
     parts: [
-      { k: 'mic', ic: 'mic', t: () => L('Recordings and files', 'التسجيلات والملفات'), s: () => L('Every recording, its notes and minutes', 'كل تسجيل وملاحظاته ومحضره'), go: () => J.show('recordings'), screen: 'recordings' },
-      { k: 'studio', ic: 'studio', t: () => L('Studio', 'الاستوديو'), s: () => L('Text on photos and videos, subtitles', 'نص على الصور والفيديو، وترجمة مكتوبة'), go: () => J.show('studio'), screen: 'studio' },
       { k: 'alarm', ic: 'alarm', t: () => L('Alarm', 'المنبّه'), s: () => { const n = (window.JundAlarm?.all?.() || []).filter(a => a.on !== false).length; return n ? L(`${n} on`, `${N(n)} مفعّل`) : L('Rings even when the app is closed', 'يرن حتى والتطبيق مغلق'); }, go: () => window.JundAlarm?.open() },
       { k: 'lock', ic: 'lock', t: () => L('Focus lock', 'قفل التركيز'), s: () => L('Stay in Mustatar, phone silent', 'ابقَ في مستطر والهاتف صامت'), go: () => window.JundLock?.open() },
-      { k: 'chat', ic: 'chat', t: () => L('Assistant chats', 'محادثات المساعد'), s: () => { const n = window.JundAssistant?.chats?.().length || 0; return n ? L(`${n} chats`, `${N(n)} محادثة`) : L('Your conversations with Mustatar', 'محادثاتك مع مستطر'); }, go: () => window.JundDrawer?.open() },
       { k: 'bring', ic: 'bring', t: () => L('Bring your work', 'انقل أعمالك'), s: () => L('From Google Keep, Drive, Evernote, Notion…', 'من Google Keep وDrive وEvernote وNotion…'), go: () => window.JundImport?.open() },
     ] },
 };

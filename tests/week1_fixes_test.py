@@ -40,7 +40,7 @@ async def main():
         check(locked and not st[0] and st[1] != 'hidden', f"leaving the Mushaf pages by a tab unlocks the app ({locked}, {st})")
         # 3. a coloured note in a colour theme
         await pg.evaluate("JundKeep.addMany([{ id: 'n-col', title: 'Colour test', text: 'x', created: Date.now() }])")
-        await pg.evaluate("document.documentElement.dataset.ink = 'paper'; JN.show('library')"); await pg.wait_for_timeout(600)
+        await pg.evaluate("document.documentElement.dataset.ink = 'paper'; JundKeep.open()"); await pg.wait_for_timeout(600)
         plain = await pg.evaluate("getComputedStyle(document.querySelector('.kp-card[data-id=\"n-col\"]')).backgroundColor")
         await pg.evaluate("(() => { const c = document.querySelector('.kp-card[data-id=\"n-col\"]'); c.dataset.c = 'mint'; })()")
         mint = await pg.evaluate("getComputedStyle(document.querySelector('.kp-card[data-id=\"n-col\"]')).backgroundColor")

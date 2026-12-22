@@ -52,7 +52,7 @@ function build() {
   el.addEventListener('click', e => { if (e.target === el) close(); });
   $('.dr-x', el).onclick = close;
   $('.dr-new', el).onclick = () => { A()?.newChat(); J.show('assistant'); close(); setTimeout(() => $('#as-text')?.focus(), 200); };
-  $('#dr-work', el).onclick = () => { close(); window.JundRecs?.show(); };
+  $('#dr-work', el).onclick = () => { close(); J.show('recordings'); };
   $('[data-to="settings"]', el).onclick = () => { J.show('settings'); close(); };
   el.querySelectorAll('[data-nav-to]').forEach(b => b.onclick = () => { J.show(b.dataset.navTo); close(); });
   el.querySelectorAll('[data-hub]').forEach(b => b.onclick = () => { close(); window.JundHub?.open(b.dataset.hub); });
@@ -86,10 +86,9 @@ async function fill() {
     ? ps.slice(0, 6).map(p => `<button type="button" class="dr-item" data-p="${esc(p.raw || p.n)}"><span class="dr-ic">${folder}</span><span class="dr-t" dir="auto">${esc(p.n)}</span><small>${p.c}</small></button>`).join('')
     : `<div class="dr-empty">${L('Your subjects appear here when you make notes.', 'تظهر موادك هنا عندما تصنع ملاحظات.')}</div>`;
   if (ps.length > 6) $('#dr-projects', el).insertAdjacentHTML('beforeend', `<button type="button" class="dr-item dr-all" data-all="lib"><span class="dr-ic"></span><span class="dr-t">${L(`All ${ps.length} projects`, `كل المشاريع (${ps.length})`)}</span></button>`);
-  const all = $('[data-all]', el); if (all) all.onclick = () => { J.show('library'); close(); };
+  const all = $('[data-all]', el); if (all) all.onclick = () => { J.openSubject(''); close(); };
   el.querySelectorAll('[data-p]').forEach(b => b.onclick = () => {
-    J.show('library'); const s = $('#lib-search'); if (s) { s.value = b.dataset.p; s.dispatchEvent(new Event('input')); }
-    close();
+    J.openSubject(b.dataset.p); close();
   });
   const rec = ls.slice().sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5);
   $('#dr-recent', el).innerHTML = rec.length

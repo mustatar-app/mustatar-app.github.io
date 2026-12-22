@@ -13,7 +13,9 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400&family=Amiri+Quran&family=Scheherazade+New:wght@400;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Readex+Pro:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400&family=Amiri+Quran&family=Scheherazade+New:wght@400;700&display=swap">
+<link rel="preload" href="vendor/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="vendor/fonts/vazirmatn.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -208,14 +210,15 @@
 
   <!-- library -->
   <section class="screen" id="screen-library" hidden>
-    <div class="row-between"><h1 class="screen-title">Notes</h1></div>
-    <div class="lib-ask-row"><input id="lib-search" class="search" type="search" dir="auto" placeholder="Search your notes"><button type="button" class="ghost lib-ask" id="lib-ask">✦ Ask my notes</button></div>
+    <div id="nt-head">
+      <div class="row-between"><h1 class="screen-title">Notes</h1></div>
+      <div class="lib-ask-row"><input id="lib-search" class="search" type="search" dir="auto" placeholder="Search your notes"><button type="button" class="ghost lib-ask" id="lib-ask" aria-label="Ask my notes">✦ Ask</button></div>
+    </div>
     <div id="cloud-status" class="muted"></div>
-    <div class="card" hidden><div class="card-h">Recordings</div><div id="rec-list"></div></div>
     <div id="library-list"></div>
     <div class="row-gap lib-tools">
-      <button type="button" class="primary" id="book-year">Make my year book</button>
-      <button type="button" class="ghost" id="book-mawaiz">Reminders book for all subjects</button>
+      <button type="button" class="ghost small" id="book-year">Make my year book</button>
+      <button type="button" class="ghost small" id="book-mawaiz">Reminders book for all subjects</button>
     </div>
     <div class="progress small" id="book-progress" hidden><div class="spinner" aria-hidden="true"></div><div id="book-progress-text">Preparing the book…</div></div>
   </section>
@@ -594,6 +597,7 @@
 <script src="dictate.js"></script>
 <script src="ical.js"></script>
 <script src="recordings.js"></script>
+<script src="notes.js"></script>
 <script src="work.js"></script>
 <script src="inbox.js"></script>
 <script src="pending.js"></script>

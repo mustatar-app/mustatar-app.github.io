@@ -6,8 +6,9 @@ idea is wrong or costly.
 
 ## Safety
 1. Never push to `main` and never force-push. Work on a branch, open a pull request, merge only when every check is green.
+   Small fixes and new tests may then be merged without asking (the owner's yes, 22 December 2026).
 2. These need the owner's written OK first, and a line in `docs/decisions.md`: sign-in, people's data on the server,
-   payments and prices, keys, app permissions, the privacy page, `.github/`, `server/wrangler.toml`, `sw.js` rules
+   payments and prices, keys, app permissions, the privacy page, `.github/` (except adding a test to the list), `server/wrangler.toml`, `sw.js` rules
    (not the version number), `manifest.webmanifest`, new screens, and any new library or outside service.
 3. No secret in code, in the app, in logs or in messages. Keys live only in GitHub and Cloudflare secrets.
    If one leaks: stop, and ask the owner to replace it.

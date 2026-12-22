@@ -16,15 +16,16 @@ const daysTo = date => Math.round((day0(new Date(date + 'T12:00')) - day0(new Da
 const hParts = d => window.JundFeatures?.hijriParts?.(d);
 
 /* ---------- Islamic dates (Umm al-Qura) ---------- */
+const ico = k => window.JundHub?.IC?.[k] ? window.JundHub.svg(window.JundHub.IC[k], 20) : '';
 const ISLAMIC = [
-  { id: 'ramadan', m: 9, d: 1, en: 'Ramadan', ar: 'رمضان', ic: '🌙', len: 30 },
-  { id: 'qadr', m: 9, d: 21, en: 'Last ten nights', ar: 'العشر الأواخر', ic: '✨', len: 10 },
-  { id: 'fitr', m: 10, d: 1, en: 'Eid al-Fitr', ar: 'عيد الفطر', ic: '🎉', len: 3 },
-  { id: 'dhul10', m: 12, d: 1, en: 'First ten days of Dhul-Hijjah', ar: 'عشر ذي الحجة', ic: '📿', len: 10, off: true },
-  { id: 'arafah', m: 12, d: 9, en: 'Day of Arafah', ar: 'يوم عرفة', ic: '🕋', len: 1 },
-  { id: 'adha', m: 12, d: 10, en: 'Eid al-Adha', ar: 'عيد الأضحى', ic: '🐑', len: 4 },
-  { id: 'hijri', m: 1, d: 1, en: 'Start of the Hijri year', ar: 'بداية السنة الهجرية', ic: '🌒', len: 1 },
-  { id: 'ashura', m: 1, d: 10, en: 'Ashura', ar: 'عاشوراء', ic: '🤲', len: 1 },
+  { id: 'ramadan', m: 9, d: 1, en: 'Ramadan', ar: 'رمضان', ic: 'dusk', len: 30 },
+  { id: 'qadr', m: 9, d: 21, en: 'Last ten nights', ar: 'العشر الأواخر', ic: 'star', len: 10 },
+  { id: 'fitr', m: 10, d: 1, en: 'Eid al-Fitr', ar: 'عيد الفطر', ic: 'gift', len: 3 },
+  { id: 'dhul10', m: 12, d: 1, en: 'First ten days of Dhul-Hijjah', ar: 'عشر ذي الحجة', ic: 'beads', len: 10, off: true },
+  { id: 'arafah', m: 12, d: 9, en: 'Day of Arafah', ar: 'يوم عرفة', ic: 'hill', len: 1 },
+  { id: 'adha', m: 12, d: 10, en: 'Eid al-Adha', ar: 'عيد الأضحى', ic: 'gift', len: 4 },
+  { id: 'hijri', m: 1, d: 1, en: 'Start of the Hijri year', ar: 'بداية السنة الهجرية', ic: 'week', len: 1 },
+  { id: 'ashura', m: 1, d: 10, en: 'Ashura', ar: 'عاشوراء', ic: 'drop', len: 1 },
 ];
 let hCache = { day: '', map: null };
 // the next start date (YYYY-MM-DD) of each Islamic date, and whether we are inside it now (e.g. "Ramadan, day 12")
@@ -76,7 +77,7 @@ function list() {
     for (const e of window.JundCal?.events?.() || []) {
       if (e.type !== 'exam' || e.done || !e.date) continue;
       const n = daysTo(e.date); if (n < 0 || n > 60) continue;
-      out.push({ id: 'ev:' + e.id, kind: 'exam', ic: '📝', title: e.title, date: e.date, days: n });
+      out.push({ id: 'ev:' + e.id, kind: 'exam', ic: 'sheet', title: e.title, date: e.date, days: n });
     }
   }
   return out.sort((a, b) => (a.inside ? -1 : a.days) - (b.inside ? -1 : b.days));
@@ -95,7 +96,7 @@ function paint() {
   line.hidden = !c;
   if (!c) return;
   line.classList.toggle('now', !!(c.inside || c.days === 0));
-  line.innerHTML = `<span aria-hidden="true">${c.ic}</span><span dir="auto"><b>${esc(c.title)}</b> · ${esc(when(c))}</span><span class="cd-more" aria-hidden="true">›</span>`;
+  line.innerHTML = `<span class="cd-lic" aria-hidden="true">${ico(c.ic) || c.ic}</span><span dir="auto"><b>${esc(c.title)}</b> · ${esc(when(c))}</span><span class="cd-more" aria-hidden="true">›</span>`;
 }
 
 /* ---------- timers and the stopwatch ---------- */
@@ -171,7 +172,7 @@ function draw(d, focusAdd) {
   const body = d.querySelector('#cd-body');
   if (tab === 'count') {
     const all = list();
-    body.innerHTML = `<div class="cd-list">${all.length ? all.map(c => `<div class="cd-item"><span class="cd-ic">${c.ic}</span><span class="cd-t"><b dir="auto">${esc(c.title)}</b><small>${esc(new Date(c.date + 'T12:00').toLocaleDateString(AR() ? 'ar-SA-u-ca-gregory-nu-arab' : 'en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }))}${c.sub ? ' · ' + esc(c.sub) : ''}${c.yearly ? ' · ' + t('every year', 'كل سنة') : ''}</small></span><span class="cd-n${c.inside || c.days === 0 ? ' now' : ''}">${esc(when(c))}</span>${c.kind === 'mine' ? `<button type="button" class="icon-btn small" data-del="${esc(c.id)}" aria-label="${t('Remove', 'حذف')}">✕</button>` : c.kind === 'islamic' ? `<button type="button" class="icon-btn small" data-hide="${esc(c.id)}" aria-label="${t('Hide', 'إخفاء')}">✕</button>` : ''}</div>`).join('') : `<p class="muted">${t('No countdowns yet.', 'لا عدّ تنازلي بعد.')}</p>`}</div>
+    body.innerHTML = `<div class="cd-list">${all.length ? all.map(c => `<div class="cd-item"><span class="cd-ic">${ico(c.ic) || c.ic}</span><span class="cd-t"><b dir="auto">${esc(c.title)}</b><small>${esc(new Date(c.date + 'T12:00').toLocaleDateString(AR() ? 'ar-SA-u-ca-gregory-nu-arab' : 'en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }))}${c.sub ? ' · ' + esc(c.sub) : ''}${c.yearly ? ' · ' + t('every year', 'كل سنة') : ''}</small></span><span class="cd-n${c.inside || c.days === 0 ? ' now' : ''}">${esc(when(c))}</span>${c.kind === 'mine' ? `<button type="button" class="icon-btn small" data-del="${esc(c.id)}" aria-label="${t('Remove', 'حذف')}">✕</button>` : c.kind === 'islamic' ? `<button type="button" class="icon-btn small" data-hide="${esc(c.id)}" aria-label="${t('Hide', 'إخفاء')}">✕</button>` : ''}</div>`).join('') : `<p class="muted">${t('No countdowns yet.', 'لا عدّ تنازلي بعد.')}</p>`}</div>
       <form class="cd-add-f" id="cd-add"><b>${t('New countdown', 'عدّ تنازلي جديد')}</b>
         <input id="cd-title" dir="auto" maxlength="60" required placeholder="${t('e.g. Final exams, my trip, wedding', 'مثال: الاختبارات النهائية، سفري، الزواج')}">
         <div class="cd-two"><input id="cd-date" type="date" required min="${iso(new Date())}"><label class="cd-chk"><input type="checkbox" id="cd-yearly"> ${t('Every year', 'كل سنة')}</label></div>

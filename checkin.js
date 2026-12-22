@@ -113,7 +113,7 @@ function paintCards() {
         <label class="ci-when"><span>${L('Ask me every evening at', 'اسألني كل مساء الساعة')}</span><input type="time" id="ci-time" value="${at()}"></label></div>`
     : `<div class="cc-card ${x.st}">
         <small class="cc-k">${typeL(x.kind)}${x.time ? ' · ' + x.time : ''}${x.target ? ' · ' + esc(x.target) : ''}${x.late ? ' · ' + L('late', 'متأخرة') : ''}</small>
-        <b class="cc-q" dir="auto">${esc(question(x))}</b>
+        <b class="cc-q" dir="auto">${esc(question(x)).replace(esc(x.title), `<bdi>${esc(x.title)}</bdi>`)}</b>
         <button type="button" class="ci-mic cc-mic ${rec ? 'on' : ''}" id="ci-mic" aria-label="${rec ? L('Stop', 'إيقاف') : L('Answer by voice', 'أجب بصوتك')}">${rec ? '■' : micSvg}</button>
         <small class="cc-hint" id="ci-st">${rec ? L('Listening… just answer', 'أستمع… أجب فقط') : L('Say “yes”, “no, because…”, or “half”', 'قل: «نعم» — أو «لا، لأن…» — أو «نصفها»')}</small>
         ${x.note ? `<small class="cc-note" dir="auto">“${esc(x.note)}”</small>` : ''}

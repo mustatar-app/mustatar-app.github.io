@@ -144,7 +144,7 @@ async function show(line, el) {
 function setMode(on) {
   document.body.classList.toggle('proof-on', on);
   const b = document.getElementById('rt-proof');
-  if (b) { b.setAttribute('aria-pressed', String(on)); b.textContent = on ? t('✓ Tap a line to check it', '✓ اضغط أي سطر لتتحقق منه') : t('🔍 Where is this from?', '🔍 من أين هذا؟'); }
+  if (b) { b.setAttribute('aria-pressed', String(on)); b.querySelector('span').textContent = on ? t('Tap a line', 'اضغط أي سطر') : t('Where from?', 'من أين هذا؟'); }
 }
 function onLesson(l) {
   lesson = l;
@@ -153,8 +153,8 @@ function onLesson(l) {
   const box = document.getElementById('result-tools');
   document.getElementById('rt-proof')?.remove();
   if (!box || l.draft || !String(l.transcript || '').trim()) return;
-  const b = document.createElement('button'); b.type = 'button'; b.className = 'ghost small'; b.id = 'rt-proof';
-  box.prepend(b); setMode(false);
+  box.insertAdjacentHTML('beforeend', window.JundHub.tile('rt-proof', 'find', 'Where from?', 'من أين هذا؟'));
+  const b = document.getElementById('rt-proof'); setMode(false);
   b.onclick = () => { const on = !document.body.classList.contains('proof-on'); setMode(on); if (on) window.JundCal?.toast(t('Tap any line of the notes to see where it came from', 'اضغط أي سطر في الملاحظات لترى من أين جاء'), 3500); };
 }
 // taps on the notes while checking

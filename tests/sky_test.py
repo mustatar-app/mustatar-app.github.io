@@ -67,8 +67,10 @@ async def main():
         ok(await pg.evaluate("document.documentElement.scrollWidth <= innerWidth"), "nothing wider than the phone"); await pg.context.close()
         # ---- opening the app: the first picture clears into the sky, then the app rises
         pg = await page(b, person=True, at=None, store=dict(introSeen="1")); await pg.goto(URL + "?intro=1"); await pg.wait_for_function("window.JundSky")
+        await pg.evaluate("JundCal.toast('A message', 6000)"); ok(not await pg.evaluate("[...document.querySelectorAll('.toast, [class*=toast]')].some(t => t.getClientRects().length && t.textContent.includes('A message'))"), "a message waits while the app is opening")
         ok(await pg.evaluate("document.body.classList.contains('sky-arrive') && document.querySelector('#intro.sky') !== null"), "opening: the first picture clears into the real sky")
         await pg.wait_for_function("!document.querySelector('#intro') && !document.body.classList.contains('sky-arrive')", timeout=9000); await pg.wait_for_timeout(1300)
+        await pg.wait_for_function("document.body.textContent.includes('A message')", timeout=4000); ok(True, "and is shown once the app is there")
         ok(await pg.evaluate("getComputedStyle(document.querySelector('main')).opacity === '1' && getComputedStyle(document.querySelector('.tabbar')).opacity === '1'"), "then the app is there, whole"); ok(not pg.errs, "no page errors on opening", pg.errs[:2]); await pg.context.close()
         # ---- a phone that cannot draw it
         pg = await page(b, person=True, at=None, extra="const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, ...a) { return /webgl/.test(t) ? null : g.call(this, t, ...a); };")

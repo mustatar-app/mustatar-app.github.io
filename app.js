@@ -271,6 +271,9 @@ function renderPaletteSettings() {
 }
 
 /* ---------- navigation ---------- */
+// the ring around a button shows only while someone moves with keys (style.css :root[data-keys])
+addEventListener('keydown', e => { if (e.key === 'Tab' || /^Arrow/.test(e.key)) document.documentElement.dataset.keys = '1'; }, true);
+addEventListener('pointerdown', () => { delete document.documentElement.dataset.keys; }, true);
 const SCREENS = ['new', 'result', 'library', 'calendar', 'studio', 'settings', 'assistant', 'recordings', 'pending', 'inbox', 'me', 'habits', 'goals', 'adhkar', 'islam', 'hub', 'quran'];
 /* the phone's back button (and the browser's): goes back through the screens like other apps; tabs go back to Today;
    an open sheet or window closes first; on Today, a second press leaves the app */
@@ -345,8 +348,8 @@ function show(name) {
   for (const s of SCREENS) { const el = $('#screen-' + s); if (el) el.hidden = s !== name; }
   // which tab is lit: every screen belongs to one place (Notes, Plan, Worship or Me)
   const worshipOn = !document.body.classList.contains('no-worship-tab'), hubNow = window.JundHub?.current?.() || '';
-  const tab = ['result', 'new', 'recordings', 'pending'].includes(name) ? 'library'
-    : ['goals', 'habits', 'inbox'].includes(name) ? 'calendar'
+  const tab = ['result', 'new', 'recordings'].includes(name) ? 'library'
+    : ['goals', 'habits', 'inbox', 'pending'].includes(name) ? 'calendar'
     : ['quran', 'adhkar', 'islam'].includes(name) ? (worshipOn ? 'worship' : 'me')
     : name === 'hub' ? (hubNow === 'plan' ? 'calendar' : hubNow === 'worship' && worshipOn ? 'worship' : 'me')
     : ['settings', 'studio'].includes(name) ? 'me' : name;

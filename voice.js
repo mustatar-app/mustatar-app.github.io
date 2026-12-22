@@ -265,11 +265,8 @@ try { speechSynthesis.getVoices(); } catch {}
 /* ---------------- where the talk button appears ---------------- */
 function onLesson(l) {
   const box = $('#result-tools'); if (!box || $('#rt-voice', box)) return;
-  const b = document.createElement('button');
-  b.type = 'button'; b.className = 'primary small'; b.id = 'rt-voice'; b.setAttribute('data-noi18n', '');
-  b.textContent = L('🎙 Talk about this file', '🎙 تحدّث عن هذا الملف');
-  b.onclick = () => forLesson(l);
-  box.prepend(b);
+  box.insertAdjacentHTML('afterbegin', window.JundHub.tile('rt-voice', 'mic', 'Talk', 'تحدّث عنه'));
+  $('#rt-voice', box).onclick = () => forLesson(l);
 }
 function forLesson(l) {
   open({ lesson: l, onSave: async turns => {

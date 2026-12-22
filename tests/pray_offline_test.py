@@ -51,7 +51,8 @@ async def main():
         here = "prayerPlace: { key: 'here', name: 'London', named: true, zone: 'Europe/London', lat: 51.5074, lon: -0.1278 }"
         c, pg, hits = await page(here, "Europe/London"); t0 = await pg.evaluate(f"JundFeatures.timesFor({now})")
         check(bool(t0) and hits, f"London without internet: times are shown at once ({t0 and t0['Fajr']}), and the local timetable was asked for"); await c.close()
-        import datetime; d = datetime.date.today(); ans = json.dumps({"data": [day(d.strftime("%d-%m-%Y"), "05:55")]})
+        import datetime, zoneinfo; d = datetime.datetime.now(zoneinfo.ZoneInfo('Europe/London')).date();   # the day in London, not where this machine is
+        ans = json.dumps({"data": [day(d.strftime("%d-%m-%Y"), "05:55")]})
         c, pg, hits = await page(here, "Europe/London", ans); t1 = await pg.evaluate(f"JundFeatures.timesFor({now})")
         rule = await pg.evaluate("JSON.parse(localStorage.getItem('jn_prayerPlace')).rule")
         check(t1["Fajr"] == "05:55", "with internet the local authority's own times come first")

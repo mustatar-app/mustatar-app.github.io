@@ -738,12 +738,12 @@ export default {
       const raw = await req.text();
       if (raw.length > MAX_BODY) return json({ error: 'text too long', code: 'toolong' }, 413, h);
       let body; try { body = JSON.parse(raw); } catch { return json({ error: 'bad request' }, 400, h); }
-      const { system = '', user = '', maxTokens = 30000, json: wantJson = true, studyNotes = false, assistant = false, claude = false } = body || {};
+      const { system = '', user = '', maxTokens = 30000, json: wantJson = true, studyNotes = false, assistant = false, claude = false, think = false, careful = false } = body || {};
       if (typeof system !== 'string' || typeof user !== 'string' || !user) return json({ error: 'bad request' }, 400, h);
       const structured = studyNotes === true && wantJson;
       const fullSystem = structured ? (system + '\n\n' + NOTE_SHAPE).trim() : assistant === true ? system : (system + '\n\n' + CLAUDE_NOTE_FORMAT).trim();
       // Claude is asked for by name only for notes and meeting minutes (and the assistant when it writes minutes)
-      return AI.talk(env, ctx, h, { system: fullSystem, user, json: !!wantJson, maxTokens, prefer: assistant === true ? 'groq' : 'cf', direct, claude: await mayClaude(claude) });
+      return AI.talk(env, ctx, h, { system: fullSystem, user, json: !!wantJson, maxTokens, prefer: assistant === true && careful !== true ? 'groq' : 'cf', direct, think: assistant === true && think === true, claude: await mayClaude(claude), last: () => mayClaude(true) });
     }
 
     /* ----- an audio piece → its transcript; a photo of a page → its text ----- */

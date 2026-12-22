@@ -347,7 +347,7 @@ const textOf = j => { const c = j?.choices?.[0]; return { text: c?.message?.cont
 
 // prefer: 'cf' for notes, long text and pages; 'groq' for the assistant and voice, which must answer fast.
 // formatResult: when set, the whole answer is checked first (for page reading) and a bad one counts as a failure.
-export async function talk(env, ctx, h, { system = '', user = '', images = [], json: wantJson = false, maxTokens = 8000, prefer = 'cf', stream = true, formatResult, direct = false, prefix = '', think = false, paidPlan = false, claude = false }) {
+export async function talk(env, ctx, h, { system = '', user = '', images = [], json: wantJson = false, maxTokens = 8000, prefer = 'cf', stream = true, formatResult, direct = false, prefix = '', think = false, paidPlan = false, claude = false, last = null }) {
   const tally = new Tally();
   const inTok = estTokens(system) + estTokens(user) + images.length * 1100;
   const streaming = stream && !formatResult;
@@ -442,7 +442,7 @@ export async function talk(env, ctx, h, { system = '', user = '', images = [], j
       }
     }
   }
-  if (!claude && useClaude && prefer === 'groq') { const r = await viaClaude(); if (r) return r; }   // the cheaper ones failed: Claude as the last resort
+  if (!claude && useClaude && prefer === 'groq' && last && await last()) { const r = await viaClaude(); if (r) return r; }   // the cheaper ones failed: Claude as the last resort, only for those who may use it (it costs money)
   return tally.answer(h);
 }
 

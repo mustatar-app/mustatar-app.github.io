@@ -46,7 +46,7 @@
   if (first) el.classList.add('long');
   var still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   var t = still ? 1400 : first ? 3200 : 2500;
-  function go() { if (!el.parentNode) return; el.classList.add('out'); setTimeout(function () { el.remove(); }, 380); }
+  function go() { if (!el.parentNode || el.classList.contains('out')) return; el.classList.add('out'); dispatchEvent(new Event('mustatar-open')); setTimeout(function () { el.remove(); }, 620); }
   el.addEventListener('pointerdown', go);
   setTimeout(go, t);
 })();

@@ -3114,8 +3114,8 @@ body.nav2 .top-back { place-items: center; align-self: center; margin: 0 !import
 
 /* ---------- the opening screen wears the app's own colours and the hour of its theme: a fresh green morning by day, the
    last of the night before dawn by night (real nature; it was grey with a blue dot from an older look) ---------- */
-#intro { --in-ink: #F4F2EC; --l1: #2B3A63; --l2: #1D3350; --l3: #11243A; color: var(--in-ink); background: linear-gradient(#0B1020 0%, #141A35 46%, #333458 74%, #8A6A5C 90%, #E9A23B 100%); }
-:root[data-theme="light"] #intro { --in-ink: #141B33; --l1: #BCD8C6; --l2: #8FBE97; --l3: #4F8F5E; background: linear-gradient(#BFDDE8 0%, #E3EFEC 44%, #F5F4EF 78%); }
+#intro { --in-ink: #F4F2EC; --l1: #2B3A63; --l2: #1D3350; --l3: #11243A; color: var(--in-ink); --in-bg: linear-gradient(#0B1020 0%, #141A35 46%, #333458 74%, #8A6A5C 90%, #E9A23B 100%); background: var(--in-bg); }
+:root[data-theme="light"] #intro { --in-ink: #141B33; --l1: #BCD8C6; --l2: #8FBE97; --l3: #4F8F5E; --in-bg: linear-gradient(#BFDDE8 0%, #E3EFEC 44%, #F5F4EF 78%); }
 #intro .in-c { position: relative; margin-bottom: 21vh; }
 #intro .in-word span, #intro .in-tag { color: color-mix(in srgb, var(--in-ink) 74%, transparent); }
 #intro .in-verse { color: var(--in-ink); }
@@ -3192,3 +3192,15 @@ body.sky-inside > main { transform: translateY(26px); }
 #sky-set { display: grid; gap: 10px; margin: 4px 0 14px; } #sky-set small { display: block; }
 @media (prefers-reduced-motion: reduce) { #sky, #sky-in { animation: none; } body > :is(main, .topbar, .tabbar) { transition: none; } }
 @media (max-height: 520px) { #sky-win { height: 74px; } .si-mid { padding-top: 0; } .si-clock { font-size: 3rem; } }
+/* opening the app: the first picture clears into the real sky of this hour, then the app rises into its place */
+#intro.sky { background: none; } #intro.sky::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--in-bg); transition: opacity 1.1s ease .35s; }
+#intro.sky.clear::before { opacity: 0; } #intro.sky .in-land { transition: opacity .9s ease .3s; }
+#intro.sky.clear .in-land { opacity: 0; }
+#intro.sky .in-c { margin-bottom: 37vh; text-shadow: 0 1px 18px rgb(6 10 24 / .5); } :root[data-theme="light"] #intro.sky .in-c { text-shadow: 0 1px 16px rgb(255 255 255 / .6); }
+#intro.sky.out { transition: opacity .6s ease; } #intro.sky.out .in-c { transform: translateY(-34px); transition: transform .6s cubic-bezier(.4, 0, 1, 1); }
+#intro.sky.out { transform: none; }
+body.sky-arrive > :is(main, .topbar, .tabbar), body.sky-arrive .one-plus { opacity: 0; transform: translateY(46px); }
+body.sky-arrive > .tabbar { transform: translateY(90px); }
+body.sky-landed > :is(main, .topbar, .tabbar), body.sky-landed .one-plus { transition: opacity .8s ease, transform 1.1s cubic-bezier(.16, .84, .24, 1); }
+.sky-by { margin-top: 10px; } .sky-by summary { font-size: .91rem; color: var(--ink-2); cursor: pointer; } .sky-by small { display: block; margin-top: 6px; line-height: 1.6; text-align: start; }
+:root[data-sky][data-ink="night"] { --ink-2: #B0B7CC; }

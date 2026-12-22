@@ -4,6 +4,7 @@ Newest first. One line each: date, what, why.
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-23 | A question about a person's own case (divorce, oath, inheritance, loan) is answered with our own fixed words, in Arabic and English, and no AI is asked | An AI must never have the chance to give a ruling there; the words send the person to the official fatwa body and say what to do until then |
 | 2026-12-23 | A living sky behind the whole app, following the prayers of the day, with weathers and real sounds to choose; a person seen from behind, without a face, who can be hidden | The owner: the app should not feel dead; deep moving colour, a little cinematic, real nature. Drawn by our own code, no library and no outside service |
 | 2026-12-23 | The sky never moves at the cost of the phone: 8 to 30 pictures a second, still when the battery is low or less motion is asked for, and it can be turned off | Battery and older phones |
 | 2026-12-23 | The name stays Mustatar (مستطر) | The owner's decision after the search for other names |

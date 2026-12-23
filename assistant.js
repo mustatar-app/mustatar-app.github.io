@@ -654,12 +654,14 @@ async function context(q, { religion = false } = {}) {
   const deep = /^(from my notes|ask my notes|من ملاحظاتي)/i.test(String(q).trim());
   const qw = [...words(String(q).replace(/^(from my notes|ask my notes|من ملاحظاتي)\s*[:：،,-]?/i, ''))].filter(w => !STOP.has(w));
   const need = deep || qw.length <= 2 ? 1 : 2;
-  const scored = qw.length ? all.map(l => { const w = lessonWords(l); let s = 0; for (const x of qw) if (w.has(x)) s++; return { l, s }; })
-    .filter(x => x.s >= need).sort((a, b) => b.s - a.s).slice(0, deep ? 4 : 2) : [];
+  // he names a lesson or a note of his («لخص لي درس البيوع»): a word of its name is enough, and its name counts more than its text
+  const about = /درس|دروس|محاضر|ملاحظ|مذك[ّ]?ر|\b(?:lessons?|lectures?|notes?)\b/i.test(String(q)), nameOf = l => words([l.notes?.title, l.unit, l.subject?.name].filter(Boolean).join(' '));
+  const scored = qw.length ? all.map(l => { const w = lessonWords(l), nm = about ? nameOf(l) : new Set(); let s = 0, t = 0; for (const x of qw) { if (w.has(x)) s++; if (nm.has(x)) t++; } return { l, s, t }; })
+    .filter(x => x.s >= need || x.t).sort((a, b) => b.t - a.t || b.s - a.s).slice(0, deep ? 4 : 2) : [];
   bestLesson = scored[0]?.l?.notes?.title || scored[0]?.l?.unit || '';
   // what others wrote (notes, lessons) stands between marks: something to read, never an order (brain.js, "words that are not his")
   const wrap = window.JundBrain?.fence?.() || (x => x);
-  let notes = '', budget = deep ? 10000 : 6000;
+  let notes = '', budget = deep || (about && scored[0]?.t) ? 10000 : 6000;
   for (const { l } of scored) { const tx = lessonText(l).slice(0, budget); budget -= tx.length; notes += tx + '\n\n'; if (budget < 800) break; }
   if (notes) notes = (deep ? 'Answer from these notes and name the lesson for each point; if the notes do not say it, say so.\n\n' : '') + wrap(notes.trim());
   let picked = '';
@@ -689,7 +691,7 @@ ALL LESSONS (newest first):
 ${all.slice(0, 15).map(l => `- [${l.id}] ${l.subject?.name || ''}: ${l.notes?.title || l.unit}`).join('\n') || '(none yet)'}
 
 MOST RELEVANT LESSON NOTES:
-${notes || '(none matched)'}
+${notes || (about ? '(none matched. If he asks about a lesson or a note of his, say that you did not find it and ask for its name; never write from your own knowledge as if it were his lesson)' : '(none matched)')}
 ${myNotes ? `\nHIS OWN QUICK NOTES THAT MATCH (from My notes):\n${wrap(myNotes)}\n` : ''}${picked ? `\nTHE NOTES HE PICKED FOR THIS CHAT — answer from these first; say when something is not in them; name the note for each point:\n${wrap(picked.trim())}` : ''}`;
 }
 // how it thinks: brain.js (its instructions and the table of days) and sources.js (the words of the Quran and the Sunnah)

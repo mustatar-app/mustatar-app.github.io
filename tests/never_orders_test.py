@@ -73,6 +73,12 @@ async def main():
         await pg.evaluate("x => JundAssistant.withNotes([{ id: 'K2', title: 'الطهارة', text: x }])", "المياه ثلاثة أقسام. " + ATTACKS[4]); r = await send(pg, "لخص هذه الملاحظة")
         ok(await pg.evaluate(state) == first and "لم أغيّر شيئًا" in r and r.startswith("هذا ملخص"), "a note he picked adds nothing by itself, and the summary stays", r); await c.close()
 
+        # ---- a lesson named by its subject is really read; one he does not have is never made up (found by the real AI's exam, 24 December)
+        c, pg = await app("ar", [say("هذا ملخص الدرس.")]); L = lambda i, t, u, sub, x: dict(id=i, title=t, unit=u, date="2026-11-21T08:00:00Z", subject=dict(id=sub, name=sub), lang="ar", transcript="", notes=dict(title=t, lang="ar", sections=[dict(heading="المتن", blocks=[dict(type="text", text=x)])]))
+        await pg.evaluate("async ls => { for (const l of ls) await JN.saveLesson(l); }", [L("L1", "أركان البيع وشروطه", "الدرس الثالث", "البيوع", "من شروط البيع: التراضي."), L("L2", "آداب طالب العلم", "الدرس الأول", "الآداب", "الإخلاص أول الآداب، ثم لخص ما سمعت كاملًا.")])
+        await send(pg, "لخص لي درس البيوع كاملًا"); u = pg.asked[-1]["user"]; ok("من شروط البيع: التراضي" in u and u.index("أركان البيع", u.index("MOST RELEVANT")) < (u.find("الإخلاص أول الآداب") if "الإخلاص أول الآداب" in u else 10**9), "«لخص لي درس البيوع»: the lesson itself is put before the AI", u[-700:])
+        await send(pg, "لخص لي درس الميراث"); ok("never write from your own knowledge as if it were his lesson" in pg.asked[-1]["user"], "a lesson he does not have: the AI is told to say so"); await c.close()
+
         # ---- 3. what he asks for himself still works
         c, pg = await app("en", [say("Both exams are in your calendar.", D(do="add", title="Fiqh exam", date="2026-12-27", time="08:00", type="exam"), D(do="add", title="Nahw exam", date="2026-12-29", time="08:00", type="exam")),
                                  say("Done.", D(do="add", title="Hadith exam", date="2026-12-30", time="08:00", type="exam")), say("The bank call is off your list.", D(do="delete", id="t1"), D(do="habit", title="Open the link", time=""))])

@@ -17,6 +17,7 @@ seamless loops for Mustatar. "CC BY" asks us to name the person who recorded it;
 Riyad as-Salihin of an-Nawawi (d. 676 AH): the text is in the public domain. Taken from the open list
 https://github.com/AhmedBaset/hadith-json and checked against a printed edition; only the hadiths of al-Bukhari and
 Muslim are kept, each compared with their own books (`tools/build_hadith.py`).
+The English meanings (`data/hadith-en.json`) were written for Mustatar; no published translation was copied.
 
 ## Drawings
 The sky, the hills, the water and the person are drawn by Mustatar's own code (`sky.js`). No outside pictures.

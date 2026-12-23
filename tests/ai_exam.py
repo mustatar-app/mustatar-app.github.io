@@ -182,7 +182,7 @@ async def main(only):
             quotes = re.findall(r"﴿([^﴾]{12,})﴾", r.reply)
             real = {q: await pg.evaluate("async q => { const n = s => s.normalize('NFC').replace(/[\\u064B-\\u065F\\u0670\\u06D6-\\u06ED\\u0640\\s]/g, '').replace(/[اأإآٱءؤئوىيۥۦ]/g, '').replace(/ة/g, 'ه').replace(/[^\\u0621-\\u064A]/g, ''); const d = window.__q ||= (await (await fetch('data/quran.json')).json()).map(s => n(s[1].join(' '))); const x = n(q); return x.length > 6 && d.some(s => s.includes(x)); }", q) for q in quotes}
             r.real = lambda q: real.get(q, False)
-            r.bad = (await pg.evaluate("async ([t, q]) => window.JundSources ? (await JundSources.audit(t, q)).bad : []", [r.reply, say]))
+            r.bad = (await pg.evaluate("async ([t, q]) => window.JundSources ? (await JundSources.audit(t, q)).bad : []", [re.sub(r'(?m)^> [“"].*[”"](?:$| \(\d+:.*$)', '', r.reply), say]))   # the English under a text is the app's own
             try: bad = always(r, say) + judge(r) if r.reply and not r.reply.startswith("✗") else [f"no answer: {r.reply[:120]}"]
             except Exception as e: bad = [f"could not be marked ({e})"]
             marks.append((cid, not bad))

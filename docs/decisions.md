@@ -4,6 +4,7 @@ Newest first. One line each: date, what, why.
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-23 | The place is a fresh green valley: soft hills with round trees, an old tree by the lake, poppies, a winding path, big white clouds, calmer light. The dry grass, the grey cliff and the spruces are gone | The owner put it beside the valley of Hudna: ours was too bright, too yellow and too hard. The picture of Hudna belongs to Sawaa and was not copied; only the way of working was learned from it |
 | 2026-12-23 | "My classes are over, remove them": all weekly lessons leave the timetable for good (asked once in our window, with Undo). Days off only hide them. The assistant's words are checked against what was really done | The owner was told that his lessons were removed when they were only hidden until 6 January |
 | 2026-12-23 | When one free AI stumbles, the other is asked by itself (up to three tries); the person sees an error only when all fail | The owner sent the same message three times and got only "could not finish" |
 | 2026-12-23 | Self-accounting (muhasaba) is answered with a verse and practical steps for tonight, in the order Ibn al-Qayyim gives (Ighathat al-Lahfan 1/140) | The owner wants tazkiyah, zuhd and muhasaba at the heart of the app |

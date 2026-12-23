@@ -73,7 +73,7 @@ def sun(az,el,strength=pi,angle=1.0):
     """az: degrees to the right of straight ahead, where the sun stands"""
     l=bpy.data.lights.new('sun','SUN'); l.energy=strength; l.angle=radians(angle); o=bpy.data.objects.new('sun',l); bpy.context.scene.collection.objects.link(o); a=radians(az); e=radians(el); from mathutils import Vector
     d=Vector((sin(a)*cos(e),cos(a)*cos(e),sin(e))); o.rotation_euler=d.to_track_quat('Z','Y').to_euler(); return o
-LIGHTS={'sky':None,'front':(-140,38,1.2),'back':(12,9,5),'side':(-72,16,3)}
+LIGHTS={'sky':None,'front':(-112,40,1.4),'back':(12,9,5),'side':(-72,16,3)}
 def passes(name,which=('alb','sky','front','back'),spp=48,albspp=24,lights=LIGHTS,denoise=True):
     s=bpy.context.scene; bg=s.world.node_tree.nodes['Background']; os.makedirs('out',exist_ok=True)
     for w in which:

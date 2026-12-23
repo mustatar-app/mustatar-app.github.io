@@ -1,6 +1,7 @@
 /* Mustatar — the drawing of the living sky (sky.js decides which weather and where the camera stands; this file paints it).
-   Everything in nat/ was made for Mustatar in 3D (tools/nature/): mountains shaped by rivers, a forest, a hill of real
-   blades of grass, a person in a long white thobe and a wool shawl, tall spruces close by, clouds the light goes through. Each layer is kept as its bare colour and as four
+   Everything in nat/ was made for Mustatar in 3D (tools/nature/): green hills with round trees, mountains behind them, a
+   height of fresh grass with poppies and a winding path, a person in a long white thobe and a wool shawl, an old leafy
+   tree beside the lake, clouds the light goes through. Each layer is kept as its bare colour and as four
    lights (open sky, sun behind us, sun ahead, sun from the side), so any hour and any weather lights it truly.
    The colour of the sky is worked out physically for the real height of the sun; the stars are the real ones.
    No number is ever "guessed" inside the phone's drawing chip (every chip guesses differently: that once cut the
@@ -10,8 +11,8 @@
 const F = 1.07;                       // the lens: a screen height is 1/F of the distance
 const EL = [-14, -10, -7, -5, -3.5, -2, -1, 0, 1, 2, 3.5, 5, 8, 12, 18, 26, 40, 60], LO = -14.452923, HI = 6.804679;
 // where each layer lies, in screen heights from the horizon (up is positive), and its files
-const BOX = { person: [.045, .185, .2167, .0383], near: [-.50, -.075, .36, .17], p: { far: [-.46, .46, .19, .004], mid: [-.46, .46, .17, .010], fg: [-.46, .46, .11, .50] }, w: { far: [-.86, .86, .19, .004], mid: [-.86, .86, .17, .010], fg: [-.86, .86, .11, .50] } };   // p: sharper, for phones · w: for wide screens
-const EDITION = '?2';   // raise it when a picture in nat/ changes
+const BOX = { person: [.045, .185, .2167, .0383], near: [-.36, .03, .27, .17], p: { far: [-.46, .46, .19, .004], mid: [-.46, .46, .17, .010], fg: [-.46, .46, .11, .50] }, w: { far: [-.86, .86, .19, .004], mid: [-.86, .86, .17, .010], fg: [-.86, .86, .11, .50] } };   // p: sharper, for phones · w: for wide screens
+const EDITION = '?3';   // raise it when a picture in nat/ changes
 const FILES = { sky: 'nat/sky.png', farp: 'nat/far-p.webp', midp: 'nat/mid-p.webp', fgp: 'nat/fg-p.webp', farw: 'nat/far-w.webp', midw: 'nat/mid-w.webp', fgw: 'nat/fg-w.webp', near: 'nat/near.webp', person: 'nat/person.webp', cumulus: 'nat/cumulus.webp', storm: 'nat/storm.webp', cirrus: 'nat/cirrus.webp', galaxy: 'nat/galaxy.webp', moon: 'nat/moon.webp', stars: 'nat/stars.bin', personu: 'nat/personu.webp', personj: 'nat/personj.webp', personju: 'nat/personuj.webp', persont: 'nat/persont.webp', persontu: 'nat/personut.webp' };
 const PEOPLE = { shawl: 'person', coat: 'personj', thobe: 'persont' };   // who may stand there; each one also with an umbrella (…u)
 const SET = () => innerWidth / Math.max(1, innerHeight) / 2 / .56 > .455 ? 'w' : 'p', NOW = () => ['sky', 'far' + SET(), 'mid' + SET(), 'fg' + SET(), 'near', 'person', 'cumulus', 'storm', 'cirrus', 'galaxy', 'moon', 'stars'];
@@ -34,7 +35,7 @@ void main(){ float y=max(v.y,0.); vec3 c=texture2D(uSky,vec2(v.x/1.8+.5,sqrt(y/.
   gl_FragColor=vec4(grade(dis(L)),1.); }`;
 const CLOUD = HEAD + `uniform sampler2D uC, uSky, uNoise; uniform vec4 amt; uniform vec3 sunB, sunF, amb, flashC; uniform vec2 drift; uniform float boost, soft; uniform vec4 fl;
 void main(){ float y=max(v.y,0.); float u=v.x/1.72+drift.x, t=1.-y/.55; float w=(texture2D(uNoise,vec2(v.x*.55+T*.0016,y*.8-T*.0011)).r-.5)*.022*amt.w; vec2 uv=vec2(u+w,clamp(t+w*.8,.004,.996)*.5);
-  vec3 m=texture2D(uC,uv).rgb; float a=texture2D(uC,uv+vec2(0.,.5)).g; m*=m; a=smoothstep(amt.y,1.,a)*amt.x*smoothstep(.0,.03,y)*mix(1.,smoothstep(.60,.40,y),soft);
+  vec3 m=texture2D(uC,uv).rgb; float a=texture2D(uC,uv+vec2(0.,.5)).g; m*=m; a=smoothstep(amt.y,1.,a)*amt.x*smoothstep(.0,.03,y)*mix(1.,smoothstep(.34,.215,y),soft);
   vec3 L=m.r*sunB+m.g*sunF+m.b*amb*boost; float f=fl.x*exp(-dot(v-fl.yz,v-fl.yz)*fl.w); L+=flashC*(f*(.25+1.6*m.b)+fl.x*.05);
   vec3 hz=lin(texture2D(uSky,vec2(v.x/1.8+.5,.16)).rgb); L=mix(L,hz,exp(-y*amt.z)*.75); a*=1.; gl_FragColor=vec4(grade(dis(L))*a,a); }`;
 const STAR_V = `attribute vec3 p; attribute vec2 m; uniform mat3 toEye; uniform vec2 R; uniform float hor, zoom, T, wide, px; varying vec4 c;
@@ -48,7 +49,7 @@ void main(){ vec2 p=v; float g=0.;
   if(near>.5){ vec2 q=at(p); g=texture2D(uL,q*.5+vec2(.5)).g; vec2 p1=p-cam*g; g=texture2D(uL,at(p1)*.5+.5).g; p1=p-cam*g; vec3 x=texture2D(uL,at(p1)*.5+.5).rgb; g=x.g; float gust=texture2D(uNoise,vec2(p1.x*.60-T*(.030+.075*wind),p1.y*.4+T*.01)).r-.5, fine=texture2D(uNoise,vec2(p1.x*2.1-T*.13*(.4+wind),p1.y*1.2+T*.05)).g-.5; p=p1+vec2((gust*1.8+fine*.35+.16*wind)*x.b*(.0032+.0085*wind)*(.40+1.9*g),0.); }
   else { p-=cam*near; if(bend>0.){ float hh=max(0.,p.y+.10); float w1=texture2D(uNoise,vec2(p.x*.9-T*(.022+.05*wind),T*.013)).r-.5, w2=texture2D(uNoise,vec2(p.x*3.1-T*.07*(.5+wind),p.y*2.3+T*.05)).g-.5; p.x+=(w1*hh*hh*.30+w2*.006*smoothstep(0.,.2,hh)+.012*hh*hh*wind)*bend*(.35+1.3*wind); } }
   vec2 u=at(p)*.5; float a=texture2D(uL,u+vec2(0.,.5)).g; if(a<.004) discard; vec3 alb=texture2D(uL,u).rgb, l=texture2D(uL,u+vec2(.5,0.)).rgb; vec3 x=texture2D(uL,u+.5).rgb; alb=pow(alb,vec3(2.2)); l*=l*vec3(1.15,1.4,1.7); float d=x.r*x.r*1.4;
-  if(snow>.01){ float up=near>.5?smoothstep(.10,.55,l.r+.25*(1.-x.b)):smoothstep(.16,.62,l.r+.25*l.g); up*=.62+.6*texture2D(uNoise,p*3.7).g; alb=mix(alb,vec3(.80,.84,.90),clamp(up*snow*1.15,0.,.93)); }
+  if(snow>.01){ float up=near>.5?smoothstep(.03,.30,l.r+.10*(1.-x.b)):smoothstep(.16,.62,l.r+.25*l.g); up*=.62+.6*texture2D(uNoise,p*3.7).g; alb=mix(alb,vec3(.80,.84,.90),clamp(up*snow*1.15,0.,.93)); if(near>.5) l.r=mix(l.r,.55+.45*l.r,.60*snow); }   // under snow the grass is no longer a dark thicket
   alb*=1.-.45*wet*step(.5,near);
   // the person's shadow lies on the path; how far each line of the ground is, is known from the 3D hill itself
   float dark=0., foot=0.; if(sh.x>.01&&near>.5&&p.y<.0){ float z=2./max(((-.4990*p.y-1.6638)*p.y-2.0698)*p.y+.1048,.03); float dl=pb.y-z, dx=p.x*z/1.07-pb.x; foot=exp(-dx*dx*9.-dl*dl*2.6)*sh.x; if(dl>0.){ vec2 b=vec2(dx+dl*sh.y,dl*sh.z); vec2 su=vec2((b.x*1.07/pb.y+pb.z-pbox.x)/(pbox.y-pbox.x),1.-(b.y*1.07/pb.y+pb.w)/pbox.z); if(su.x>0.&&su.x<1.&&su.y>0.) dark=texture2D(uP,vec2(su.x*.5,su.y*.5+.5),min(3.,1.+dl*.5)).g*smoothstep(8.,.3,dl); } }
@@ -217,7 +218,7 @@ function paint(s) {
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); use(P.cloud); const nb = add(mul(L.amb, .9), mul(L.moonL, .35));
       const cl = (t, amt, drift, sB, sF, am, boost, soft) => { if (amt[0] < .01) return; unit = 0; sets({ ...b, uC: t, uSky: X.sky, uNoise: X.noise, amt, drift: [drift, 0], sunB: sB, sunF: sF, amb: am, boost, soft, flashC: fc, fl: [s.flash, s.boltX, .16, 9] }); box([-wx, 0, wx, Math.min(wy, .55)]); };
       const B = mul(L.high, .115 * L.wb), Fh = mul(L.high, .34 * (L.wf + .55 * (1 - L.wf - L.wb)) + .05);
-      cl(X.cirrus, [s.cirrus, .10, 26, .5], s.T * .00035 + .23, B, Fh, nb, 1.0, 1); cl(X.cumulus, [s.cumulus, lerp(.55, .02, s.cumulus), 22, 1], s.T * (.0006 + .0016 * s.wind) + s.cShift, B, Fh, nb, 1.05, 1);
+      cl(X.cirrus, [s.cirrus, .10, 26, .5], s.T * .00035 + .23, B, Fh, nb, 1.0, 0); cl(X.cumulus, [s.cumulus, lerp(.55, .02, s.cumulus), 22, 1], s.T * (.0006 + .0016 * s.wind) + s.cShift, B, Fh, nb, 1.42, 1);
       if (s.storm > .01) { const v = L.amb.reduce((a, c) => a + c) / 3; cl(X.storm, [s.storm, .0, 15, 1.3], s.T * (.0011 + .003 * s.wind), [v * .26, v * .32, v * .41], [v * 2.25, v * 2.75, v * 3.4], [v * 1.0, v * 1.24, v * 1.62], 1.0, 0); }
       use(P.land); const lb = { ...b, uSky: X.sky, uNoise: X.noise, uP: X.black, Ls: L.amb, Lf: L.Lf, Lb: L.Lb, Ld: L.Ld, flashC: fc, wind: s.wind, snow: s.snowG, wet: s.rain, sh: [0, 0, 0, 0], bend: 0, cold: .42 * L.wb };
       unit = 0; sets({ ...lb, uL: far, bx: BX.far, air: s.airFar, near: .012 }); box([-wx, -.004, wx, .19]); unit = 0; sets({ ...lb, uL: mid, bx: BX.mid, air: s.airMid, near: .035 }); box([-wx, -.010, wx, .17]);
@@ -229,8 +230,8 @@ function paint(s) {
     above(R, s.hor, z, s.cam, ax, top, true);
     const b = { ...g, R, hor: s.hor, zoom: z, cam: s.cam }; gl.disable(gl.BLEND); use(P.water); sets({ ...b, uRef: X.ref, uNoise: X.noise, uSky: X.sky, uRnd: X.rnd, rb: [-rx, rx, rh, 0], deep: add(mul(L.amb, [.035, .075, .085]), [0, 0, 0]), sheen: mul([.085, .235, .46], L.night * (1 - s.over) * .62), sunC: add(mul(L.sun, .055 * L.wb), mul(L.moonL, .5 * s.moonOn)), flashC: fc, sunP: [s.disc > .02 ? s.sx : s.moonP[0], 0, 0, Math.max(s.disc * (1 - s.over), .8 * s.moonOn)], wind: s.wind, rain: s.rain, air: s.airMid * .8, ice: s.snowG }); box([-ax, -.16, ax, -.0035]);
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); if (s.fog > .02) { use(P.mist); sets({ ...b, uNoise: X.noise, uSky: X.sky, fog: s.fog, wind: s.wind, fogC: mix3(mul(L.hz, 1.0), L.amb, lerp(.62, .35, L.wb)) }); box([-ax, -.22, ax, .24]); }
-    // the spruces close by, on the slope that falls to the lake
-    if (X.near) { use(P.land); sets({ ...b, uL: X.near, uSky: X.sky, uNoise: X.noise, uP: X.black, bx: BOX.near, Ls: mul(L.amb, 1.35), Lf: L.Lf, Lb: L.Lb, Ld: L.Ld, flashC: fc, air: s.airMid * .22, near: .10, bend: 1, cold: .42 * L.wb, wind: s.wind, snow: s.snowG * .8, wet: s.rain, sh: [0, 0, 0, 0] }); box([BOX.near[0], -.16, BOX.near[1], BOX.near[2]]); }
+    // the old tree beside the lake
+    if (X.near) { use(P.land); sets({ ...b, uL: X.near, uSky: X.sky, uNoise: X.noise, uP: X.black, bx: BOX.near, Ls: mul(L.amb, 1.35), Lf: L.Lf, Lb: L.Lb, Ld: L.Ld, flashC: fc, air: s.airMid * .22, near: .10, bend: 1, cold: .42 * L.wb, wind: s.wind, snow: s.snowG * .55, wet: s.rain, sh: [0, 0, 0, 0] }); box([BOX.near[0], -.16, BOX.near[1], BOX.near[2]]); }
     if (s.birds > .02) flock(b, s, L, ax);
     const PX_ = 1.30, PD = 12.1, me = s.me ? (s.umb > .5 && X[who + 'u'] || X[who] || null) : null;
     use(P.land); sets({ ...b, uL: fg, uSky: X.sky, uNoise: X.noise, uP: me || X.black, bx: BX.fg, Ls: L.amb, Lf: L.Lf, Lb: L.Lb, Ld: L.Ld, flashC: fc, air: s.airMid * .5, near: 1, bend: 0, cold: .42 * L.wb, wind: s.wind, snow: s.snowG, wet: s.rain, sh: [me ? 1 : 0, Math.tan((s.sx * 40) * RAD), .30, 0], pbox: [BOX.person[0], BOX.person[1], BOX.person[2] + BOX.person[3]], pb: [PX_, PD, .115, BOX.person[3] - .0258] }); box([-ax, -.50, ax, .11]);

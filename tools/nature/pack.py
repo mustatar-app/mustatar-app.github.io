@@ -1,10 +1,10 @@
 import os,sys; os.environ['OPENCV_IO_ENABLE_OPENEXR']='1'
 import numpy as np,cv2
 from PIL import Image
-O='../../nat/'; os.makedirs(O,exist_ok=True)
+O='/home/claude/wt-sky/nat/'; os.makedirs(O,exist_ok=True)
 import OpenEXR
 def rd(n):
-    c=OpenEXR.File(f'out/{n}.exr').channels(); 
+    c=OpenEXR.File(f'/home/claude/3d/out/{n}.exr').channels(); 
     if 'RGBA' in c: return c['RGBA'].pixels.astype(np.float32)
     k={x.split('.')[-1]:c[x].pixels for x in c}; return np.stack([k[x] for x in 'RGBA'],-1).astype(np.float32)
 def g(x): x=np.clip(x,0,1); return np.where(x<=.0031308,x*12.92,1.055*np.maximum(x,1e-9)**(1/2.4)-.055)
@@ -28,23 +28,26 @@ def atlas(n,out,q=80,scale=1.0,aux=False,size=None):
     t=[T0,T1,T2,T3]; 
     if size: t=[cv2.resize(x.astype(np.float32),size,interpolation=cv2.INTER_AREA) for x in t]
     h,w=t[0].shape[:2]; im=np.vstack([np.hstack([t[0],t[1]]),np.hstack([t[2],t[3]])]); im=(np.clip(im,0,1)*255+.5).astype(np.uint8); Image.fromarray(im).save(O+out,quality=q,method=6); print(out,im.shape,os.path.getsize(O+out)//1024,'KB'); return w,h
-if __name__=='__main__':
-    for a in sys.argv[1:]:
+def land(which):
+    for a in which:
+        if a=='farp': atlas('farp','far-p.webp',84,size=(2040,int(.194*2217)//2*2))
+        if a=='midp': atlas('midp','mid-p.webp',82,size=(2040,int(.180*2217)//2*2))
+        if a=='fgp': atlas('fgp','fg-p.webp',70,aux='depth',size=(2040,int(.61*2217)//2*2))
         if a=='far': atlas('far','far-w.webp',82,size=(2040,int(252*2040/2236)//2*2))
-        if a=='mid': atlas('mid','mid-w.webp',78,size=(2040,int(234*2040/2236)//2*2))
-        if a=='fg': atlas('fg','fg-w.webp',74,aux='depth',size=(2040,int(.61*1300*2040/2236)//2*2))
-        if a=='farp': atlas('farp','far-p.webp',82,size=(1840,int(.194*2000)//2*2))
-        if a=='midp': atlas('midp','mid-p.webp',78,size=(1840,int(.180*2000)//2*2))
-        if a=='fgp': atlas('fgp','fg-p.webp',72,aux='depth',size=(1564,int(.61*1700)//2*2))
-        if a=='near': atlas('near','near.webp',78,aux='depth',size=(int(.425*1800)//2*2,int(.53*1800)//2*2))
+        if a=='mid': atlas('mid','mid-w.webp',80,size=(2040,int(234*2040/2236)//2*2))
+        if a=='fg': atlas('fg','fg-w.webp',76,aux='depth',size=(2040,int(.61*1300*2040/2236)//2*2))
+        if a=='near': atlas('near','near.webp',76,aux='depth',size=(int(.39*2400)//2*2,int(.44*2400)//2*2))
+if __name__=='__main__':
+    land(sys.argv[1:])
+    for a in sys.argv[1:]:
         if a=='person': atlas('person','person.webp',86,aux=True); 
         if a in ('person_j','personu_j','person_t','personu_t'): atlas(a,a.replace('_','')+'.webp',86,aux=True)
         if a=='personu': atlas('personu','personu.webp',86,aux=True)
         if a=='sky':
             # colours of the clear sky: 18 heights of the sun, 32 by 48 (direction from the sun, height; finer near the sun and the horizon); 16 bits in two halves, on a log scale
-            z=np.load('sky_lut.npz'); L=z['L']; I=(np.arange(32)/31)**2*63; J=(np.arange(48)/47)**1.7*63; gx,gy=np.meshgrid(I.astype(np.float32),J.astype(np.float32)); L=np.stack([cv2.remap(cv2.GaussianBlur(x,(0,0),.7),gx,gy,cv2.INTER_LINEAR) for x in L]); v=np.log2(np.clip(L,2e-5,None)); lo,hi=v.min(),v.max(); q=((v-lo)/(hi-lo)*65535+.5).astype(np.uint16); n=len(L); hi8=(q>>8).astype(np.uint8).reshape(n*48,32,3); lo8=(q&255).astype(np.uint8).reshape(n*48,32,3); Image.fromarray(np.hstack([hi8,lo8])).save(O+'sky.png',optimize=True); print('sky',lo,hi,list(z['E']),os.path.getsize(O+'sky.png')//1024,'KB')
+            z=np.load('/home/claude/3d/sky_lut.npz'); L=z['L']; I=(np.arange(32)/31)**2*63; J=(np.arange(48)/47)**1.7*63; gx,gy=np.meshgrid(I.astype(np.float32),J.astype(np.float32)); L=np.stack([cv2.remap(cv2.GaussianBlur(x,(0,0),.7),gx,gy,cv2.INTER_LINEAR) for x in L]); v=np.log2(np.clip(L,2e-5,None)); lo,hi=v.min(),v.max(); q=((v-lo)/(hi-lo)*65535+.5).astype(np.uint16); n=len(L); hi8=(q>>8).astype(np.uint8).reshape(n*48,32,3); lo8=(q&255).astype(np.uint8).reshape(n*48,32,3); Image.fromarray(np.hstack([hi8,lo8])).save(O+'sky.png',optimize=True); print('sky',lo,hi,list(z['E']),os.path.getsize(O+'sky.png')//1024,'KB')
         if a=='clouds':
             for i,(n,mx) in enumerate((('cumulus',(3.2,1.0,.72)),('storm',(3.0,.9,.66)),('cirrus',(3.0,.75,.72)))):
-                c=np.fromfile(f'l{i}.f32',np.float32).reshape(480,1536,4); al=c[...,3]; m=fill(c[...,:3]/np.maximum(al,1e-3)[...,None],al); m=np.sqrt(np.clip(m/np.array(mx),0,1)); im=np.vstack([m,np.repeat(al[...,None],3,-1)]); im=cv2.resize(im.astype(np.float32),(1536,960),interpolation=cv2.INTER_AREA); Image.fromarray((np.clip(im,0,1)*255+.5).astype(np.uint8)).save(O+n+'.webp',quality=86,method=6); print(n,im.shape,os.path.getsize(O+n+'.webp')//1024,'KB')
+                c=np.fromfile(f'/home/claude/3d/l{i}.f32',np.float32).reshape(480,1536,4); al=c[...,3]; m=fill(c[...,:3]/np.maximum(al,1e-3)[...,None],al); m=np.sqrt(np.clip(m/np.array(mx),0,1)); im=np.vstack([m,np.repeat(al[...,None],3,-1)]); im=cv2.resize(im.astype(np.float32),(1536,960),interpolation=cv2.INTER_AREA); Image.fromarray((np.clip(im,0,1)*255+.5).astype(np.uint8)).save(O+n+'.webp',quality=86,method=6); print(n,im.shape,os.path.getsize(O+n+'.webp')//1024,'KB')
         if a=='night':
-            m=np.load('mw.npy'); Image.fromarray((np.clip(m,0,1)**.5*255+.5).astype(np.uint8)).resize((1024,256),Image.LANCZOS).save(O+'galaxy.webp',quality=78,method=6); Image.open('moon.png').save(O+'moon.webp',quality=85); import shutil; shutil.copy('stars.bin',O+'stars.bin'); print([ (f,os.path.getsize(O+f)//1024) for f in ('galaxy.webp','moon.webp','stars.bin')])
+            m=np.load('/home/claude/3d/mw.npy'); Image.fromarray((np.clip(m,0,1)**.5*255+.5).astype(np.uint8)).resize((1024,256),Image.LANCZOS).save(O+'galaxy.webp',quality=78,method=6); Image.open('/home/claude/3d/moon.png').save(O+'moon.webp',quality=85); import shutil; shutil.copy('/home/claude/3d/stars.bin',O+'stars.bin'); print([ (f,os.path.getsize(O+f)//1024) for f in ('galaxy.webp','moon.webp','stars.bin')])

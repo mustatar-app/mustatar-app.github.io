@@ -26,11 +26,11 @@ const W = {
   dawn:   { en: 'Morning', ar: 'الصباح', ic: 'dawn',
     deep: { top: '#141B3C', mid: '#3A3F78', low: '#E29A62', glow: '#FFB768', cloud: '#B98CA0', far: '#4A4A7C', near: '#0F1B2E', base: '#141C52', tint: '#3B3596', tint2: '#6A3A56' },
     light: { top: '#A9CBE6', mid: '#DCE4EA', low: '#FFD9AE', glow: '#FFC98A', cloud: '#FFFFFF', far: '#A9BDCB', near: '#6E9A7B', base: '#F5F4EF', tint: '#FFDFC2', tint2: '#D0E5F6' },
-    el: 5.5, az: 0, sx: .040, disc: 1, birds: 1, over: 0, storm: 0, cirrus: .60, cumulus: .28, stars: 1, moonE: 0, rain: 0, snow: 0, snowG: 0, fog: .55, wind: .22, airFar: .30, airMid: .12, sat: 1.20, con: .40, expo: .84, skyTint: [1.0, .97, 1.08], sound: ['birds', 'stream'] },
+    el: 5.5, az: 0, sx: .040, disc: 1, birds: 1, over: 0, storm: 0, cirrus: .60, cumulus: .28, stars: 1, moonE: 0, rain: 0, snow: 0, snowG: 0, fog: .38, wind: .22, airFar: .30, airMid: .12, sat: 1.12, con: .46, expo: .66, skyTint: [1.0, .97, 1.08], sound: ['birds', 'stream'] },
   day:    { en: 'Day', ar: 'النهار', ic: 'day',
     deep: { top: '#0E2A58', mid: '#23568E', low: '#8DB7C4', glow: '#FFF0C8', cloud: '#D5E2EA', far: '#3A6788', near: '#102E33', base: '#0B2C66', tint: '#054A8B', tint2: '#035359' },
     light: { top: '#6FB2E4', mid: '#B9DDF1', low: '#F1F6EC', glow: '#FFFFFF', cloud: '#FFFFFF', far: '#93B9C2', near: '#4E8F5E', base: '#F3F6F1', tint: '#BFE4F8', tint2: '#CFF0D8' },
-    el: 40, az: -140, sx: .05, disc: 0, birds: 1, over: 0, storm: 0, cirrus: .30, cumulus: .78, stars: 1, moonE: 0, rain: 0, snow: 0, snowG: 0, fog: .05, wind: .40, airFar: .17, airMid: .03, sat: 1.20, con: .46, expo: .92, skyTint: [.94, .98, 1.04], sound: ['birds', 'wind'] },
+    el: 40, az: -140, sx: .05, disc: 0, birds: 1, over: 0, storm: 0, cirrus: .14, cumulus: .96, stars: 1, moonE: 0, rain: 0, snow: 0, snowG: 0, fog: .05, wind: .40, airFar: .34, airMid: .09, sat: 1.02, con: .44, expo: .70, skyTint: [.92, .98, 1.05], sound: ['birds', 'wind'] },
   sunset: { en: 'Sunset', ar: 'الغروب', ic: 'sunset',
     deep: { top: '#1B1740', mid: '#6A2F66', low: '#F08A48', glow: '#FFB04E', cloud: '#E0707A', far: '#5A3560', near: '#1A1226', base: '#261452', tint: '#762A74', tint2: '#80321D' },
     light: { top: '#A9B4E0', mid: '#F0C3C6', low: '#FFCF93', glow: '#FFB65E', cloud: '#FFE3D6', far: '#B79AB4', near: '#6B7F6C', base: '#F8F2EA', tint: '#FFD3B8', tint2: '#E6D0F0' },
@@ -42,7 +42,7 @@ const W = {
   rain:   { en: 'Rain', ar: 'المطر', ic: 'rain',
     deep: { top: '#101A2B', mid: '#22384A', low: '#5E7F88', glow: '#B9D3D3', cloud: '#5B7482', far: '#2F4C5A', near: '#0B1A20', base: '#0C2640', tint: '#125068', tint2: '#26467E' },
     light: { top: '#94AAB6', mid: '#BACBCF', low: '#E2EAE6', glow: '#FFFFFF', cloud: '#F2F6F6', far: '#94ACAE', near: '#51776A', base: '#EFF3F0', tint: '#C4DFEA', tint2: '#CFDEF1' },
-    el: 14, az: -100, sx: .05, disc: 0, birds: 0, over: .96, storm: 1, cirrus: 0, cumulus: 0, stars: 0, moonE: 0, rain: .72, snow: 0, snowG: 0, fog: .46, wind: .42, airFar: .80, airMid: .28, sat: 1.12, con: .46, expo: .70, skyTint: [.90, 1, 1.12], sound: ['rain'] },
+    el: 14, az: -100, sx: .05, disc: 0, birds: 0, over: .96, storm: 1, cirrus: 0, cumulus: 0, stars: 0, moonE: 0, rain: .72, snow: 0, snowG: 0, fog: .46, wind: .42, airFar: .80, airMid: .28, sat: 1.12, con: .46, expo: .60, skyTint: [.90, 1, 1.12], sound: ['rain'] },
   storm:  { en: 'Thunderstorm', ar: 'عاصفة رعدية', ic: 'storm', dark: true,
     deep: { top: '#07080F', mid: '#191B30', low: '#3E3F5C', glow: '#B7B4E6', cloud: '#3A3B58', far: '#20223A', near: '#06080E', base: '#0E1238', tint: '#2E2A74', tint2: '#17406A' },
     light: { top: '#7E8596', mid: '#A9AFBB', low: '#D5D8DA', glow: '#FFFFFF', cloud: '#D8DCE2', far: '#8C96A4', near: '#4E6160', base: '#EEF0F1', tint: '#D7DBE4', tint2: '#DFE2E6' },
@@ -116,7 +116,7 @@ function size() {
 const H = () => Math.max(innerHeight, root.clientHeight);
 function paint(t) {
   size(); const c = cur, s = stars(), a = innerWidth / H(), z = Math.max(view.zoom, a / 1.66), auto = chosen() === 'auto', me = someone();
-  N.paint({ ...c, T: t % 7200, hor: Math.max(.02, view.hor), zoom: z * (1 + .006 * Math.sin(t * .11)), veil: view.veil, fadeA: view.fa, fadeB: view.fb, shown, cam: cam.now, flash, seed, boltX: bx * Math.min(.5, a / z * .5), umb, who: seen, again: () => { if (stillOnly()) go(); }, me: me || meIn > .02, meShow: meIn * (umb > 0 && umb < 1 ? clamp(Math.abs(umb - .5) * 4) : 1), sy: Math.tan(c.el * Math.PI / 180) * N.F, wide: WIDE, toEye: s.eye, toGal: s.gal, moonE: c.stars ? Math.max(auto ? s.moonE : c.moonE, .10) : 0, moonOn: auto ? s.moonOn * c.stars : 0, moonP: s.moon, moonL: s.moonL, cShift: .18, gradeC: [1, 1, 1], lift: 0 });
+  N.paint({ ...c, T: t % 7200, hor: Math.max(.02, view.hor), zoom: z * (1 + .006 * Math.sin(t * .11)), veil: view.veil, fadeA: view.fa, fadeB: view.fb, shown, cam: cam.now, flash, seed, boltX: bx * Math.min(.5, a / z * .5), umb, who: seen, again: () => { if (stillOnly()) go(); }, me: me || meIn > .02, meShow: meIn * (umb > 0 && umb < 1 ? clamp(Math.abs(umb - .5) * 4) : 1), sy: Math.tan(c.el * Math.PI / 180) * N.F, wide: WIDE, toEye: s.eye, toGal: s.gal, moonE: c.stars ? Math.max(auto ? s.moonE : c.moonE, .10) : 0, moonOn: auto ? s.moonOn * c.stars : 0, moonP: s.moon, moonL: s.moonL, cShift: .52, gradeC: [1, 1, 1], lift: 0 });
   // words that stand straight on the sky (the top of Today) are light on a dark sky and dark on a bright one
   const dark = view.veil < .9 ? (N.ready ? (N.light.E && skyDark() ? 'dark' : 'bright') : 'plain') : ''; if (root.dataset.hero !== dark) root.dataset.hero = dark;
 }

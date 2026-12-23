@@ -18,9 +18,10 @@ const cut_ = w => { let x = w.replace(/^(وال|فال|بال|كال|لل|ال)(
 const STOP = new Set('من في علي عن الي ما لا هل هذا هذه ذلك التي الذي كان قال ان انا انت هو هي مع كل كيف متي اين لماذا ماذا وش ايش شي عند لي له بعد قبل يوم الله رسول النبي صلي عليه وسلم حديث ايه دليل حكم فضل'.split(' '));
 const stems = t => [...new Set(plain(t).replace(/[^\u0621-\u064A\s]/g, ' ').split(/\s+/).filter(w => w.length > 2 && !STOP.has(w)).map(cut).filter(w => w.length > 2))];
 
-let H = null, Q = null, loading = null;
+let H = null, Q = null, loading = null, EN_ = {};   // EN_: the meaning in English of the hadiths used most (data/hadith-en.json, written for Mustatar)
 function load() {
-  return loading ||= Promise.all([fetch('data/hadith.json').then(r => r.json()), fetch('data/quran.json').then(r => r.json())]).then(([h, q]) => {
+  return loading ||= Promise.all([fetch('data/hadith.json').then(r => r.json()), fetch('data/quran.json').then(r => r.json()), fetch('data/hadith-en.json').then(r => r.json()).catch(() => ({}))]).then(([h, q, en]) => {
+    EN_ = en;
     H = h.map(([n, text, src]) => ({ n, text, src, st: new Set(stems(text)), b: bones(text), len: text.length }));
     Q = q.map(([name, v], i) => ({ s: i + 1, name, v, b: v.map(bones) }));
   }).catch(e => { loading = null; throw e; });
@@ -80,7 +81,9 @@ const TOPICS = [
   [/غيب[ةه]|[أا]غتاب|نميم|backbit|gossip/i, ['49:12'], ['أتدرون ما الغيبة ذكرك أخاك بما يكره', 'من كان يؤمن بالله واليوم الآخر فليقل خيرا أو ليصمت']],
   [/زهد|zuhd|worldly/i, ['57:20', '28:77'], ['كن في الدنيا كأنك غريب أو عابر سبيل', 'ليس الغنى عن كثرة العرض ولكن الغنى غنى النفس']],
   [/[إا]خلاص|نية|رياء|sincer|intention|show(?:ing)? off/i, ['98:5'], ['إنما الأعمال بالنيات وإنما لكل امرئ ما نوى', 'إن الله لا ينظر إلى أجسامكم ولا إلى صوركم ولكن ينظر إلى قلوبكم']],
-  [/حاسب|محاسبة|muhasaba|self.?account/i, ['59:18', '75:14', '91:9-10'], ['نعمتان مغبون فيهما كثير من الناس الصحة والفراغ']],
+  [/حاسب|محاسبة|muhasaba|self.?account/i, ['59:18', '75:14', '91:9-10'], ['من كانت عنده مظلمة لأخيه من عرضه أو من شيء فليتحلله منه اليوم', 'نعمتان مغبون فيهما كثير من الناس الصحة والفراغ']],
+  [/تراويح|تهجد|قيام الليل|وتر|taraw|tahajjud|night prayer|\bwitr\b/i, ['73:20'], ['ما كان رسول الله يزيد في رمضان ولا في غيره على إحدى عشرة ركعة', 'صلاة الليل مثنى مثنى فإذا خفت الصبح فأوتر بواحدة', 'من قام رمضان إيمانا واحتسابا غفر له ما تقدم من ذنبه']],
+  [/ظلمت|مظلمة|حقوق الناس|[أا]عتذر من|wronged|injustice|people'?s rights/i, ['4:58'], ['من كانت عنده مظلمة لأخيه من عرضه أو من شيء فليتحلله منه اليوم', 'اتقوا الظلم فإن الظلم ظلمات يوم القيامة']],
   [/توب|ذنب|ذنوب|معصي|معاصي|repent|\bsins?\b/i, ['39:53', '3:135'], ['لله أفرح بتوبة عبده من أحدكم', 'والله إني لأستغفر الله وأتوب إليه في اليوم أكثر من سبعين مرة']],
   [/صبر|مصيب|ابتلاء|بلاء|patien|hardship|\btest(?:ed)?\b/i, ['2:153', '2:155-157', '39:10'], ['عجبا لأمر المؤمن إن أمره كله له خير', 'ما يصيب المسلم من نصب ولا وصب ولا هم ولا حزن']],
   [/قلبي|القلب|قسوة|heart/i, ['13:28', '57:16'], ['ألا وإن في الجسد مضغة إذا صلحت صلح الجسد كله', 'مثل الذي يذكر ربه والذي لا يذكره مثل الحي والميت']],
@@ -108,9 +111,9 @@ async function find({ words = [], verses = [], hadith: known = [] }) {
   return { verses: v.slice(0, 12), hadith: hs.slice(0, 9), sayings: findSayings(words) };
 }
 // what the AI is shown: plain letters (short), each with the mark it must point with
-const forAI = f => 'SOURCES (the only texts you may use; point at one with its mark, and Mustatar writes its exact words and reference there):\n'
+const forAI = (f, lang = '') => 'SOURCES (the only texts you may use; point at one with its mark, and Mustatar writes its exact words and reference there):\n'
   + f.verses.map(v => `[[${v.s}:${v.a}]]${v.his ? ' (THE VERSE HE MEANS)' : ''} سورة ${v.name}: ${plain(v.text.replace(/\u0670/g, 'ا')).slice(0, 420)}`).join('\n') + '\n'
-  + (f.hadith.map(h => `[[h${h.n}]] ${plain(h.text).slice(0, 460)}`).join('\n') || '(no hadith found for this)')
+  + (f.hadith.map(h => `[[h${h.n}]]${lang && lang !== 'ar' ? (lang === 'en' && EN_[h.n] ? ' (Mustatar adds its English)' : ' (give its meaning yourself)') : ''} ${plain(h.text).slice(0, 460)}`).join('\n') || '(no hadith found for this)')
   + (f.sayings?.length ? '\nWORDS OF THE COMPANIONS AND SCHOLARS:\n' + f.sayings.map(x => `[[q${x.i}]] ${x.by}: ${plain(x.ar)}`).join('\n') : '');
 
 /* ---------- which questions need them ---------- */
@@ -135,6 +138,16 @@ async function meaning(s, a, lang) {
   const f = TR[lang]; if (!f) return '';
   try { trs[f] ||= await (await fetch(`data/q/tr-${f}.json`)).json(); return String(trs[f][s - 1]?.[a - 1] || '').replace(/<[^>]+>/g, '').trim(); } catch { return ''; }
 }
+// what the AI copied out again just after a text (in plain letters), or said again in English: gone
+function again(after, src, lang, en = '') {
+  let end = 0, all = '', n = 0;
+  for (const m of after.matchAll(/([\u0621-\u065F\u0670\u0671\u06D6-\u06ED\u0640]+)([^\u0621-\u065F\u0670\u0671A-Za-z\n]*)/g)) { if (m.index !== end && !/^[^\p{L}\n]*$/u.test(after.slice(end, m.index))) break; const x = all + bones(m[1]); if (!src.includes(x)) break; all = x; n++; end = m.index + m[0].length; }
+  const rest = after.slice(end), whole = !rest || /[.؟!\n]\s*$/.test(after.slice(0, end)) || rest[0] === '\n';
+  if (n && !DHIKR.has(all) && (lang === 'ar' ? n > 4 && (whole || n > 7) : !/[:：]\s*$/.test(after.slice(0, end)) || n > 4)) after = rest.replace(/^[\s«»"“”،,.:؛;)\]-]+/, '');
+  const w = s => s.toLowerCase().replace(/[^a-z' ]/g, ' ').split(/\s+/).filter(x => x.length > 3), has = new Set(w(en));
+  for (let i = 0; en && i < 8; i++) { const m = /^\s*[^\n]*?(?:[.!?]["”’']?(?=\s|$)|\n|$)/.exec(after); if (!m?.[0].trim()) break; const x = w(m[0].replace(/^.{0,60}?\b(?:said|says|reported|asked)\s*[:,]/i, '')); if (x.length < 3 || x.filter(y => has.has(y)).length / x.length < .6) break; after = after.slice(m[0].length).replace(/^[\s"”]+/, ''); }
+  return after;
+}
 async function fill(text, lang = 'ar', most = 3) {
   if (!/\[\[/.test(text)) return text;
   await load();
@@ -144,7 +157,7 @@ async function fill(text, lang = 'ar', most = 3) {
     const k = latin(parts[i]).replace(/[[\]\s]/g, ''); let block = '';
     const same = k[0] === 'h' ? hadith(k.slice(1)) : null;
     if (used.has(k) || shown.length >= most || (same && shown.some(b => b.includes(same.b.slice(-26)) || same.b.includes(b.slice(-26))))) block = '';                                                  // the same text is shown once
-    else if (k[0] === 'h') { const h = hadith(k.slice(1)); if (h) block = ar ? `> ${h.text} — ${{ bm: 'متفق عليه', b: 'رواه البخاري', m: 'رواه مسلم' }[h.src]} (رياض الصالحين ${arN(h.n)})` : `> ${h.text}\n> — ${{ bm: 'al-Bukhari and Muslim', b: 'al-Bukhari', m: 'Muslim' }[h.src]} (Riyad as-Salihin ${h.n})`; }
+    else if (k[0] === 'h') { const h = hadith(k.slice(1)); if (h) block = ar ? `> ${h.text} — ${{ bm: 'متفق عليه', b: 'رواه البخاري', m: 'رواه مسلم' }[h.src]} (رياض الصالحين ${arN(h.n)})` : `> ${h.text}${lang === 'en' && EN_[h.n] ? `\n> “${EN_[h.n]}”` : ''}\n> — ${{ bm: 'al-Bukhari and Muslim', b: 'al-Bukhari', m: 'Muslim' }[h.src]} (Riyad as-Salihin ${h.n})`; }
     else if (k[0] === 'q') { const x = window.JundDaily?.SAYINGS?.[+k.slice(1)]; if (x) block = `> «${x.ar}»${!ar && (x[lang] || x.en) ? `\n> “${x[lang] || x.en}”` : ''}\n> — ${ar ? x.by : x.byEn || x.by} (${x.src})`; }
     else { const [s, r] = k.split(':'), [a, b] = r.split('-').map(Number), list = []; for (let x = a; x <= Math.min(b || a, a + 6); x++) { const v = verse(s, x); if (v) list.push(v); }
       if (list.length) { const ref = `${a}${list.length > 1 ? '-' + list.at(-1).a : ''}`;
@@ -156,7 +169,8 @@ async function fill(text, lang = 'ar', most = 3) {
     // «عن أبي قتادة أنه قال:» written by the AI just before the hadith that begins with the same words: once is enough
     if (block && k[0] === 'h') { const last = before.split('\n').at(-1), b = bones(last.split(/[.؟!]\s/).at(-1)), h = hadith(k.slice(1)); if (b.length > 14 && h.b.slice(0, b.length + 60).includes(b.slice(2, -2))) before = before.slice(0, before.length - last.split(/[.؟!]\s/).at(-1).length).trimEnd(); }
     if (!block) before = before.replace(/(?:^|(?<=[\n.؟?!]))[^\n.؟?!]*[:：]\s*$/, '').trimEnd();   // «كما قال تعالى:» with nothing after it
-    const after = parts[i + 1].replace(/^(?:[\s.,،:؛;\]\[)»"”]+|[-–—]\s*(?=سورة|Surah|\())+/, '').replace(/^\(?(?:سورة\s+[\u0621-\u064A\s]{2,16}|Surah\s+[A-Za-z' -]{2,20})[\s:،,]*(?:(?:آية|الآية|verse)\s*)?[\d٠-٩]*\)?\s*(?=\n|$)/, '').replace(/^\s+/, '');
+    let after = parts[i + 1].replace(/^(?:[\s.,،:؛;\]\[)»"”]+|[-–—]\s*(?=سورة|Surah|\())+/, '').replace(/^\(?(?:سورة\s+[\u0621-\u064A\s]{2,16}|Surah\s+[A-Za-z' -]{2,20})[\s:،,]*(?:(?:آية|الآية|verse)\s*)?[\d٠-٩]*\)?\s*(?=\n|$)/, '').replace(/^\s+/, '');
+    if (block && k[0] === 'h') { const h = hadith(k.slice(1)); after = again(after, h.b, lang, lang === 'en' ? EN_[h.n] || '' : ''); }
     out = block ? (before ? before + '\n' : '') + block + (after ? '\n\n' + after : '') : before + (after ? (/[.!؟?:]$/.test(before) || /^[-–•>#\d]/.test(after) ? '\n' : ' ') + after : '');
   }
   // the same text once more in plain letters, copied from the list it was given: gone

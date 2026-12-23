@@ -32,11 +32,13 @@ if __name__=='__main__':
     for a in sys.argv[1:]:
         if a=='far': atlas('far','far-w.webp',82,size=(2040,int(252*2040/2236)//2*2))
         if a=='mid': atlas('mid','mid-w.webp',78,size=(2040,int(234*2040/2236)//2*2))
-        if a=='fg': atlas('fg','fg-w.webp',74,aux='depth',size=(2040,int(748*2040/2236)//2*2))
+        if a=='fg': atlas('fg','fg-w.webp',74,aux='depth',size=(2040,int(.61*1300*2040/2236)//2*2))
         if a=='farp': atlas('farp','far-p.webp',82,size=(1840,int(.194*2000)//2*2))
         if a=='midp': atlas('midp','mid-p.webp',78,size=(1840,int(.180*2000)//2*2))
-        if a=='fgp': atlas('fgp','fg-p.webp',72,aux='depth',size=(1564,int(.575*1700)//2*2))
+        if a=='fgp': atlas('fgp','fg-p.webp',72,aux='depth',size=(1564,int(.61*1700)//2*2))
+        if a=='near': atlas('near','near.webp',78,aux='depth',size=(int(.425*1800)//2*2,int(.53*1800)//2*2))
         if a=='person': atlas('person','person.webp',86,aux=True); 
+        if a in ('person_j','personu_j','person_t','personu_t'): atlas(a,a.replace('_','')+'.webp',86,aux=True)
         if a=='personu': atlas('personu','personu.webp',86,aux=True)
         if a=='sky':
             # colours of the clear sky: 18 heights of the sun, 32 by 48 (direction from the sun, height; finer near the sun and the horizon); 16 bits in two halves, on a log scale

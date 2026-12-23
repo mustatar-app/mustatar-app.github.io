@@ -21,7 +21,8 @@ CONTRAST = """() => { const H = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 
   R = (a, b) => { const [x, y] = [L(a), L(b)].sort((p, q) => q - p); return (x + .05) / (y + .05); }, s = getComputedStyle(document.documentElement), v = n => H(s.getPropertyValue(n).trim()), day = document.documentElement.dataset.ink === 'day', out = [];
   for (const [id, w] of Object.entries(JundSky.W)) { if (day && w.dark) continue; const c = day ? w.light : w.deep;
     for (const k of ['base', 'tint', 'tint2']) for (const ink of ['--ink', '--ink-2']) { const r = R(H(c[k]), v(ink)); if (r < (ink === '--ink' ? 7 : 4.3)) out.push(`${id} ${k} ${ink} ${r.toFixed(2)}`); }
-    for (const k of ['top', 'mid', 'low', 'near']) { const mix = v('--surface').map((x, i) => x * .86 + H(c[k])[i] * .14), r = R(mix, v('--ink-2')); if (r < 4.3) out.push(`${id} card on ${k} ${r.toFixed(2)}`); } }
+    // the cards: in the deep looks they take the colour of the hour (style.css --sky-card)
+    for (const k of ['top', 'mid', 'low', 'near', 'base', 'tint', 'tint2']) { const own = v('--surface').map((x, i) => day ? x : x * .48 + H(c.base)[i] * .52), q = day ? .86 : .82, mix = own.map((x, i) => x * q + H(c[k])[i] * (1 - q)), r = R(mix, v('--ink-2')); if (r < 4.3) out.push(`${id} card on ${k} ${r.toFixed(2)}`); } }
   return out; }"""
 async def main():
     async with async_playwright() as p:

@@ -3158,6 +3158,11 @@ dialog.dw { overflow: hidden; max-height: 88dvh; }
 :root[data-sky] .as-dock::before { content: ''; position: fixed; inset: auto 0 0; height: 250px; z-index: -1; pointer-events: none; background: linear-gradient(transparent, color-mix(in srgb, var(--bg) 74%, transparent) 46%, color-mix(in srgb, var(--bg) 88%, transparent)); }
 :root[data-sky][data-ink] :is(.card, .hm-card, .pt-card, .ov-card, .az-card, .az-tile, .is-tile, .is-link, .is-ev, .lib-item, .rs-row, .tl-fold, .az-home, .lb-card, .plan-line, .hub-card, .me-card) { background-color: color-mix(in srgb, var(--surface) 86%, transparent) !important; }
 :root[data-sky][data-ink] .as-dock .as-input { background: color-mix(in srgb, var(--surface) 94%, transparent) !important; }
+/* in the deep looks the cards and the foot of the page take the colour of the hour (--sky-base, from sky.js) */
+:root[data-sky][data-ink="night"] { --sky-card: color-mix(in srgb, var(--surface) 48%, var(--sky-base, var(--surface))); }
+:root[data-sky][data-ink="night"] :is(.card, .hm-card, .pt-card, .ov-card, .az-card, .az-tile, .is-tile, .is-link, .is-ev, .lib-item, .rs-row, .tl-fold, .az-home, .lb-card, .plan-line, .hub-card, .me-card) { background-color: color-mix(in srgb, var(--sky-card) 82%, transparent) !important; }
+:root[data-sky][data-ink="night"] .as-dock .as-input { background: color-mix(in srgb, var(--sky-card) 92%, transparent) !important; }
+:root[data-sky][data-ink="night"] .as-dock::before { --bg: color-mix(in srgb, #0D1222 45%, var(--sky-base, #0D1222)); }
 /* the window on Today */
 #sky-win { position: relative; height: 104px; margin: -6px -4px 6px; }
 #screen-assistant.talking #sky-win { display: none; }
@@ -3207,11 +3212,12 @@ body.sky-inside > main { transform: translateY(26px); }
 .ss-foot { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; } #sky-in .ss-foot .si-go { background: rgb(255 255 255 / .13) !important; font-size: .92rem; } .ss-tip { display: block; margin-top: 10px; color: rgb(255 255 255 / .74); font-size: .84rem; }
 .ss-clocks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 #sky-in .ss-c { min-height: 92px; padding: 10px 4px 9px; display: grid; justify-items: center; align-content: space-between; border: 0 !important; border-radius: 16px !important; color: #fff !important; background: rgb(255 255 255 / .10) !important; box-shadow: none !important; } #sky-in .ss-c.on { background: rgb(255 255 255 / .94) !important; color: #141B33 !important; }
+.ss-people { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; } #sky-in .ss-people .ss-c { min-height: 172px; padding: 8px 2px 9px; align-content: end; gap: 6px; } .ss-people img { width: 66px; height: 132px; object-fit: contain; object-position: bottom; } .ss-people svg { margin-block: 46px; opacity: .8; } .ss-people small { line-height: 1.25; }
 .ss-c .si-clock { font-size: 2.05rem; line-height: 1.35; } .ss-c small { font-size: .84rem; font-weight: 500; }
 /* the writings of the clock; the day under it wears the same letters */
 [data-clock] :is(.si-clock, .si-sub), [data-clock] > .si-clock { font-family: var(--ck, var(--head)); font-weight: var(--ck-w, 300); } [data-clock] > .si-mid .si-sub { font-weight: var(--ck-s, 500); }
 [data-clock="thin"] { --ck: var(--head); --ck-w: 300; --ck-s: 500; } [data-clock="strong"] { --ck: var(--head); --ck-w: 720; --ck-s: 600; } [data-clock="classic"] { --ck: 'Clock Classic', var(--head); --ck-w: 500; --ck-s: 500; } [data-clock="round"] { --ck: 'Clock Round', var(--head); --ck-w: 500; --ck-s: 500; } [data-clock="hand"] { --ck: 'Clock Hand', var(--head); --ck-w: 500; --ck-s: 500; } [data-clock="tall"] { --ck: 'Clock Tall', var(--head); --ck-w: 500; --ck-s: 500; }
-.si-clock { font-variant-numeric: lining-nums tabular-nums; }
+.si-clock { font-variant-numeric: lining-nums tabular-nums; } .si-sub { font-variant-numeric: lining-nums; }
 [data-clock="hand"] > .si-mid .si-clock { font-size: clamp(4.4rem, 26vw, 7.6rem); line-height: 1; } .ss-c[data-clock="hand"] .si-clock { font-size: 2.5rem; line-height: 1.1; } [data-clock="tall"] > .si-mid .si-clock { font-size: clamp(4rem, 24vw, 7.2rem); letter-spacing: .01em; }
 [dir="rtl"] [data-clock="hand"] .si-clock, [dir="rtl"][data-clock="hand"] > .si-mid .si-clock { letter-spacing: .09em; } [dir="rtl"] [data-clock="tall"] .si-clock, [dir="rtl"][data-clock="tall"] > .si-mid .si-clock { letter-spacing: .02em; }
 [data-clock="classic"] > .si-mid .si-sub, [data-clock="round"] > .si-mid .si-sub { font-size: 1.1rem; } [data-clock="hand"] > .si-mid .si-sub { font-size: 1.45rem; } [data-clock="tall"] > .si-mid .si-sub { font-size: 1.3rem; letter-spacing: .03em; } [dir="rtl"][data-clock="tall"] > .si-mid .si-sub { letter-spacing: 0; }

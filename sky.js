@@ -5,7 +5,7 @@
    On Today it is a window above the cards with a small person standing in it (seen from behind, never a face; can be
    hidden). A tap on it steps inside: the whole screen, real recorded sound, and a quiet timer to work by. The finger and
    the tilt of the phone move the camera a little, and near things move more than far ones.
-   nature.js draws it (pictures in nat/, about 1 MB, fetched once and kept on the phone). It runs at a low, even pace; it
+   nature.js draws it (pictures in nat/, about 1.4 MB, fetched once and kept on the phone). It runs at a low, even pace; it
    stops when the app is not looked at, when the phone asks for less motion, and when the battery is low.
    The owner's rule: real nature only — no lanterns, candles, crescents or mosques. */
 (() => {
@@ -24,37 +24,37 @@ const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
    mountains and the forest · sat, con, expo, skyTint: the last touch of colour */
 const W = {
   dawn:   { en: 'Morning', ar: 'الصباح', ic: 'dawn',
-    deep: { top: '#141B3C', mid: '#3A3F78', low: '#E29A62', glow: '#FFB768', cloud: '#B98CA0', far: '#4A4A7C', near: '#0F1B2E', base: '#0C1226', tint: '#2B2458', tint2: '#5A3550' },
-    light: { top: '#A9CBE6', mid: '#DCE4EA', low: '#FFD9AE', glow: '#FFC98A', cloud: '#FFFFFF', far: '#A9BDCB', near: '#6E9A7B', base: '#F5F4EF', tint: '#FBE3CC', tint2: '#DCE9F0' },
-    el: 5.5, az: 0, sx: .040, disc: 1, over: 0, storm: 0, cirrus: .60, cumulus: .28, stars: 1, moonE: 0, rain: 0, snow: 0, snowG: 0, fog: .55, wind: .22, airFar: .40, airMid: .13, sat: 1.12, con: .36, expo: .96, skyTint: [.99, .99, 1.05], sound: ['birds', 'stream'] },
+    deep: { top: '#141B3C', mid: '#3A3F78', low: '#E29A62', glow: '#FFB768', cloud: '#B98CA0', far: '#4A4A7C', near: '#0F1B2E', base: '#141C52', tint: '#3B3596', tint2: '#6A3A56' },
+    light: { top: '#A9CBE6', mid: '#DCE4EA', low: '#FFD9AE', glow: '#FFC98A', cloud: '#FFFFFF', far: '#A9BDCB', near: '#6E9A7B', base: '#F5F4EF', tint: '#FFDFC2', tint2: '#D0E5F6' },
+    el: 5.5, az: 0, sx: .040, disc: 1, birds: 1, over: 0, storm: 0, cirrus: .60, cumulus: .28, stars: 1, moonE: 0, rain: 0, snow: 0, snowG: 0, fog: .55, wind: .22, airFar: .30, airMid: .12, sat: 1.20, con: .40, expo: .84, skyTint: [1.0, .97, 1.08], sound: ['birds', 'stream'] },
   day:    { en: 'Day', ar: 'النهار', ic: 'day',
-    deep: { top: '#0E2A58', mid: '#23568E', low: '#8DB7C4', glow: '#FFF0C8', cloud: '#D5E2EA', far: '#3A6788', near: '#102E33', base: '#0B1730', tint: '#123A66', tint2: '#0F4A55' },
-    light: { top: '#6FB2E4', mid: '#B9DDF1', low: '#F1F6EC', glow: '#FFFFFF', cloud: '#FFFFFF', far: '#93B9C2', near: '#4E8F5E', base: '#F3F6F1', tint: '#D3E9F2', tint2: '#DDEEDA' },
-    el: 40, az: -140, sx: .05, disc: 0, over: 0, storm: 0, cirrus: .30, cumulus: .78, stars: 1, moonE: 0, rain: 0, snow: 0, snowG: 0, fog: .05, wind: .40, airFar: .17, airMid: .03, sat: 1.14, con: .46, expo: .92, skyTint: [.94, .98, 1.04], sound: ['birds', 'wind'] },
+    deep: { top: '#0E2A58', mid: '#23568E', low: '#8DB7C4', glow: '#FFF0C8', cloud: '#D5E2EA', far: '#3A6788', near: '#102E33', base: '#0B2C66', tint: '#054A8B', tint2: '#035359' },
+    light: { top: '#6FB2E4', mid: '#B9DDF1', low: '#F1F6EC', glow: '#FFFFFF', cloud: '#FFFFFF', far: '#93B9C2', near: '#4E8F5E', base: '#F3F6F1', tint: '#BFE4F8', tint2: '#CFF0D8' },
+    el: 40, az: -140, sx: .05, disc: 0, birds: 1, over: 0, storm: 0, cirrus: .30, cumulus: .78, stars: 1, moonE: 0, rain: 0, snow: 0, snowG: 0, fog: .05, wind: .40, airFar: .17, airMid: .03, sat: 1.20, con: .46, expo: .92, skyTint: [.94, .98, 1.04], sound: ['birds', 'wind'] },
   sunset: { en: 'Sunset', ar: 'الغروب', ic: 'sunset',
-    deep: { top: '#1B1740', mid: '#6A2F66', low: '#F08A48', glow: '#FFB04E', cloud: '#E0707A', far: '#5A3560', near: '#1A1226', base: '#120F24', tint: '#47204F', tint2: '#6E2F3A' },
-    light: { top: '#A9B4E0', mid: '#F0C3C6', low: '#FFCF93', glow: '#FFB65E', cloud: '#FFE3D6', far: '#B79AB4', near: '#6B7F6C', base: '#F8F2EA', tint: '#FBDCC6', tint2: '#EAD9EC' },
-    el: .9, az: 0, sx: .062, disc: 1, over: 0, storm: 0, cirrus: 1, cumulus: .26, stars: 1, moonE: 0, rain: 0, snow: 0, snowG: 0, fog: .16, wind: .28, airFar: .26, airMid: .06, sat: 1.12, con: .44, expo: .78, skyTint: [1.04, .97, 1.02], sound: ['stream', 'wind'] },
+    deep: { top: '#1B1740', mid: '#6A2F66', low: '#F08A48', glow: '#FFB04E', cloud: '#E0707A', far: '#5A3560', near: '#1A1226', base: '#261452', tint: '#762A74', tint2: '#80321D' },
+    light: { top: '#A9B4E0', mid: '#F0C3C6', low: '#FFCF93', glow: '#FFB65E', cloud: '#FFE3D6', far: '#B79AB4', near: '#6B7F6C', base: '#F8F2EA', tint: '#FFD3B8', tint2: '#E6D0F0' },
+    el: 1.0, az: 0, sx: .055, disc: 1, birds: .9, over: 0, storm: 0, cirrus: 1, cumulus: .26, stars: 1, moonE: 0, rain: 0, snow: 0, snowG: 0, fog: .16, wind: .28, airFar: .24, airMid: .06, sat: 1.30, con: .46, expo: .80, skyTint: [1.10, .92, 1.03], sound: ['stream', 'wind'] },
   night:  { en: 'Night', ar: 'الليل', ic: 'night', dark: true,
-    deep: { top: '#050914', mid: '#0E1A3A', low: '#26406B', glow: '#9DB9E8', cloud: '#2B3B60', far: '#152444', near: '#060B16', base: '#080D1B', tint: '#121C45', tint2: '#1C1440' },
+    deep: { top: '#050914', mid: '#0E1A3A', low: '#26406B', glow: '#9DB9E8', cloud: '#2B3B60', far: '#152444', near: '#060B16', base: '#0F2368', tint: '#2043A0', tint2: '#0F3A4E' },
     light: { top: '#B7BEDD', mid: '#D6D9EA', low: '#EFE9EA', glow: '#FFFFFF', cloud: '#FFFFFF', far: '#AEB4CC', near: '#7C889B', base: '#F3F2F3', tint: '#DEE0F0', tint2: '#ECE2EC' },
-    el: -20, az: 0, sx: .05, disc: 0, over: 0, storm: 0, cirrus: 0, cumulus: .10, stars: 1, moonE: .30, rain: 0, snow: 0, snowG: 0, fog: .14, wind: .18, airFar: .22, airMid: .07, sat: .92, con: .34, expo: 1, skyTint: [1, 1, 1], sound: ['night', 'stream'] },
+    el: -20, az: 0, sx: .05, disc: 0, birds: 0, over: 0, storm: 0, cirrus: 0, cumulus: .10, stars: 1, moonE: .42, rain: 0, snow: 0, snowG: 0, fog: .14, wind: .18, airFar: .20, airMid: .06, sat: 1.05, con: .16, expo: 1, skyTint: [1, 1, 1], sound: ['night', 'stream'] },
   rain:   { en: 'Rain', ar: 'المطر', ic: 'rain',
-    deep: { top: '#101A2B', mid: '#22384A', low: '#5E7F88', glow: '#B9D3D3', cloud: '#5B7482', far: '#2F4C5A', near: '#0B1A20', base: '#0A1420', tint: '#133040', tint2: '#1A2C48' },
-    light: { top: '#94AAB6', mid: '#BACBCF', low: '#E2EAE6', glow: '#FFFFFF', cloud: '#F2F6F6', far: '#94ACAE', near: '#51776A', base: '#EFF3F0', tint: '#D2E1E0', tint2: '#DCE4EA' },
-    el: 14, az: -100, sx: .05, disc: 0, over: .96, storm: 1, cirrus: 0, cumulus: 0, stars: 0, moonE: 0, rain: .72, snow: 0, snowG: 0, fog: .46, wind: .42, airFar: .80, airMid: .28, sat: .95, con: .46, expo: .62, skyTint: [1, 1, 1], sound: ['rain'] },
+    deep: { top: '#101A2B', mid: '#22384A', low: '#5E7F88', glow: '#B9D3D3', cloud: '#5B7482', far: '#2F4C5A', near: '#0B1A20', base: '#0C2640', tint: '#125068', tint2: '#26467E' },
+    light: { top: '#94AAB6', mid: '#BACBCF', low: '#E2EAE6', glow: '#FFFFFF', cloud: '#F2F6F6', far: '#94ACAE', near: '#51776A', base: '#EFF3F0', tint: '#C4DFEA', tint2: '#CFDEF1' },
+    el: 14, az: -100, sx: .05, disc: 0, birds: 0, over: .96, storm: 1, cirrus: 0, cumulus: 0, stars: 0, moonE: 0, rain: .72, snow: 0, snowG: 0, fog: .46, wind: .42, airFar: .80, airMid: .28, sat: 1.12, con: .46, expo: .70, skyTint: [.90, 1, 1.12], sound: ['rain'] },
   storm:  { en: 'Thunderstorm', ar: 'عاصفة رعدية', ic: 'storm', dark: true,
-    deep: { top: '#07080F', mid: '#191B30', low: '#3E3F5C', glow: '#B7B4E6', cloud: '#3A3B58', far: '#20223A', near: '#06080E', base: '#090B16', tint: '#1A1838', tint2: '#111E34' },
+    deep: { top: '#07080F', mid: '#191B30', low: '#3E3F5C', glow: '#B7B4E6', cloud: '#3A3B58', far: '#20223A', near: '#06080E', base: '#0E1238', tint: '#2E2A74', tint2: '#17406A' },
     light: { top: '#7E8596', mid: '#A9AFBB', low: '#D5D8DA', glow: '#FFFFFF', cloud: '#D8DCE2', far: '#8C96A4', near: '#4E6160', base: '#EEF0F1', tint: '#D7DBE4', tint2: '#DFE2E6' },
-    el: 3, az: -100, sx: .05, disc: 0, over: 1, storm: 1, cirrus: 0, cumulus: 0, stars: 0, moonE: 0, rain: 1, snow: 0, snowG: 0, fog: .30, wind: 1, airFar: .62, airMid: .20, sat: .92, con: .52, expo: .34, skyTint: [1, 1, 1], sound: ['rain', 'wind', 'thunder'] },
+    el: 3, az: -100, sx: .05, disc: 0, birds: 0, over: 1, storm: 1, cirrus: 0, cumulus: 0, stars: 0, moonE: 0, rain: 1, snow: 0, snowG: 0, fog: .30, wind: 1, airFar: .62, airMid: .20, sat: 1.12, con: .52, expo: .38, skyTint: [.92, .97, 1.16], sound: ['rain', 'wind', 'thunder'] },
   mist:   { en: 'Mist', ar: 'الضباب', ic: 'mist',
-    deep: { top: '#16232E', mid: '#33505A', low: '#93ABA8', glow: '#E3E8D8', cloud: '#8DA3A6', far: '#4D6D72', near: '#0F2123', base: '#0B1620', tint: '#1A3A40', tint2: '#23304A' },
-    light: { top: '#C3D3D3', mid: '#DDE6E2', low: '#F5F5EC', glow: '#FFFFFF', cloud: '#FFFFFF', far: '#AFC3BD', near: '#6E9280', base: '#F3F5F0', tint: '#DCE9E2', tint2: '#E8ECE6' },
-    el: 9, az: -60, sx: .02, disc: 0, over: .62, storm: .25, cirrus: .2, cumulus: 0, stars: 0, moonE: 0, rain: 0, snow: 0, snowG: 0, fog: 1, wind: .14, airFar: 1.5, airMid: .62, sat: .96, con: .22, expo: 1, skyTint: [1, 1, 1], sound: ['stream', 'birds'] },
+    deep: { top: '#16232E', mid: '#33505A', low: '#93ABA8', glow: '#E3E8D8', cloud: '#8DA3A6', far: '#4D6D72', near: '#0F2123', base: '#0F2A36', tint: '#115255', tint2: '#2B4B74' },
+    light: { top: '#C3D3D3', mid: '#DDE6E2', low: '#F5F5EC', glow: '#FFFFFF', cloud: '#FFFFFF', far: '#AFC3BD', near: '#6E9280', base: '#F3F5F0', tint: '#CFEAE5', tint2: '#DAE7F0' },
+    el: 9, az: -60, sx: .02, disc: 0, birds: 0, over: .62, storm: .25, cirrus: .2, cumulus: 0, stars: 0, moonE: 0, rain: 0, snow: 0, snowG: 0, fog: 1, wind: .14, airFar: 1.5, airMid: .62, sat: 1.10, con: .22, expo: 1, skyTint: [.94, 1, 1.08], sound: ['stream', 'birds'] },
   snow:   { en: 'Snow', ar: 'الثلج', ic: 'snow',
-    deep: { top: '#131C33', mid: '#33476B', low: '#A9BAD0', glow: '#E6EEFA', cloud: '#8795B4', far: '#6F83A6', near: '#5E7093', base: '#0D1528', tint: '#1E2F55', tint2: '#2A2B52' },
-    light: { top: '#B4C6DA', mid: '#D6E0EA', low: '#F6F6F4', glow: '#FFFFFF', cloud: '#FFFFFF', far: '#C3CFDD', near: '#E6ECF2', base: '#F4F6F8', tint: '#DEE7F0', tint2: '#E9E8F1' },
-    el: 12, az: -80, sx: .05, disc: 0, over: .86, storm: .8, cirrus: 0, cumulus: 0, stars: 0, moonE: 0, rain: 0, snow: 1, snowG: 1, fog: .40, wind: .30, airFar: .80, airMid: .24, sat: .92, con: .26, expo: 1.0, skyTint: [.98, 1, 1.03], sound: ['wind'] },
+    deep: { top: '#131C33', mid: '#33476B', low: '#A9BAD0', glow: '#E6EEFA', cloud: '#8795B4', far: '#6F83A6', near: '#5E7093', base: '#122650', tint: '#244888', tint2: '#384682' },
+    light: { top: '#B4C6DA', mid: '#D6E0EA', low: '#F6F6F4', glow: '#FFFFFF', cloud: '#FFFFFF', far: '#C3CFDD', near: '#E6ECF2', base: '#F4F6F8', tint: '#D0E3F7', tint2: '#DEDFF9' },
+    el: 12, az: -80, sx: .05, disc: 0, birds: 0, over: .80, storm: .8, cirrus: 0, cumulus: 0, stars: 0, moonE: 0, rain: 0, snow: 1, snowG: 1, fog: .40, wind: .30, airFar: .62, airMid: .24, sat: 1.14, con: .26, expo: 1.0, skyTint: [.88, .99, 1.14], sound: ['wind'] },
 };
 const IDS = Object.keys(W);
 
@@ -73,7 +73,7 @@ const wantsNight = () => on() && chosen() !== 'auto' && !!W[chosen()].dark;
 
 /* ---------- the drawing (nature.js) ---------- */
 const N = window.JundNature;
-const NUM = ['el', 'az', 'sx', 'disc', 'over', 'storm', 'cirrus', 'cumulus', 'stars', 'moonE', 'rain', 'snow', 'snowG', 'fog', 'wind', 'airFar', 'airMid', 'sat', 'con', 'expo'], COL = ['base', 'tint', 'tint2'];
+const NUM = ['el', 'az', 'sx', 'disc', 'birds', 'over', 'storm', 'cirrus', 'cumulus', 'stars', 'moonE', 'rain', 'snow', 'snowG', 'fog', 'wind', 'airFar', 'airMid', 'sat', 'con', 'expo'], COL = ['base', 'tint', 'tint2'];
 const isLight = () => root.dataset.theme === 'light' && !inside;   // inside the place the moving colour is always the deep one
 const lerp = (a, b, t) => a + (b - a) * t, clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), ease = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); };
 function target(id, at = new Date()) {
@@ -115,8 +115,8 @@ function size() {
 }
 const H = () => Math.max(innerHeight, root.clientHeight);
 function paint(t) {
-  size(); const c = cur, s = stars(), a = innerWidth / H(), z = Math.max(view.zoom, a / 1.66), auto = chosen() === 'auto', me = store.get('skyMe', true) !== false;
-  N.paint({ ...c, T: t % 7200, hor: Math.max(.02, view.hor), zoom: z * (1 + .006 * Math.sin(t * .11)), veil: view.veil, fadeA: view.fa, fadeB: view.fb, shown, cam: cam.now, flash, seed, boltX: bx * Math.min(.5, a / z * .5), umb, me: me || meIn > .02, meShow: meIn * (umb > 0 && umb < 1 ? clamp(Math.abs(umb - .5) * 4) : 1), sy: Math.tan(c.el * Math.PI / 180) * N.F, wide: WIDE, toEye: s.eye, toGal: s.gal, moonE: c.stars ? Math.max(auto ? s.moonE : c.moonE, .10) : 0, moonOn: auto ? s.moonOn * c.stars : 0, moonP: s.moon, moonL: s.moonL, cShift: .18, gradeC: [1, 1, 1], lift: 0 });
+  size(); const c = cur, s = stars(), a = innerWidth / H(), z = Math.max(view.zoom, a / 1.66), auto = chosen() === 'auto', me = someone();
+  N.paint({ ...c, T: t % 7200, hor: Math.max(.02, view.hor), zoom: z * (1 + .006 * Math.sin(t * .11)), veil: view.veil, fadeA: view.fa, fadeB: view.fb, shown, cam: cam.now, flash, seed, boltX: bx * Math.min(.5, a / z * .5), umb, who: seen, again: () => { if (stillOnly()) go(); }, me: me || meIn > .02, meShow: meIn * (umb > 0 && umb < 1 ? clamp(Math.abs(umb - .5) * 4) : 1), sy: Math.tan(c.el * Math.PI / 180) * N.F, wide: WIDE, toEye: s.eye, toGal: s.gal, moonE: c.stars ? Math.max(auto ? s.moonE : c.moonE, .10) : 0, moonOn: auto ? s.moonOn * c.stars : 0, moonP: s.moon, moonL: s.moonL, cShift: .18, gradeC: [1, 1, 1], lift: 0 });
   // words that stand straight on the sky (the top of Today) are light on a dark sky and dark on a bright one
   const dark = N.ready && view.veil < .9 ? (N.light.E && skyDark() ? 'dark' : 'bright') : ''; if (root.dataset.hero !== dark) root.dataset.hero = dark;
 }
@@ -136,7 +136,7 @@ let lowBattery = false, hold = false; try { navigator.getBattery?.().then(b => {
 const testing = navigator.webdriver && !/[?&]sky=1/.test(location.search);   // the automatic tests get still pictures, so they stay quick
 const stillOnly = () => calm.matches || lowBattery || testing || store.get('skyStill', false) === true;
 const stop = () => { cancelAnimationFrame(raf); raf = 0; };
-function go() { if (dead || !cv || !on() || document.hidden) return stop(); if (stillOnly()) { stop(); view = { ...goal }; if (to) cur = to; tt = 1; umb = cur.rain > .2 ? 1 : 0; meIn = store.get('skyMe', true) !== false ? 1 : 0; if (N.ready) shown = 1; paint(40); return; } if (!raf) { last = 0; raf = requestAnimationFrame(step); } }
+function go() { if (dead || !cv || !on() || document.hidden) return stop(); if (stillOnly()) { stop(); view = { ...goal }; if (to) cur = to; tt = 1; umb = cur.rain > .2 ? 1 : 0; seen = who(); meIn = someone() ? 1 : 0; if (N.ready) shown = 1; paint(40); return; } if (!raf) { last = 0; raf = requestAnimationFrame(step); } }
 let nextFlash = 0;
 function step(ts) {
   raf = requestAnimationFrame(step);
@@ -147,7 +147,7 @@ function step(ts) {
   if (gap > 1000 / fps + 26) { slow += gap > 2200 / fps + 20 ? 3 : 1; if (slow > 40 && scale > .4) { scale *= .8; slow = 0; store.set('skyScale', scale); } } else if (slow > 0) slow -= .5;
   const e = 1 - Math.exp(-dt * (moving > 0 ? 1.7 : 4)); if (moving > 0) moving -= dt; for (const k of VK) view[k] = Math.abs(goal[k] - view[k]) < .0004 ? goal[k] : lerp(view[k], goal[k], e);
   if (tt < 1) { tt = Math.min(1, tt + dt / 2.6); const q = tt * tt * (3 - 2 * tt), o = {}; NUM.concat('light').forEach(k => o[k] = lerp(from[k], to[k], q)); COL.concat('skyTint').forEach(k => o[k] = from[k].map((v, i) => lerp(v, to[k][i], q))); cur = o; }
-  if (N.ready && shown < 1) shown = Math.min(1, shown + dt / 1.1); moveCam(dt, acc); meIn += ((store.get('skyMe', true) !== false ? 1 : 0) - meIn) * (1 - Math.exp(-dt * 5));
+  if (N.ready && shown < 1) shown = Math.min(1, shown + dt / 1.1); moveCam(dt, acc); meIn += ((someone() && seen === who() ? 1 : 0) - meIn) * (1 - Math.exp(-dt * 5)); if (seen !== who() && meIn < .06) seen = who();   // one goes, then the other comes
   umb += ((cur.rain > .2 ? 1 : 0) - umb) * (1 - Math.exp(-dt * 3.2)); if (umb < .004) umb = 0;
   // lightning: two soft beats, at the most once in five seconds (never more than three flashes in a second); the thunder comes after
   if (wId === 'storm' && tt >= 1) { if (!nextFlash) nextFlash = acc + 2.5 + Math.random() * 4; if (acc > nextFlash) { nextFlash = acc + 6 + Math.random() * 11; seed = 1 + Math.random() * 90; bx = -.8 + Math.random() * 1.6; flashes = [[acc, .55 + Math.random() * .4], [acc + .16 + Math.random() * .1, .4 + Math.random() * .55]]; const far = Math.random(); setTimeout(() => Snd.thunder(1 - far * .6), 350 + far * 2300); } }
@@ -170,6 +170,9 @@ function aim(slowly) {
   if (slowly) moving = 2.2;
 }
 let st_ = null; const safeTop = () => st_ ??= parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sat')) || 0;
+/* who stands there: the man in the thobe and the shawl, the one of Inetaf in his winter coat, a plain thobe, or nobody */
+const PEOPLE = { shawl: ['Thobe and shawl', 'ثوب ورداء'], coat: ['Winter coat', 'معطف شتوي'], thobe: ['Thobe', 'ثوب'] };
+const who = () => { const w = store.get('skyWho', 'shawl'); return PEOPLE[w] ? w : 'shawl'; }, someone = () => store.get('skyMe', true) !== false; let seen = who();
 function sync(slowly = false) {
   const yes = on(); root.toggleAttribute('data-sky', yes && !dead);
   if (!yes) { stop(); N?.stop(); cv?.remove(); cv = null; dead = false; shown = 0; delete root.dataset.hero; $('#sky-win')?.remove(); Snd.off(); return; }
@@ -177,7 +180,7 @@ function sync(slowly = false) {
   turned = null; const id = now(), t = target(id); if (!cur) { cur = t; to = t; from = t; tt = 1; aim(); view = { ...goal }; umb = t.rain > .2 ? 1 : 0; }
   else if (wId !== id || to.light !== t.light || Math.abs(to.el - t.el) > 1.5) { from = cur; to = t; tt = 0; nextFlash = 0; }
   else if (tt >= 1 && chosen() === 'auto') cur = to = t;   // the minutes pass: the sun has moved a little
-  if (wId !== id) { wId = id; Snd.follow(); }
+  if (wId !== id) { wId = id; Snd.follow(); } root.style.setProperty('--sky-base', W[id].deep.base);
   hero(); aim(slowly); go();
 }
 
@@ -277,7 +280,7 @@ function enter() {
   box.innerHTML = `<div class="si-top"><button type="button" class="si-b" id="si-x" aria-label="${L('Back to the app', 'رجوع إلى التطبيق')}">${svg('<path d="M6 6l12 12M18 6L6 18"/>')}</button><div class="si-sp"></div><button type="button" class="si-b" id="si-aa" aria-label="${L('The writing of the clock', 'خط الساعة')}">${svg(SI.letters)}</button><button type="button" class="si-b" id="si-me"></button><button type="button" class="si-b" id="si-snd"></button></div>
     <div class="si-mid"><div class="si-clock" id="si-clock"></div><div class="si-sub" id="si-sub"></div></div>
     <div class="si-low"><div class="si-work" id="si-work"></div><div class="si-vol" id="si-vol" hidden>${svg(SOUND, 18)}<input type="range" min="0" max="100" aria-label="${L('Volume', 'مستوى الصوت')}"><button type="button" class="si-go" id="si-mix">${svg(SI.mixer, 18)}${L('Sounds', 'الأصوات')}</button></div><div class="si-row" id="si-row" role="radiogroup" aria-label="${L('Weather', 'الجو')}"></div></div>`;
-  document.body.append(box); $('#si-x', box).onclick = leave; $('#si-me', box).onclick = () => { store.set('skyMe', store.get('skyMe', true) === false); panel(); if (stillOnly()) go(); };
+  document.body.append(box); $('#si-x', box).onclick = leave; $('#si-me', box).onclick = people;
   $('#si-snd', box).onclick = () => Snd.on ? Snd.off() : Snd.play(); const v = $('#si-vol input', box); v.value = Math.round(vol() * 100); v.oninput = () => { store.set('skyVol', v.value / 100); Snd.level(); };
   $('#si-row', box).innerHTML = ['auto', ...IDS].map(id => `<button type="button" role="radio" class="si-w" data-w="${id}">${svg(IC[id], 22)}<span>${nameOf(id)}</span></button>`).join('');
   box.querySelectorAll('[data-w]').forEach(b => b.onclick = () => choose(b.dataset.w)); box.addEventListener('pointerdown', wake); $('#si-aa', box).onclick = letters; $('#si-mix', box).onclick = mixer; walk(box); dress(); box.addEventListener('keydown', e => { if (e.key === 'Escape') leave(); });
@@ -319,11 +322,17 @@ function letters() {
   open(L('The writing of the clock', 'خط الساعة'), L('It changes at once.', 'يتغيّر في الحال.'), `<div class="ss-clocks" role="radiogroup">${Object.entries(CLOCKS).map(([k, n]) => `<button type="button" role="radio" class="ss-c${k === clockIs() ? ' on' : ''}" aria-checked="${k === clockIs()}" data-clock="${k}"><span class="si-clock">${t}</span><small>${L(...n)}</small></button>`).join('')}</div>`);
   sheet.querySelectorAll('.ss-c').forEach(b => b.onclick = () => { store.set('skyClock', b.dataset.clock); dress(); sheet.querySelectorAll('.ss-c').forEach(x => { const y = x === b; x.classList.toggle('on', y); x.setAttribute('aria-checked', y); }); });
 }
+/* who stands in the place */
+function people() {
+  if (!box) return; const is = someone() ? who() : 'none';
+  open(L('Who stands here?', 'من يقف هنا؟'), L('Always seen from behind, never a face.', 'يُرى من الخلف دائمًا، بلا وجه.'), `<div class="ss-people" role="radiogroup">${[...Object.entries(PEOPLE), ['none', ['No one', 'لا أحد']]].map(([k, n]) => `<button type="button" role="radio" class="ss-c${k === is ? ' on' : ''}" aria-checked="${k === is}" data-who="${k}">${k === 'none' ? svg('<circle cx="12" cy="7" r="3"/><path d="M6.500 20v-3a5.500 5.500 0 0 1 11 0v3M4 4l16 16"/>', 34) : `<img src="nat/who-${k}.webp" alt="" width="66" height="132" decoding="async">`}<small>${L(...n)}</small></button>`).join('')}</div>`);
+  sheet.querySelectorAll('[data-who]').forEach(b => b.onclick = () => { const k = b.dataset.who; store.set('skyMe', k !== 'none'); if (k !== 'none') store.set('skyWho', k); panel(); if (stillOnly()) go(); sheet.querySelectorAll('[data-who]').forEach(x => { const y = x === b; x.classList.toggle('on', y); x.setAttribute('aria-checked', y); }); });
+}
 let lock = null; const unlock = () => { lock?.release?.().catch(() => {}); lock = null; };
 function panel() {
-  if (!box) return; const me = store.get('skyMe', true) !== false, s = $('#si-snd', box), m = $('#si-me', box);
+  if (!box) return; const me = someone(), s = $('#si-snd', box), m = $('#si-me', box);
   s.innerHTML = svg(Snd.on ? SOUND : MUTE); s.setAttribute('aria-pressed', Snd.on); s.setAttribute('aria-label', L('Sound', 'الصوت')); s.classList.toggle('on', Snd.on); $('#si-vol', box).hidden = !Snd.on;
-  m.innerHTML = svg('<circle cx="12" cy="7" r="3"/><path d="M6.500 20v-3a5.500 5.500 0 0 1 11 0v3"/>' + (me ? '' : '<path d="M4 4l16 16"/>')); m.setAttribute('aria-pressed', me); m.setAttribute('aria-label', me ? L('Hide the person', 'إخفاء الشخص') : L('Show the person', 'إظهار الشخص')); m.classList.toggle('on', me);
+  m.innerHTML = svg('<circle cx="12" cy="7" r="3"/><path d="M6.500 20v-3a5.500 5.500 0 0 1 11 0v3"/>' + (me ? '' : '<path d="M4 4l16 16"/>')); m.setAttribute('aria-label', L('Who stands here?', 'من يقف هنا؟')); m.classList.toggle('on', me);
   box.querySelectorAll('[data-w]').forEach(b => { const y = b.dataset.w === chosen(); b.classList.toggle('on', y); b.setAttribute('aria-checked', y); });
 }
 function tick() {
@@ -357,9 +366,9 @@ addEventListener('scroll', () => { if (!on() || inside || document.body.dataset.
 addEventListener('resize', () => { if (on()) { aim(); if (stillOnly()) go(); } });
 document.addEventListener('visibilitychange', () => { Snd.level(); if (document.hidden) stop(); else { sync(); } });
 calm.addEventListener?.('change', go); setInterval(() => { if (!document.hidden && on() && chosen() === 'auto') sync(); }, 60000);
-window.JundSky = { W, IDS, now, chosen, on, wantsNight, byPrayer, sync, choose, enter, leave, inside: () => inside, sound: Snd, mixOf, mixer, letters, own: Own, setting,
+window.JundSky = { W, IDS, now, chosen, on, wantsNight, byPrayer, sync, choose, enter, leave, inside: () => inside, sound: Snd, mixOf, mixer, letters, people, own: Own, setting,
   // for pictures and tests: one still picture of a sky, and how light the drawing is
-  still(id, v = {}) { if (!cv) make(); stop(); cur = to = Object.assign(target(id), v.set || {}); wId = id; tt = 1; for (const k of VK) if (k in v) view[k] = v[k]; goal = { ...view }; inside = !!v.inside; flash = v.flash || 0; seed = v.seed || 3; bx = v.bx ?? 0; umb = cur.rain > .2 ? 1 : 0; shown = N.ready ? 1 : 0; cam.now = v.cam || [0, 0]; paint(v.t ?? 40); flash = 0; return !dead; },
+  still(id, v = {}) { seen = who(); if (!cv) make(); stop(); cur = to = Object.assign(target(id), v.set || {}); wId = id; tt = 1; for (const k of VK) if (k in v) view[k] = v[k]; goal = { ...view }; inside = !!v.inside; flash = v.flash || 0; seed = v.seed || 3; bx = v.bx ?? 0; umb = cur.rain > .2 ? 1 : 0; shown = N.ready ? 1 : 0; cam.now = v.cam || [0, 0]; paint(v.t ?? 40); flash = 0; return !dead; },
   pictures: () => { if (!cv) make(); return N.load(); },
   look: () => ({ id: wId, view: { ...view }, dead, ready: !!N?.ready, el: cur?.el, w: cv?.width, h: cv?.height, cam: [...cam.now] }) };
 arrive(); sync();

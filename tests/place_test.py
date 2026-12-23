@@ -29,7 +29,7 @@ async def main():
     for f in ("nature.js", "sky.js"):
         s = open(os.path.join(HERE, f), encoding="utf-8").read(); ok(not re.search(r"fract\s*\(\s*sin|43758|1e4\s*\*\s*sin", s), f"{f}: no number is guessed inside the drawing chip")
     N = lambda n: os.path.getsize(os.path.join(HERE, "nat", n))
-    phone = sum(N(n) for n in ("sky.png", "far-p.webp", "mid-p.webp", "fg-p.webp", "person.webp", "cumulus.webp", "storm.webp", "cirrus.webp", "galaxy.webp", "moon.webp", "stars.bin", "personu.webp"))
+    phone = sum(N(n) for n in ("sky.png", "far-p.webp", "mid-p.webp", "fg-p.webp", "near.webp", "person.webp", "cumulus.webp", "storm.webp", "cirrus.webp", "galaxy.webp", "moon.webp", "stars.bin", "personu.webp"))
     ok(phone < 1.6e6, "a phone fetches less than 1.6 MB for the whole place, once", f"{phone / 1e6:.2f} MB")
     async with async_playwright() as p:
         b = await p.chromium.launch(args=GL)
@@ -37,7 +37,7 @@ async def main():
         see = {i: await pg.evaluate(LOOK, i) for i in ("dawn", "day", "sunset", "night", "rain", "storm", "mist", "snow")}
         ok(all(v["err"] == 0 for v in see.values()), "every weather is drawn without a fault", {k: v["err"] for k, v in see.items()})
         ok(all(v["land"]["dev"] > 5 for v in see.values()), "in every weather there is a place to see, not one flat colour", {k: round(v["land"]["dev"], 1) for k, v in see.items()})
-        l = {k: v["sky"]["l"] for k, v in see.items()}; ok(l["night"] < 55 and l["storm"] < l["rain"] < l["day"] and l["day"] > 110, "night is dark, a storm darker than rain, the day bright", {k: round(v) for k, v in l.items()})
+        l = {k: v["sky"]["l"] for k, v in see.items()}; n = see["night"]["sky"]["rgb"]; ok(l["night"] == min(l.values()) and l["night"] < 85 and n[2] > 2 * n[0] and n[2] > 1.5 * n[1] and l["storm"] < l["rain"] < l["day"] and l["day"] > 110, "the night is the darkest and a deep clear blue, a storm darker than rain, the day bright", {k: round(v) for k, v in l.items()})
         d, s = see["day"]["sky"]["rgb"], see["sunset"]["land"]["rgb"]; ok(d[2] > d[0] + 15 and s[0] > s[2] + 25, "the day's sky is blue and the sunset's land is warm", [d, s])
         w = see["snow"]["land"]["l"]; ok(w > see["rain"]["land"]["l"] + 15, "snow lies on the land", [w, see["rain"]["land"]["l"]])
         # ---- the sounds of a weather are his to set, and each weather keeps its own
@@ -55,11 +55,22 @@ async def main():
         await pg.go_back(); await pg.wait_for_timeout(250); ok(await pg.evaluate("JundSky.inside() && !document.querySelector('.si-sheet')"), "the back button closes the list first, not the place")
         await pg.evaluate("JundSky.mixer()"); await pg.click(".ss-x"); await pg.wait_for_function("!document.querySelector('.ss-x')"); ok(await pg.evaluate("!JN.store.get('skyOwn', []).length && !Object.keys(JundSky.mixOf('night')).some(k => k.startsWith('own'))"), "and can be removed")
         await pg.evaluate("JundSky.choose('storm', false)"); ok(await pg.evaluate("JundSky.mixOf('storm').thunder") == 1, "a thunderstorm has its thunder")
+        # ---- who stands there: three people or no one, kept after closing; each picture is there and small
+        await pg.click("#si-me"); ok(await pg.locator(".ss-people [data-who]").count() == 4, "three people to choose from, or no one")
+        await pg.wait_for_function("[...document.querySelectorAll('.ss-people img')].every(i => i.complete)"); ok(await pg.evaluate("[...document.querySelectorAll('.ss-people img')].every(i => i.naturalWidth > 40)"), "each with its small picture")
+        for k, f in (("coat", "personj"), ("thobe", "persont"), ("shawl", "person")):
+            await pg.click(f'[data-who="{k}"]'); a = await pg.evaluate("async f => { await JundSky.pictures(); const im = new Image(); im.src = JundNature.FILES[f]; await im.decode(); const u = new Image(); u.src = JundNature.FILES[f + 'u']; await u.decode(); return [JundNature.PEOPLE[JN.store.get('skyWho')], im.width, u.width]; }", f); ok(a[0] == f and a[1] > 600 and a[2] > 600, f"“{k}” is chosen, and has an umbrella for the rain", a)
+        seen = {}
+        for k in ("coat", "none"):
+            await pg.click(f'[data-who="{k}"]'); await pg.evaluate("JundSky.still('day', { inside: true, hor: .565, zoom: 1.18, veil: 0, fa: .17, fb: .43, t: 60 })"); await pg.wait_for_timeout(700)
+            seen[k] = await pg.evaluate("(() => { JundSky.still('day', { inside: true, t: 60 }); const g = JundNature.gl, c = g.canvas, p = JundNature.BOX.person, z = 1.18, px = new Uint8Array(4), x = Math.round(c.width / 2 + .115 * z * c.height), y = Math.round(c.height * (1 - .565 + (-p[3] + .11) * z)); g.readPixels(x, y, 1, 1, g.RGBA, g.UNSIGNED_BYTE, px); return [px[0], px[1], px[2]]; })()")
+        ok(sum(abs(a - b) for a, b in zip(seen["coat"], seen["none"])) > 40, "the dark coat stands there, and “no one” leaves the place empty", seen)
+        await pg.click('[data-who="coat"]'); await pg.click(".si-sheet [data-shut]"); ok(await pg.evaluate("JundNature.BOX.person[3] < .045"), "he stands on the height, above the lake")
         # ---- the writing of the clock
         await pg.click("#si-aa"); ok(await pg.locator(".ss-c").count() == 6, "six writings for the clock"); await pg.click('.ss-c[data-clock="hand"]')
         await pg.wait_for_function("document.fonts.check(\"500 40px 'Clock Hand'\", '12')", timeout=8000); ok("Clock Hand" in await pg.evaluate("getComputedStyle(document.querySelector('#si-clock')).fontFamily"), "the clock changes at once")
         ok(not pg.errs, "no page errors", pg.errs[:2]); await pg.close()
-        pg = await opened(c); await pg.evaluate("JundSky.enter()"); ok(await pg.evaluate("document.querySelector('#sky-in').dataset.clock") == "hand", "and it is kept"); await c.close()
+        pg = await opened(c); await pg.evaluate("JundSky.enter()"); ok(await pg.evaluate("document.querySelector('#sky-in').dataset.clock") == "hand", "and it is kept"); ok(await pg.evaluate("JN.store.get('skyWho')") == "coat", "so is the person"); await c.close()
         # ---- the finger, on a moving picture; then no internet at all
         c = await context(b, "ar", dict(sky="day"), person=True, w=300, h=560); pg = await opened(c, "?sky=1"); await pg.wait_for_function("JundSky.look().ready", timeout=30000); await pg.evaluate("JundSky.enter()"); await pg.wait_for_timeout(500)
         ok(await pg.evaluate("document.querySelector('#sky-in').dir === 'rtl' && document.documentElement.scrollWidth <= innerWidth"), "in Arabic the place is right to left and fits")

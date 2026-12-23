@@ -30,7 +30,7 @@ async def main():
         s = open(os.path.join(HERE, f), encoding="utf-8").read(); ok(not re.search(r"fract\s*\(\s*sin|43758|1e4\s*\*\s*sin", s), f"{f}: no number is guessed inside the drawing chip")
     N = lambda n: os.path.getsize(os.path.join(HERE, "nat", n))
     phone = sum(N(n) for n in ("sky.png", "far-p.webp", "mid-p.webp", "fg-p.webp", "person.webp", "cumulus.webp", "storm.webp", "cirrus.webp", "galaxy.webp", "moon.webp", "stars.bin", "personu.webp"))
-    ok(phone < 2.6e6, "a phone fetches less than 2.6 MB for the whole place, once", f"{phone / 1e6:.2f} MB")
+    ok(phone < 1.6e6, "a phone fetches less than 1.6 MB for the whole place, once", f"{phone / 1e6:.2f} MB")
     async with async_playwright() as p:
         b = await p.chromium.launch(args=GL)
         c = await context(b); pg = await opened(c); await pg.evaluate("JundSky.pictures()"); await pg.evaluate("JundSky.enter()")

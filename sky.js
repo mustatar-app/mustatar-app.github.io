@@ -5,7 +5,7 @@
    On Today it is a window above the cards with a small person standing in it (seen from behind, never a face; can be
    hidden). A tap on it steps inside: the whole screen, real recorded sound, and a quiet timer to work by. The finger and
    the tilt of the phone move the camera a little, and near things move more than far ones.
-   nature.js draws it (pictures in nat/, about 2 MB, fetched once and kept on the phone). It runs at a low, even pace; it
+   nature.js draws it (pictures in nat/, about 1 MB, fetched once and kept on the phone). It runs at a low, even pace; it
    stops when the app is not looked at, when the phone asks for less motion, and when the battery is low.
    The owner's rule: real nature only — no lanterns, candles, crescents or mosques. */
 (() => {
@@ -110,13 +110,13 @@ function make() {
 let again = 0; function bring() { if (!cv || dead || testing) return; N.load().then(() => { if (stillOnly()) shown = 1; go(); }).catch(() => { clearTimeout(again); again = setTimeout(bring, 30000); }); }
 addEventListener('online', () => bring());
 function size() {
-  const w = innerWidth, h = H(), wet = cur && (cur.rain > .02 || cur.snow > .02 || flash > .01), d = devicePixelRatio || 1, k = (view.veil > .98 && goal.veil > .98) || !N.ready ? (wet ? .6 : .16) : Math.max(.5, Math.min(d, inside || arriving ? 2 : 1.7) * scale);   // only the soft colour: a tiny picture is enough
+  const w = innerWidth, h = H(), wet = cur && (cur.rain > .02 || cur.snow > .02 || flash > .01), d = devicePixelRatio || 1, k = (view.veil > .98 && goal.veil > .98) || !N.ready ? (wet ? .6 : .16) : Math.max(.5, Math.min(d, inside || arriving ? 1.75 : 1.5) * scale);   // only the soft colour: a tiny picture is enough
   const W_ = Math.max(48, Math.round(w * k)), H_ = Math.max(80, Math.round(h * k)); if (cv.width !== W_ || cv.height !== H_) { cv.width = W_; cv.height = H_; }
 }
 const H = () => Math.max(innerHeight, root.clientHeight);
 function paint(t) {
   size(); const c = cur, s = stars(), a = innerWidth / H(), z = Math.max(view.zoom, a / 1.66), auto = chosen() === 'auto', me = store.get('skyMe', true) !== false;
-  N.paint({ ...c, T: t % 7200, hor: Math.max(.02, view.hor), zoom: z * (1 + .006 * Math.sin(t * .11)), veil: view.veil, fadeA: view.fa, fadeB: view.fb, shown, cam: cam.now, flash, seed, boltX: bx * Math.min(.5, a / z * .5), umb, me: me || meIn > .02, meShow: meIn, sy: Math.tan(c.el * Math.PI / 180) * N.F, wide: WIDE, toEye: s.eye, toGal: s.gal, moonE: c.stars ? Math.max(auto ? s.moonE : c.moonE, .10) : 0, moonOn: auto ? s.moonOn * c.stars : 0, moonP: s.moon, moonL: s.moonL, cShift: .18, gradeC: [1, 1, 1], lift: 0 });
+  N.paint({ ...c, T: t % 7200, hor: Math.max(.02, view.hor), zoom: z * (1 + .006 * Math.sin(t * .11)), veil: view.veil, fadeA: view.fa, fadeB: view.fb, shown, cam: cam.now, flash, seed, boltX: bx * Math.min(.5, a / z * .5), umb, me: me || meIn > .02, meShow: meIn * (umb > 0 && umb < 1 ? clamp(Math.abs(umb - .5) * 4) : 1), sy: Math.tan(c.el * Math.PI / 180) * N.F, wide: WIDE, toEye: s.eye, toGal: s.gal, moonE: c.stars ? Math.max(auto ? s.moonE : c.moonE, .10) : 0, moonOn: auto ? s.moonOn * c.stars : 0, moonP: s.moon, moonL: s.moonL, cShift: .18, gradeC: [1, 1, 1], lift: 0 });
   // words that stand straight on the sky (the top of Today) are light on a dark sky and dark on a bright one
   const dark = N.ready && view.veil < .9 ? (N.light.E && skyDark() ? 'dark' : 'bright') : ''; if (root.dataset.hero !== dark) root.dataset.hero = dark;
 }

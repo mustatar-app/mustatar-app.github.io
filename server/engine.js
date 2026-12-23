@@ -1,5 +1,5 @@
 // Mustatar's free AI engine: no Google, and nobody needs a key of their own.
-//   Hearing:  Whisper on Groq first (8 free hours a day), then Whisper on Cloudflare.
+//   Hearing:  Whisper on Groq first (since 14 December 2026: 100 pieces and 2 hours a day for each of the two), then Whisper on Cloudflare.
 //   Writing:  Gemma 4 on Cloudflare for notes and long work, gpt-oss on Groq for quick answers; each backs up the other.
 //   Reading pages and photos: Gemma 4 on Cloudflare (it reads images), then Qwen on Groq for one or two pages.
 // When every free source is full, the answer says how long to wait ("rate"), and the app waits in line and tries again.
@@ -15,7 +15,10 @@ export const MODELS = {
   groqHear: ['whisper-large-v3', 'whisper-large-v3-turbo'],
 };
 export const GROQ_AUDIO_MAX = 25 * 1024 * 1024;   // the largest file Groq's free plan takes
-const GROQ_TPM = 8000;                             // tokens a minute for each text model on Groq's free plan
+const GROQ_TPM = 8000;                             // tokens a minute for each text model on Groq's free plan (until Groq says otherwise, below)
+// what Groq's free plan gives each model in a day, from its own page on 23 December 2026. Groq cut this once without a word to us
+// (14 December: from 2,000 requests and 8 hours of sound), so the true numbers are also read from its answers and kept
+export const GROQ_FREE = { requests: 100, audioSec: 7200, tokens: 200000 };
 const CF_OUT_MAX = 16000;                          // the longest answer Gemma 4 on Cloudflare writes
 export const CF_FREE_NEURONS = 10000;              // Cloudflare's free AI allowance for each day
 export const CF_DEFAULT_LIMIT = 9500;              // the brake: stop a little before it
@@ -147,7 +150,29 @@ export async function brakeState(env) {
   brakeCache = { at: Date.now(), day: d, v };
   return v;
 }
-export const resetBrakeCache = () => { brakeCache = { at: 0, day: '', v: null }; };
+export const resetBrakeCache = () => { brakeCache = { at: 0, day: '', v: null }; resting.clear(); told.clear(); };
+
+/* ---------- a Groq model that is full rests, and Groq's own numbers are remembered ----------
+   Asking a full model again only makes the person wait: it is left alone until the time Groq named (15 minutes at most,
+   then it is tried again). The limits Groq writes on its answers are kept for the owner's page and for the size of a request. */
+const resting = new Map();   // model → { until, daily }
+const told = new Map();      // model → { requests, tokensMin, audioSec }
+const rest = model => { const r = resting.get(model); if (!r) return null; if (r.until <= Date.now()) { resting.delete(model); return null; } return { status: 429, retryAfter: Math.ceil((r.until - Date.now()) / 1000), daily: r.daily }; };
+function toRest(model, r) {
+  if (r.status !== 429 || !(r.daily || r.retryAfter > 20)) return;
+  resting.set(model, { until: Date.now() + Math.min(r.retryAfter || 900, 900) * 1000, daily: !!r.daily });
+}
+const limitOf = (model, k, usual) => told.get(model)?.[k] || usual;
+function learn(env, ctx, model, headers, text = '') {
+  const was = told.get(model) || {}, now = { ...was }, num = v => { const n = Number(v); return Number.isFinite(n) && n > 0 && n < 1e9 ? n : 0; };
+  now.requests = num(headers?.get?.('x-ratelimit-limit-requests')) || was.requests;
+  now.tokensMin = num(headers?.get?.('x-ratelimit-limit-tokens')) || was.tokensMin;
+  const said = /\((RPD|ASD)\):\s*Limit\s*(\d+)/i.exec(String(text)); if (said) now[said[1].toUpperCase() === 'RPD' ? 'requests' : 'audioSec'] = num(said[2]);
+  if (JSON.stringify(now) === JSON.stringify(was)) return;
+  told.set(model, now);
+  const a = accounts(env); if (!a?.setLimits) return;
+  const p = Promise.resolve().then(() => a.setLimits(model, now)).catch(() => {}); if (ctx?.waitUntil) ctx.waitUntil(p);
+}
 // free users (Basic) only ever use the free daily allowance, so they cost nothing; paying past it is allowed only when the
 // owner has switched it on AND the request is from a paid plan (paid plans arrive with payments; until then nobody is)
 const cfAllowed = (b, paidPlan = false) => (b.paid && paidPlan === true) || b.cfUsed < b.cfLimit;
@@ -242,7 +267,7 @@ function tidySegments(segments, text) {
   return out.trim();
 }
 
-async function groqHear(env, model, audio, mime, language, words = '') {
+async function groqHear(env, ctx, model, audio, mime, language, words = '') {
   const form = new FormData();
   form.append('file', new Blob([audio], { type: mime }), fileName(mime));
   form.append('model', model);
@@ -255,9 +280,11 @@ async function groqHear(env, model, audio, mime, language, words = '') {
     r = await fetch(GROQ + '/audio/transcriptions', { method: 'POST', headers: { authorization: 'Bearer ' + groqKey(env) }, body: form, signal: AbortSignal.timeout(180000) });
   } catch { return { ok: false, status: 504 }; }
   if (!r.ok) {
-    const t = (await r.text().catch(() => '')).slice(0, 600);
-    return { ok: false, status: r.status, retryAfter: waitFrom(r, t), daily: r.status === 429 && dailyLimit(t), msg: t };
+    const t = (await r.text().catch(() => '')).slice(0, 600), no = { ok: false, status: r.status, retryAfter: waitFrom(r, t), daily: r.status === 429 && dailyLimit(t), msg: t };
+    learn(env, ctx, model, r.headers, t); toRest(model, no);
+    return no;
   }
+  learn(env, ctx, model, r.headers);
   const j = await r.json().catch(() => ({}));
   return { ok: true, text: tidyTranscript(j.segments, j.text, Number(j.duration) || 0), segs: timedSegments(j.segments), lang: langCode(j.language), duration: Number(j.duration) || 0, model };
 }
@@ -292,15 +319,15 @@ export function foreignScore(text) {
 export async function hear(env, ctx, { audio, mime, langs = [], fast = false, paidPlan = false, words = '' }) {
   const tally = new Tally();
   const size = audio instanceof ReadableStream ? Infinity : audio.byteLength;
-  const told = langs.length === 1 ? langs[0] : undefined;
+  const one = langs.length === 1 ? langs[0] : undefined;
   const settle = async (first, again) => {
-    if (!told && langs.length >= 2 && first.lang && !langs.includes(first.lang)) {
+    if (!one && langs.length >= 2 && first.lang && !langs.includes(first.lang)) {
       const second = await again(langs[0]);
       return second.ok ? second : first;
     }
     // words from a language the person does not speak got in: hear it again in their first language, keep the cleaner one
     const f = foreignScore(first.text);
-    if (!told && f.foreign && !langs.some(l => !['ar', 'en'].includes(l))) {
+    if (!one && f.foreign && !langs.some(l => !['ar', 'en'].includes(l))) {
       const second = await again(langs[0]);
       if (second.ok && foreignScore(second.text).bad < f.bad) return second;
     }
@@ -309,10 +336,11 @@ export async function hear(env, ctx, { audio, mime, langs = [], fast = false, pa
   // Groq refuses raw AAC (the sound taken out of phone videos and M4A files) whatever its name: those go to Cloudflare
   if (groqKey(env) && size <= GROQ_AUDIO_MAX && !GROQ_REFUSES.test(mime)) {
     for (const model of fast ? [...MODELS.groqHear].reverse() : MODELS.groqHear) {
-      const r = await groqHear(env, model, audio, mime, told, words);
+      const full = rest(model); if (full) { tally.no('groq:' + model, full); continue; }
+      const r = await groqHear(env, ctx, model, audio, mime, one, words);
       if (r.ok) {
-        const best = await settle(r, l => groqHear(env, model, audio, mime, l, words));
-        meter(env, ctx, { 'groq.audio_sec': Math.max(10, best.duration) * (best === r ? 1 : 2), 'hear.groq': 1 });
+        const best = await settle(r, l => groqHear(env, ctx, model, audio, mime, l, words));
+        meter(env, ctx, { 'groq.audio_sec': Math.max(10, best.duration) * (best === r ? 1 : 2), 'hear.groq': 1, 'groq.hear_req': best === r ? 1 : 2 });
         return best;
       }
       tally.no('groq:' + model, r);
@@ -323,7 +351,7 @@ export async function hear(env, ctx, { audio, mime, langs = [], fast = false, pa
     const b = await brakeState(env);
     if (!cfAllowed(b, paidPlan)) tally.no('cf:brake', { status: 429, daily: true });
     else {
-      const r = await cfHear(env, audio, mime, told, words);
+      const r = await cfHear(env, audio, mime, one, words);
       if (r.ok) {
         const best = size === Infinity ? r : await settle(r, l => cfHear(env, audio, mime, l, words));
         const minutes = Math.max(r.duration, 1) / 60 * (best === r ? 1 : 2);
@@ -401,15 +429,16 @@ export async function talk(env, ctx, h, { system = '', user = '', images = [], j
     }
     if (source === 'groq' && groqKey(env)) {
       const models = images.length ? (images.length <= 2 ? [MODELS.groqVision] : []) : MODELS.groqText;
-      const room = GROQ_TPM - inTok - 300;
+      const tpm = Math.min(...models.map(m => limitOf(m, 'tokensMin', GROQ_TPM)), 60000), room = tpm - inTok - 300;
       if (!models.length || room < 500) {
         tally.tried.push('groq:too-big');
         // the longest text (in characters) that leaves Groq room to write about as much as it reads
-        if (models.length) tally.fitChars = Math.max(1500, Math.floor((GROQ_TPM - 300 - estTokens(system)) / 2) * 3);
+        if (models.length) tally.fitChars = Math.max(1500, Math.floor((tpm - 300 - estTokens(system)) / 2) * 3);
         continue;
       }
       const out = Math.min(Number(maxTokens) || 8000, room, images.length ? 3400 : 7000);
       for (const model of models) {
+        const full = rest(model); if (full) { tally.no('groq:' + model, full); continue; }
         const body = {
           model, messages: chatMessages(system, user, images), max_completion_tokens: out, temperature: formatResult ? 0 : 0.3, stream: streaming,
           ...(streaming ? { stream_options: { include_usage: true } } : {}),
@@ -422,10 +451,12 @@ export async function talk(env, ctx, h, { system = '', user = '', images = [], j
         } catch { tally.no('groq:' + model, { status: 504 }); continue; }
         if (!r.ok) {
           const t = (await r.text().catch(() => '')).slice(0, 600);
-          tally.no('groq:' + model, { status: r.status, retryAfter: waitFrom(r, t), daily: r.status === 429 && dailyLimit(t) });
+          const no = { status: r.status, retryAfter: waitFrom(r, t), daily: r.status === 429 && dailyLimit(t) };
+          learn(env, ctx, model, r.headers, t); toRest(model, no); tally.no('groq:' + model, no);
           if (r.status === 401) break;
           continue;
         }
+        learn(env, ctx, model, r.headers); meter(env, ctx, { 'groq.write_req': 1 });
         if (streaming) return passThrough(h, r.body, model, { direct, prefix, onEnd: ({ bytes, usage }) => {
           meter(env, ctx, { 'groq.tokens': Number(usage?.total_tokens) || inTok + Math.round(bytes / 120), 'write.groq': 1 });
         } });
@@ -460,9 +491,11 @@ export async function pdfText(env, blob, name = 'file.pdf') {
 export async function meterReport(env, days = 14) {
   const a = accounts(env);
   const r = a ? await a.meterRead(days) : { rows: [], brake: null };
+  // what each Groq model gives in a day: Groq's own last word, or the number on its page
+  const sum = (list, k, usual) => list.reduce((n, m) => n + (Number(r.limits?.[m]?.[k]) || usual), 0);
   return {
     rows: r.rows || [], brake: { cfLimit: Number(r.brake?.cfLimit) || Number(env.CF_DAILY_NEURONS) || CF_DEFAULT_LIMIT, paid: r.brake?.paid === true },
-    free: { cfNeurons: CF_FREE_NEURONS, groqAudioSec: 28800, groqTokens: 200000 },
+    free: { cfNeurons: CF_FREE_NEURONS, groqAudioSec: sum(MODELS.groqHear, 'audioSec', GROQ_FREE.audioSec), groqHearReq: sum(MODELS.groqHear, 'requests', GROQ_FREE.requests), groqWriteReq: sum(MODELS.groqText, 'requests', GROQ_FREE.requests) },
     sources: { cloudflare: !!env.AI, groq: !!groqKey(env), claude: !!claudeKey(env) },
   };
 }

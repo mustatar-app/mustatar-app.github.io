@@ -101,7 +101,7 @@ Passkeys inside the Android app use the app's identity (`android:apk-key-hash:�
 | YouTube links | Gemini (the only Google use) | — | — |
 
 Free allowances: Cloudflare 10,000 units a day for the whole account (the brake stops at 9,500; when the owner allows paying,
-only paid plans go past it — free users never cost money); Groq 8 hours of sound a day per Whisper model and 200,000 tokens a day per text model. The owner
+only paid plans go past it — free users never cost money); Groq, since its cut of 14 December 2026, 100 requests a day for each model, and 2 hours of sound a day (30 minutes an hour) for each of the two Whisper models. A Groq model that is full rests until the time Groq named (15 minutes at most) and is not asked meanwhile; the limits Groq writes on its answers are remembered (`learn` in engine.js, `limits` in the accounts database) and shown on the owner's page. The owner
 view (Settings → Send feedback → owner) shows today's use against each allowance and sets the brake.
 
 Recordings resume: `app.js` `hearFile` saves every heard piece in IndexedDB `mustatar-heard` (key: the recorder session id, or the picked file's name+size+date); a piece whose answer was cut off is asked again; a piece that keeps failing stops the job with "stopped at part N of M" and "Carry on" sends only the missing pieces. 1-minute pieces for every language. Checks: tests/resume_test.py.

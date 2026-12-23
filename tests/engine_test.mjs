@@ -27,12 +27,13 @@ globalThis.fetch = async (url, init = {}) => {
   throw new Error('unexpected fetch ' + url);
 };
 const meterRows = {};
-let brake = null;
+let brake = null, limits = {};
 const accounts = {
   meterAdd: async (day, items) => { for (const [k, n] of Object.entries(items)) meterRows[k] = (meterRows[k] || 0) + n; },
   meterToday: async () => ({ used: { ...meterRows }, brake }),
-  meterRead: async () => ({ rows: Object.entries(meterRows).map(([k, n]) => ({ day: 'today', k, n })), brake }),
+  meterRead: async () => ({ rows: Object.entries(meterRows).map(([k, n]) => ({ day: 'today', k, n })), brake, limits }),
   setBrake: async v => { brake = v; },
+  setLimits: async (model, v) => { limits[model] = v; },
 };
 let cf = {}, cfCalls = [];
 const env = {
@@ -44,7 +45,7 @@ const waits = [];
 const ctx = { waitUntil: p => waits.push(p) };
 const settle = async () => { await Promise.all(waits.splice(0)); };
 const h = { 'access-control-allow-origin': '*' };
-const reset = () => { groqCalls = []; cfCalls = []; for (const k in meterRows) delete meterRows[k]; brake = null; AI.resetBrakeCache(); };
+const reset = () => { groqCalls = []; cfCalls = []; for (const k in meterRows) delete meterRows[k]; brake = null; limits = {}; AI.resetBrakeCache(); };
 const readAll = async r => new TextDecoder().decode(await r.arrayBuffer());
 const geminiText = body => body.split('\n').filter(l => l.startsWith('data:')).map(l => { try { return JSON.parse(l.slice(5)); } catch { return null; } })
   .filter(Boolean).map(e => (e.candidates?.[0]?.content?.parts || []).map(p => p.text).join('')).join('');
@@ -181,6 +182,38 @@ check(AI.fileName('audio/aac') === 'audio.aac' && AI.fileName('video/webm') === 
 // 14b. Gemma never uses its own long thinking, also when "think" is asked for (an answer took 20 to 80 seconds)
 cfCalls.length = 0; await (await AI.talk(env, ctx, h, { system: 'S', user: 'hi', prefer: 'cf', think: true, direct: true })).text().catch(() => '');
 check(cfCalls.length > 0 && cfCalls.every(c => c.input.chat_template_kwargs?.enable_thinking === false), 'Gemma answers without its long thinking');
+
+// 16. Groq's cut of 14 December 2026: a model that is full rests until the time Groq named, and is not asked again and again
+reset();
+groq.hear = c => c.model === 'whisper-large-v3' ? fail(429, 'Rate limit reached for model `whisper-large-v3` on requests per day (RPD): Limit 100, Used 100, Requested 1. Please try again in 14m24s.') : okJson({ text: 'السلام عليكم', language: 'arabic', duration: 60 });
+for (let i = 0; i < 4; i++) r = await AI.hear(env, ctx, { audio, mime: 'audio/mpeg', langs: ['ar'] });
+await settle();
+check(r.ok && groqCalls.filter(c => c.model === 'whisper-large-v3').length === 1 && groqCalls.filter(c => c.model === 'whisper-large-v3-turbo').length === 4, 'a full model is asked once, then left alone while the other one works');
+check(limits['whisper-large-v3']?.requests === 100, 'the limit Groq wrote in its refusal is remembered');
+check(meterRows['groq.hear_req'] === 4 && meterRows['groq.audio_sec'] === 240, 'the meter counts the pieces and the seconds');
+// both full: the waiting time and the reason are the same as when they are really asked
+groq.hear = () => fail(429, 'Rate limit reached on seconds of audio per hour (ASH): Limit 1800. Please try again in 10m0s.');
+cf.run = () => { throw new Error('3040: Capacity temporarily exceeded'); };
+await AI.hear(env, ctx, { audio, mime: 'audio/mpeg', langs: ['ar'] }); const asked = groqCalls.length;
+r = await AI.hear(env, ctx, { audio, mime: 'audio/mpeg', langs: ['ar'] }); body = await r.fail(h).json();
+check(groqCalls.length === asked && body.code === 'rate' && body.retryAfter > 300 && body.retryAfter <= 600, `both rest → "wait in line" with Groq's own time (${body.retryAfter} s), without asking`);
+// a short pause (a busy minute) is no reason to rest
+reset(); let calls = 0;
+groq.hear = () => ++calls < 3 ? fail(429, 'Please try again in 4s', { 'retry-after': '4' }) : okJson({ text: 'نعم', language: 'arabic', duration: 60 });
+cf.run = () => { throw new Error('3040: Capacity temporarily exceeded'); };
+await AI.hear(env, ctx, { audio, mime: 'audio/mpeg', langs: ['ar'] }); r = await AI.hear(env, ctx, { audio, mime: 'audio/mpeg', langs: ['ar'] });
+check(r.ok && r.model === 'whisper-large-v3', 'a pause of some seconds is not a rest: the best Whisper is asked again at once');
+
+// 17. the same for writing; and a smaller allowance a minute makes a smaller request instead of a refusal
+reset();
+groq.chat = b => b.model === 'openai/gpt-oss-120b' ? fail(429, 'Rate limit reached on requests per day (RPD): Limit 100, Used 100. Please try again in 14m24s.')
+  : new Response(JSON.stringify({ choices: [{ message: { content: '{"reply":"hi"}' }, finish_reason: 'stop' }], usage: { total_tokens: 50 } }), { status: 200, headers: { 'content-type': 'application/json', 'x-ratelimit-limit-requests': '100', 'x-ratelimit-limit-tokens': '6000' } });
+for (let i = 0; i < 3; i++) resp = await AI.talk(env, ctx, h, { system: 'S', user: 'hi', prefer: 'groq', stream: false });
+await settle(); const oss = groqCalls.filter(c => c.model === 'openai/gpt-oss-120b').length, last17 = groqCalls.at(-1);
+check(resp.ok && oss === 1 && last17.model === 'openai/gpt-oss-20b', 'a full writing model is asked once in three messages');
+check(limits['openai/gpt-oss-20b']?.tokensMin === 6000 && last17.max_completion_tokens < 6000, `Groq's own allowance a minute sets the size of the request (${last17.max_completion_tokens})`);
+const report = await AI.meterReport(env);
+check(report.free.groqHearReq === 200 && report.free.groqAudioSec === 14400 && report.free.groqWriteReq === 300, "the owner's page shows what Groq really gives now: 200 pieces, 4 hours, 300 answers");
 
 // 15. Nothing set up at all → "nokey"
 const bare = { ACCOUNTS: env.ACCOUNTS };

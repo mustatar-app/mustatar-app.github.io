@@ -49,6 +49,13 @@ async def main():
         check('✗' in last and await pg.evaluate("window.__n") == 1 and await pg.input_value('#as-text') == 'وش عندي بعد بكرة؟', "a long wait is said at once, and his words stay in the box")
         await pg.evaluate("window.__next = () => ({ stop: 'STOP', text: JSON.stringify({ reply: 'حسنًا', actions: [] }) }); 1")
         await pg.fill('#as-text', 'طيب'); await pg.click('#as-send'); await pg.wait_for_timeout(800)
+        # 3c. his own words said back to him are not an answer: what was done is said
+        await pg.evaluate("window.__next = () => ({ stop: 'STOP', text: JSON.stringify({ reply: 'شغّل المطر مع الصوت', actions: [{ do: 'sky', weather: 'rain', sound: false }] }) }); 1")
+        await pg.fill('#as-text', 'شغل المطر مع الصوت'); await pg.click('#as-send'); await pg.wait_for_timeout(900)
+        last = await pg.locator('.msg.ai').last.inner_text()
+        check('حاضر' in last and 'مطر' in last and 'شغّل المطر' not in last, f"an echo becomes what was done ({last[:80]!r})")
+        await pg.evaluate("JundSky?.choose?.('auto', false); window.__next = () => ({ stop: 'STOP', text: JSON.stringify({ reply: 'حسنًا', actions: [] }) }); 1")
+        await pg.fill('#as-text', 'طيب'); await pg.click('#as-send'); await pg.wait_for_timeout(800)
         # 4. reply to a chosen message
         await pg.locator('.as-tools-row.ai [data-t="reply"]').first.click()
         check(await pg.locator('#as-replyto').count() == 1, "Reply shows the message being answered above the box")

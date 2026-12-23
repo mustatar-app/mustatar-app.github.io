@@ -86,6 +86,7 @@ def even(t):   # every opening mark has its closing one
         if k<0 or k>1: return False
     return k==0
 out=[o for o in out if even(o[1])]
+import hadith_fixes; out=[[n,hadith_fixes.polish(n,t),s] for n,t,s in out if n not in hadith_fixes.DROP]   # the misprints of the digital copy
 json.dump(out,open('hadith.json','w',encoding='utf-8'),ensure_ascii=False,separators=(',',':'))
 import os,gzip; print(os.path.getsize('hadith.json')//1024,'KB',len(gzip.compress(open('hadith.json','rb').read()))//1024,'KB sent')
 for n in (1,25,48,470,680,1252): print([o for o in out if o[0]==n])

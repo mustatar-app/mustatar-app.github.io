@@ -887,7 +887,7 @@ async function send({ retryNotes = false, quiet = false, tries = 0 } = {}) {
           system: 'You prepare a search in the Arabic Quran and in Riyad as-Salihin for a question about Islam. Reply with JSON only: {"words":["5 to 8 short Arabic phrases of one to three words, as they would stand in the text of a verse or hadith on this subject"],"verses":["surah:ayah of up to 6 verses that speak about it directly, numbers only"],"hadith":["the Arabic key words, 4 to 9 words each, of up to 4 well-known authentic hadiths (al-Bukhari, Muslim) that speak about it most directly"]}' });
         const o = J.parseJSON(p.text); want = { words: [t, ...(Array.isArray(o?.words) ? o.words.map(String) : [])].slice(0, 9), verses: Array.isArray(o?.verses) ? o.verses.map(String) : [], hadith: Array.isArray(o?.hadith) ? o.hadith.map(String) : [] };
       } catch {}
-      try { const f = await S_.find(want); texts = '\n\n' + S_.forAI(f); S.ok(st, ar ? `${f.verses.length} آيات، ${f.hadith.length} أحاديث` : `${f.verses.length} verses, ${f.hadith.length} hadiths`); } catch { S.ok(st); }
+      try { const f = await S_.find(want); texts = '\n\n' + S_.forAI(f, B.lang(t)); S.ok(st, ar ? `${f.verses.length} آيات، ${f.hadith.length} أحاديث` : `${f.verses.length} verses, ${f.hadith.length} hadiths`); } catch { S.ok(st); }
     }
     const user = `${ctx}${texts}\n\nTHE CHAT SO FAR:\n${history || '(this is the beginning)'}${quoted}\n\nHe now says: ${t}${B.say(B.lang(t)) ? `\n(Answer in ${B.say(B.lang(t))}.)` : ''}`;
     // it thinks for a moment before it answers (half a second more), except for a word or two
@@ -950,7 +950,7 @@ async function send({ retryNotes = false, quiet = false, tries = 0 } = {}) {
         let a = await S_.audit(out.reply, t + '\n' + (sentQuote?.text || ''), religion);
         if (a.bad.length && !att) {
           S.note(st, ar ? 'أتحقق من النصوص…' : 'checking the texts…');
-          const found = texts || (fatwa ? '' : '\n\n' + S_.forAI(await S_.find({ words: [t, ...a.bad] })));
+          const found = texts || (fatwa ? '' : '\n\n' + S_.forAI(await S_.find({ words: [t, ...a.bad] }), B.lang(t)));
           const r3 = await J.callServer({ system: B.system(t, { before: lastSaid, religion: true, fatwa }), assistant: true, think: true, careful: true, maxTokens: 3000, signal: AbortSignal.timeout(60000),
             user: `${ctx}${found}\n\nHe now says: ${t}\n\nYour first answer quoted words that are in none of the sources: ${a.bad.join(' · ').slice(0, 600)}\nAnswer again without them.${fatwa ? '' : ' Quote only with the marks above.'}` }).catch(() => null);
           const o3 = readOut(r3); if (o3) { out = { ...o3, actions: out.actions }; a = await S_.audit(out.reply, t, religion); }
@@ -972,6 +972,9 @@ async function send({ retryNotes = false, quiet = false, tries = 0 } = {}) {
       pend.done = await apply(acts);
       if (pend.done.length) S.ok(st, pend.done.join(' · ')); else S.fail(st, ar ? 'لم يُنفَّذ شيء (تاريخ أو معرّف غير صالح)' : 'nothing could be done (missing date or unknown item)');
     }
+    // his own words said back to him instead of an answer: say what was done
+    const bare = x => (S_ ? S_.plain(x) : String(x)).toLowerCase().replace(/[^\p{L}\d]/gu, '');
+    if (pend.done?.length && bare(out.reply) === bare(t)) out.reply = (ar ? 'حاضر. ' : 'Done. ') + pend.done.join(' · ');
     pend.text = out.reply || 'Done.';
     // web research and follow-ups run after the reply is shown (they take a few seconds)
     const webActs = acts.filter(a => (a.do === 'research' || a.do === 'watch') && a.q);

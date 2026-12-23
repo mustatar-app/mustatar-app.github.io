@@ -75,6 +75,20 @@ async def main():
         await pg.click('.ss-l[data-lang="en"]'); a, d, w = await two(); ok(re.fullmatch(r"\d{1,2}:\d{2}", a) and not re.search(r"[٠-٩؀-ۿ]", d), "and back in English", [a, d]); await pg.click('.ss-l[data-lang="ar"]')
         ok(not pg.errs, "no page errors", pg.errs[:2]); await pg.close()
         pg = await opened(c); await pg.evaluate("JundSky.enter()"); ok(await pg.evaluate("document.querySelector('#sky-in').dataset.clock") == "hand", "and it is kept"); ok(await pg.evaluate("JN.store.get('skyWho')") == "coat", "so is the person"); ok(bool(re.fullmatch(r"[٠-٩]{1,2}:[٠-٩]{2}", await pg.inner_text("#si-clock"))), "and the Arabic clock"); await c.close()
+        # ---- opening the app: the clock is over Today's window, one touch turns it off there, and it stays off
+        for lang, digits in (("ar", "[٠-٩]"), ("en", "[0-9]")):
+            c = await context(b, lang, dict(sky="day"), w=360, h=640); pg = await opened(c); rx = digits + "{1,2}:" + digits + "{2}"
+            ok(bool(re.fullmatch(rx, await pg.inner_text("#sky-win .sw-clock"))), f"{lang}: the clock is there when the app opens", await pg.inner_text("#sky-win"))
+            m = await pg.evaluate("""() => { const r = s => document.querySelector(s).getBoundingClientRect(), c = document.createRange(); c.selectNodeContents(document.querySelector('.sw-clock')); const t = c.getBoundingClientRect(), hit = a => !(a.right <= t.left || a.left >= t.right || a.bottom <= t.top || a.top >= t.bottom), a = r('.sw-time'), v = r('.sw-vol');
+              return { tall: r('#sky-win').height, free: t.left >= 0 && t.right <= innerWidth && ![...document.querySelectorAll('.topbar button, .sw-snd, .sw-chip')].filter(x => x.getClientRects().length).some(x => hit(x.getBoundingClientRect())), apart: a.right <= v.left || a.left >= v.right }; }""")
+            ok(m["free"] and m["apart"], f"{lang}: it touches no button, and its switch stands beside the sound", m)
+            await pg.click(".sw-time"); await pg.wait_for_timeout(700); ok(await pg.locator(".sw-clock").count() == 0 and await pg.evaluate("document.querySelector('#sky-win').getBoundingClientRect().height") < m["tall"] - 40 and not await pg.evaluate("JundSky.inside()"), f"{lang}: one touch turns it off, and the page moves up")
+            await pg.reload(); await pg.wait_for_selector("#sky-win .sw-time"); ok(await pg.locator(".sw-clock").count() == 0 and await pg.get_attribute(".sw-time", "aria-pressed") == "false", f"{lang}: it stays off the next time")
+            await pg.click(".sw-time"); ok(bool(re.fullmatch(rx, await pg.inner_text(".sw-clock"))), f"{lang}: and one touch brings it back")
+            await pg.evaluate("(JundSky.enter(), JundSky.letters())"); await pg.click('.ss-c[data-clock="tall"]'); await pg.click('.ss-l[data-lang="ar"]'); await pg.evaluate("(document.querySelector('[data-shut]').click(), JundSky.leave())")
+            await pg.wait_for_function("document.querySelector('#sky-win').dataset.clock === 'tall' && /[٠-٩]/.test(document.querySelector('.sw-clock').textContent)", timeout=5000); ok(not pg.errs, f"{lang}: it wears the writing chosen in the place", pg.errs[:2]); await c.close()
+        # the minute turns while the app is open
+        c = await context(b, "en", dict(sky="day")); pg = await c.new_page(); await pg.clock.install(time="2026-12-23T12:59:40+03:00"); await pg.goto(URL); await pg.wait_for_selector(".sw-clock"); one = await pg.inner_text(".sw-clock"); await pg.clock.run_for(30000); two_ = await pg.inner_text(".sw-clock"); ok([one, two_] == ["12:59", "1:00"], "the clock moves with the minute", [one, two_]); await c.close()
         # ---- the finger, on a moving picture; then no internet at all
         c = await context(b, "ar", dict(sky="day"), person=True, w=300, h=560); pg = await opened(c, "?sky=1"); await pg.wait_for_function("JundSky.look().ready", timeout=30000); await pg.evaluate("JundSky.enter()"); await pg.wait_for_timeout(500)
         ok(await pg.evaluate("document.querySelector('#sky-in').dir === 'rtl' && document.documentElement.scrollWidth <= innerWidth"), "in Arabic the place is right to left and fits")

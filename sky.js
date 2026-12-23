@@ -166,9 +166,11 @@ function arrive() {
 // where the camera stands: Today's window, a chat, another page, or inside the place
 function aim(slowly) {
   const h = H(), home = document.body.dataset.screen === 'assistant' && !document.body.classList.contains('as-talking'), y = home ? Math.min(400, scrollY || 0) : 0;
-  goal = arriving ? { hor: .66, zoom: 1.22, veil: 0, fa: .5, fb: .9 } : inside ? { hor: .565, zoom: 1.18, veil: 0, fa: .17, fb: .43 } : home ? { hor: (132 + safeTop() - y * .55) / h, zoom: 500 / h, veil: Math.min(1, Math.max(0, (y - 40) / 190)), fa: .125, fb: .30 } : { hor: (120 + safeTop()) / h, zoom: 470 / h, veil: 1, fa: .125, fb: .30 };
+  goal = arriving ? { hor: .66, zoom: 1.22, veil: 0, fa: .5, fb: .9 } : inside ? { hor: .565, zoom: 1.18, veil: 0, fa: .17, fb: .43 } : home ? { hor: (132 + room() + safeTop() - y * .55) / h, zoom: 500 / h, veil: Math.min(1, Math.max(0, (y - 40) / 190)), fa: .125 + room() / h, fb: .30 + room() / h } : { hor: (120 + safeTop()) / h, zoom: 470 / h, veil: 1, fa: .125, fb: .30 };
   if (slowly) moving = 2.2;
 }
+// the clock over Today's window (on until the person turns it off there) needs a little more sky
+const timed = () => store.get('skyHomeClock', true) !== false, room = () => timed() ? 58 : 0;
 let st_ = null; const safeTop = () => st_ ??= parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sat')) || 0;
 /* who stands there: the man in the thobe and the shawl, the one of Inetaf in his winter coat, a plain thobe, or nobody */
 const PEOPLE = { shawl: ['Thobe and shawl', 'ثوب ورداء'], coat: ['Winter coat', 'معطف شتوي'], thobe: ['Thobe', 'ثوب'] };
@@ -266,9 +268,17 @@ const nameOf = id => id === 'auto' ? L('Follow the day', 'مع الوقت') : L(
 function hero() {
   const s = $('#screen-assistant'); if (!s?.querySelector('.as-dock')) return; if (!cv || !W[wId]) { $('#sky-win')?.remove(); return; }
   let b = $('#sky-win'); if (!b) { b = document.createElement('div'); b.id = 'sky-win'; b.setAttribute('data-noi18n', ''); s.prepend(b); }
-  const sig = [wId, chosen(), A(), Snd.on].join(); if (b.dataset.sig === sig) return; b.dataset.sig = sig;
-  b.innerHTML = `<button type="button" class="sw-in" aria-label="${L('Step into the place: weather and sound', 'ادخل المكان: الجو والصوت')}"><span class="sw-chip">${svg(IC[wId], 17)}<b>${nameOf(wId)}</b></span></button><button type="button" class="sw-snd${Snd.on ? ' on' : ''}" aria-pressed="${Snd.on}" aria-label="${L('Sound of the weather', 'صوت الجو')}">${svg(Snd.on ? SOUND : MUTE, 18)}</button>`;
-  $('.sw-in', b).onclick = enter; $('.sw-snd', b).onclick = () => Snd.on ? Snd.off() : Snd.play();
+  const sig = [wId, chosen(), A(), Snd.on, timed(), clockIs(), clockAr()].join(); if (b.dataset.sig === sig) return; b.dataset.sig = sig;
+  b.classList.toggle('timed', timed()); b.dataset.clock = clockIs(); b.dataset.num = clockAr() ? 'ar' : 'en';
+  b.innerHTML = `<button type="button" class="sw-in" aria-label="${L('Step into the place: weather and sound', 'ادخل المكان: الجو والصوت')}">${timed() ? `<span class="si-clock sw-clock" dir="ltr" aria-hidden="true"></span>` : ''}<span class="sw-chip">${svg(IC[wId], 17)}<b>${nameOf(wId)}</b></span></button><button type="button" class="sw-snd sw-time" aria-pressed="${timed()}" aria-label="${timed() ? L('Turn off the clock', 'أطفئ الساعة') : L('Show the clock', 'أظهر الساعة')}">${svg(IC.auto + (timed() ? '' : '<path d="M4.500 4.500l15 15"/>'), 18)}</button><button type="button" class="sw-snd sw-vol${Snd.on ? ' on' : ''}" aria-pressed="${Snd.on}" aria-label="${L('Sound of the weather', 'صوت الجو')}">${svg(Snd.on ? SOUND : MUTE, 18)}</button>`;
+  $('.sw-in', b).onclick = enter; $('.sw-vol', b).onclick = () => Snd.on ? Snd.off() : Snd.play();
+  $('.sw-time', b).onclick = () => { store.set('skyHomeClock', !timed()); hero(); aim(true); go(); $('.sw-time')?.focus({ preventScroll: true }); }; minute();
+}
+// the clock of the window moves with the minute, and is right again when the app comes back
+let minuteT = 0;
+function minute() {
+  clearTimeout(minuteT); const c = $('#sky-win .sw-clock'); if (!c || document.hidden) return; const d = new Date(); c.textContent = clockNum(`${d.getHours() % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}`);
+  minuteT = setTimeout(minute, 60050 - Date.now() % 60000);
 }
 const label = () => { hero(); if (inside) panel(); };
 
@@ -367,7 +377,7 @@ function setting() {
 new MutationObserver(() => { if (on()) { hero(); aim(); go(); } if (document.body.dataset.screen === 'settings') setting(); }).observe(document.body, { attributes: true, attributeFilter: ['data-screen', 'class'] });
 addEventListener('scroll', () => { if (!on() || inside || document.body.dataset.screen !== 'assistant') return; aim(); if (stillOnly() && !testing) { view = { ...goal }; paint(40); } }, { passive: true });
 addEventListener('resize', () => { if (on()) { aim(); if (stillOnly()) go(); } });
-document.addEventListener('visibilitychange', () => { Snd.level(); if (document.hidden) stop(); else { sync(); } });
+document.addEventListener('visibilitychange', () => { Snd.level(); if (document.hidden) stop(); else { sync(); minute(); } });
 calm.addEventListener?.('change', go); setInterval(() => { if (!document.hidden && on() && chosen() === 'auto') sync(); }, 60000);
 window.JundSky = { W, IDS, now, chosen, on, wantsNight, byPrayer, sync, choose, enter, leave, inside: () => inside, sound: Snd, mixOf, mixer, letters, people, own: Own, setting,
   // for pictures and tests: one still picture of a sky, and how light the drawing is

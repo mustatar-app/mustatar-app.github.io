@@ -100,7 +100,7 @@ const TOPICS = [
   [/زوجت|زوجي|my wife|my husband|marriage/i, ['4:19'], ['لا يفرك مؤمن مؤمنة إن كره منها خلقا رضي منها آخر']],
   [/القر[آا]ن|quran|qur'an/i, ['17:9'], ['خيركم من تعلم القرآن وعلمه', 'اقرؤوا القرآن فإنه يأتي يوم القيامة شفيعا لأصحابه']],
 ];
-async function find({ words = [], verses = [], hadith: known = [] }) {
+async function find({ words = [], verses = [], hadith: known = [] }, lang = '') {
   const sure = TOPICS.filter(([r]) => r.test(String(words[0] || ''))).slice(0, 3); known = [...sure.flatMap(x => x[2]), ...known]; verses = [...sure.flatMap(x => x[1]), ...verses];
   await load();
   const v = []; const add = x => { if (x && !v.some(y => y.s === x.s && y.a === x.a)) v.push(x); };
@@ -108,7 +108,9 @@ async function find({ words = [], verses = [], hadith: known = [] }) {
   for (const r of verses.slice(0, 12)) { const m = /(\d{1,3})\s*:\s*(\d{1,3})(?:\s*[-–]\s*(\d{1,3}))?/.exec(latin(r)); if (m) for (let a = +m[2]; a <= Math.min(+(m[3] || m[2]), +m[2] + 3); a++) add(verse(m[1], a)); }
   for (const x of findVerses(words, v.length > 3 ? 4 : 7)) add(x);
   const hs = []; for (const h of [...known.slice(0, 8).map(k => recall(k)), ...findHadith(words, 6), ...known.slice(0, 5).map(k => recall(k, .34))]) if (h && !hs.some(g => g.n === h.n || g.b.slice(-28) === h.b.slice(-28))) hs.push(h);
-  return { verses: v.slice(0, 12), hadith: hs.slice(0, 9), sayings: findSayings(words) };
+  // for a reader of English: the ones whose English stands with them first, and no page-long Arabic without it
+  const list = lang === 'en' ? [...hs.filter(h => EN_[h.n]), ...hs.filter(h => !EN_[h.n] && h.len < 320)] : hs;
+  return { verses: v.slice(0, 12), hadith: list.slice(0, 9), sayings: findSayings(words) };
 }
 // what the AI is shown: plain letters (short), each with the mark it must point with
 const forAI = (f, lang = '') => 'SOURCES (the only texts you may use; point at one with its mark, and Mustatar writes its exact words and reference there):\n'
@@ -183,6 +185,7 @@ async function fill(text, lang = 'ar', most = 3) {
       if (copied) after = near; return !copied;
     }).join('\n');
   }
+  out = out.replace(/(^|\n)\s*و?(?:عن|قال|وفي|في)\s*[:：]?\s*(?=\n+>)/g, '$1');   // a loose «عن» just above a text
   return out.replace(/(﴾ \[[^\]\n]{3,30}\]|\(رياض الصالحين [٠-٩]+\)) +(?=\S)/g, '$1\n\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 const DHIKR = new Set(['سبحان الله', 'الحمد لله', 'لا إله إلا الله', 'الله أكبر', 'أستغفر الله', 'أستغفر الله وأتوب إليه', 'أستغفر الله العظيم', 'سبحان الله وبحمده', 'سبحان الله العظيم', 'سبحان الله وبحمده سبحان الله العظيم', 'لا حول ولا قوة إلا بالله', 'حسبي الله ونعم الوكيل', 'اللهم صل على محمد', 'اللهم صل وسلم على نبينا محمد', 'إن شاء الله', 'أعوذ بالله من الشيطان الرجيم', 'بسم الله', 'سبحان الله والحمد لله ولا إله إلا الله والله أكبر', 'اللهم اغفر لي', 'رب اغفر لي'].map(bones));

@@ -3147,13 +3147,13 @@ dialog.dw { overflow: hidden; max-height: 88dvh; }
 /* ---------- the living sky (sky.js): a deep colour that moves behind the app, a window of real nature on Today, and the
    place you step into. The cards stay nearly solid, so the words are as clear as on plain paper ---------- */
 #sky { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -2; pointer-events: none; animation: sky-in .9s ease-out both; }
-#sky-me { position: fixed; inset: 0 auto auto 0; z-index: -1; pointer-events: none; will-change: transform; }
-#sky-me[hidden] { display: none; }
 @keyframes sky-in { from { opacity: 0; } }
 :root[data-sky] #app-bg-layer { opacity: .5; }
 :root[data-sky][data-ink] .topbar { background: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; }
 :root[data-sky] .topbar::before { content: ''; position: absolute; inset: 0 0 -16px; z-index: -1; pointer-events: none; background: linear-gradient(color-mix(in srgb, var(--bg) 78%, transparent) 55%, transparent); opacity: 0; transition: opacity .3s; }
-:root[data-sky] body:not([data-screen="assistant"]) .topbar::before, :root[data-sky] body.as-talking .topbar::before, :root[data-sky] body.sky-down .topbar::before { opacity: 1; }
+:root[data-sky] body:not([data-screen="assistant"]) .topbar::before, :root[data-sky] body.as-talking .topbar::before, :root[data-sky]:not([data-hero=dark], [data-hero=bright]) .topbar::before { opacity: 1; }
+/* on the sky itself, dark or bright, the two round buttons stay clear */
+:root[data-ink]:is([data-hero=dark], [data-hero=bright]) body[data-screen="assistant"]:not(.as-talking) .topbar :is(.icon-btn, .dr-open) { color: #fff !important; background: rgb(8 12 26 / .34) !important; border-radius: 50% !important; }
 :root[data-sky] .as-dock { background: none !important; }
 :root[data-sky] .as-dock::before { content: ''; position: fixed; inset: auto 0 0; height: 250px; z-index: -1; pointer-events: none; background: linear-gradient(transparent, color-mix(in srgb, var(--bg) 74%, transparent) 46%, color-mix(in srgb, var(--bg) 88%, transparent)); }
 :root[data-sky][data-ink] :is(.card, .hm-card, .pt-card, .ov-card, .az-card, .az-tile, .is-tile, .is-link, .is-ev, .lib-item, .rs-row, .tl-fold, .az-home, .lb-card, .plan-line, .hub-card, .me-card) { background-color: color-mix(in srgb, var(--surface) 86%, transparent) !important; }
@@ -3170,7 +3170,7 @@ dialog.dw { overflow: hidden; max-height: 88dvh; }
 /* inside the place: the app steps back, the place comes forward */
 body > :is(main, .topbar, .tabbar), .one-plus { transition: opacity .5s ease, transform .6s cubic-bezier(.2, .8, .2, 1); }
 body.sky-inside { overflow: hidden; }
-body.sky-inside > :is(main, .topbar, .tabbar), body.sky-inside .one-plus { opacity: 0; pointer-events: none; visibility: hidden; transition: opacity .35s ease, transform .6s, visibility 0s .35s; }
+body.sky-inside > :is(main, .topbar, .tabbar), body.sky-inside :is(.one-plus, .dr) { opacity: 0; pointer-events: none; visibility: hidden; transition: opacity .35s ease, transform .6s, visibility 0s .35s; }
 body.sky-inside > main { transform: translateY(26px); }
 #sky-in { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; justify-content: space-between; color: #fff; padding: calc(env(safe-area-inset-top, 0px) + 12px) 0 calc(env(safe-area-inset-bottom, 0px) + 18px); animation: si-in .7s .15s ease-out both; }
 #sky-in.out { animation: si-out .35s ease-in both; pointer-events: none; }
@@ -3185,13 +3185,44 @@ body.sky-inside > main { transform: translateY(26px); }
 .si-work > span { flex: 1 0 100%; text-align: center; }
 .si-work { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; padding: 0 16px; font-size: .95rem; font-weight: 500; text-shadow: 0 1px 10px rgb(6 10 24 / .6); }
 #sky-in .si-go { min-height: 42px; padding: 0 15px; border: 0 !important; border-radius: 99px !important; color: #fff !important; background: rgb(8 12 26 / .42) !important; box-shadow: none !important; font-weight: 600; }
-.si-vol { display: flex; align-items: center; gap: 12px; margin: 0 auto; width: min(300px, 76vw); } .si-vol[hidden] { display: none; } .si-vol input { flex: 1; accent-color: #E9A23B; height: 30px; }
-.si-row { display: flex; gap: 8px; overflow-x: auto; padding: 4px 16px 6px; scrollbar-width: none; scroll-snap-type: x proximity; } .si-row::-webkit-scrollbar { display: none; }
+.si-vol { display: flex; align-items: center; gap: 12px; margin: 0 auto; width: min(380px, 100% - 32px); } .si-vol[hidden] { display: none; } .si-vol input { flex: 1; accent-color: #E9A23B; height: 30px; }
+.si-row { display: flex; gap: 8px; overflow-x: auto; padding: 4px 16px 6px; scrollbar-width: none; scroll-snap-type: x proximity; } .si-row::-webkit-scrollbar { display: none; } .si-row > :first-child { margin-inline-start: auto; } .si-row > :last-child { margin-inline-end: auto; }
 #sky-in .si-w { flex: 0 0 auto; min-width: 84px; height: 72px; padding: 0 10px; display: grid; place-content: center; justify-items: center; gap: 5px; border: 0 !important; border-radius: 18px !important; color: #fff !important; background: rgb(8 12 26 / .42) !important; box-shadow: none !important; font-size: .84rem; font-weight: 500; scroll-snap-align: center; white-space: nowrap; }
 #sky-in .si-w.on { background: rgb(255 255 255 / .94) !important; color: #141B33 !important; }
 #sky-in :is(.si-top, .si-low) { transition: opacity .8s ease, transform .8s ease; } #sky-in.quiet .si-top { opacity: 0; } #sky-in.quiet .si-low { opacity: 0; transform: translateY(12px); }
 #sky-in.quiet :is(.si-top, .si-low) * { pointer-events: none; }
 #sky-in button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+#sky-in .si-go { display: inline-flex; align-items: center; justify-content: center; gap: 7px; white-space: nowrap; }
+/* a sheet in the place: the sounds, the writing of the clock */
+#sky-in { touch-action: none; user-select: none; -webkit-user-select: none; } #sky-in :is(.si-row, .ss-list) { touch-action: pan-x pan-y; }
+#sky-in.with-sheet .si-low { visibility: hidden; }
+.si-sheet { position: absolute; inset: auto 8px calc(env(safe-area-inset-bottom, 0px) + 8px); padding: 14px 16px 16px; border-radius: 24px; color: #fff; background: rgb(10 14 28 / .82); box-shadow: 0 10px 40px rgb(0 0 0 / .35), inset 0 0 0 1px rgb(255 255 255 / .09); animation: ss-up .32s cubic-bezier(.2, .8, .2, 1) both; max-width: 520px; margin: 0 auto; }
+@keyframes ss-up { from { opacity: 0; transform: translateY(24px); } }
+.ss-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; } .ss-head b { display: block; font-size: 1.05rem; } .ss-head small { color: rgb(255 255 255 / .74); font-size: .84rem; }
+#sky-in .ss-head .si-b { width: 40px; height: 40px; background: rgb(255 255 255 / .12) !important; flex: none; }
+.ss-list { max-height: min(46vh, 400px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.ss-row { display: flex; align-items: center; gap: 10px; min-height: 46px; } .ss-n { flex: 0 0 42%; display: flex; align-items: center; gap: 9px; min-width: 0; font-size: .95rem; font-weight: 500; } .ss-n svg { flex: none; opacity: .85; } .ss-n bdi { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ss-row input { flex: 1; min-width: 0; height: 40px; accent-color: #E9A23B; }
+#sky-in .ss-x { flex: none; width: 34px; height: 40px; min-height: 0; padding: 0; display: grid; place-items: center; border: 0 !important; color: rgb(255 255 255 / .8) !important; background: none !important; box-shadow: none !important; }
+.ss-foot { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; } #sky-in .ss-foot .si-go { background: rgb(255 255 255 / .13) !important; font-size: .92rem; } .ss-tip { display: block; margin-top: 10px; color: rgb(255 255 255 / .74); font-size: .84rem; }
+.ss-clocks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+#sky-in .ss-c { min-height: 92px; padding: 10px 4px 9px; display: grid; justify-items: center; align-content: space-between; border: 0 !important; border-radius: 16px !important; color: #fff !important; background: rgb(255 255 255 / .10) !important; box-shadow: none !important; } #sky-in .ss-c.on { background: rgb(255 255 255 / .94) !important; color: #141B33 !important; }
+.ss-c .si-clock { font-size: 2.05rem; line-height: 1.35; } .ss-c small { font-size: .84rem; font-weight: 500; }
+/* the writings of the clock; the day under it wears the same letters */
+[data-clock] :is(.si-clock, .si-sub), [data-clock] > .si-clock { font-family: var(--ck, var(--head)); font-weight: var(--ck-w, 300); } [data-clock] > .si-mid .si-sub { font-weight: var(--ck-s, 500); }
+[data-clock="thin"] { --ck: var(--head); --ck-w: 300; --ck-s: 500; } [data-clock="strong"] { --ck: var(--head); --ck-w: 720; --ck-s: 600; } [data-clock="classic"] { --ck: 'Clock Classic', var(--head); --ck-w: 500; --ck-s: 500; } [data-clock="round"] { --ck: 'Clock Round', var(--head); --ck-w: 500; --ck-s: 500; } [data-clock="hand"] { --ck: 'Clock Hand', var(--head); --ck-w: 500; --ck-s: 500; } [data-clock="tall"] { --ck: 'Clock Tall', var(--head); --ck-w: 500; --ck-s: 500; }
+.si-clock { font-variant-numeric: lining-nums tabular-nums; }
+[data-clock="hand"] > .si-mid .si-clock { font-size: clamp(4.4rem, 26vw, 7.6rem); line-height: 1; } .ss-c[data-clock="hand"] .si-clock { font-size: 2.5rem; line-height: 1.1; } [data-clock="tall"] > .si-mid .si-clock { font-size: clamp(4rem, 24vw, 7.2rem); letter-spacing: .01em; }
+[dir="rtl"] [data-clock="hand"] .si-clock, [dir="rtl"][data-clock="hand"] > .si-mid .si-clock { letter-spacing: .09em; } [dir="rtl"] [data-clock="tall"] .si-clock, [dir="rtl"][data-clock="tall"] > .si-mid .si-clock { letter-spacing: .02em; }
+[data-clock="classic"] > .si-mid .si-sub, [data-clock="round"] > .si-mid .si-sub { font-size: 1.1rem; } [data-clock="hand"] > .si-mid .si-sub { font-size: 1.45rem; } [data-clock="tall"] > .si-mid .si-sub { font-size: 1.3rem; letter-spacing: .03em; } [dir="rtl"][data-clock="tall"] > .si-mid .si-sub { letter-spacing: 0; }
+@font-face { font-family: 'Clock Classic'; font-weight: 500; font-display: swap; src: url('vendor/fonts/clock-classic-en.woff2') format('woff2'); unicode-range: U+0020-007E, U+00B7, U+2013, U+2019; }
+@font-face { font-family: 'Clock Classic'; font-weight: 500; font-display: swap; src: url('vendor/fonts/clock-classic-ar.woff2') format('woff2'); unicode-range: U+0600-06FF; }
+@font-face { font-family: 'Clock Round'; font-weight: 500; font-display: swap; src: url('vendor/fonts/clock-round-en.woff2') format('woff2'); unicode-range: U+0020-007E, U+00B7, U+2013, U+2019; }
+@font-face { font-family: 'Clock Round'; font-weight: 500; font-display: swap; src: url('vendor/fonts/clock-round-ar.woff2') format('woff2'); unicode-range: U+0600-06FF; }
+@font-face { font-family: 'Clock Hand'; font-weight: 500; font-display: swap; src: url('vendor/fonts/clock-hand-en.woff2') format('woff2'); unicode-range: U+0020-007E, U+00B7, U+2013, U+2019; }
+@font-face { font-family: 'Clock Hand'; font-weight: 500; font-display: swap; src: url('vendor/fonts/clock-hand-ar.woff2') format('woff2'); unicode-range: U+0600-06FF; }
+@font-face { font-family: 'Clock Tall'; font-weight: 500; font-display: swap; src: url('vendor/fonts/clock-tall-en.woff2') format('woff2'); unicode-range: U+0020-007E, U+00B7, U+2013, U+2019; }
+@font-face { font-family: 'Clock Tall'; font-weight: 500; font-display: swap; src: url('vendor/fonts/clock-tall-ar.woff2') format('woff2'); unicode-range: U+0600-06FF; }
 #sky-set { display: grid; gap: 10px; margin: 4px 0 14px; } #sky-set small { display: block; }
 @media (prefers-reduced-motion: reduce) { #sky, #sky-in { animation: none; } body > :is(main, .topbar, .tabbar) { transition: none; } }
 @media (max-height: 520px) { #sky-win { height: 74px; } .si-mid { padding-top: 0; } .si-clock { font-size: 3rem; } }

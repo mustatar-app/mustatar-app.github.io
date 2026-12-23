@@ -87,6 +87,7 @@ jobs:
           python3 tests/keep_test.py http://localhost:8765/
           python3 tests/sources_test.py http://localhost:8765/
           python3 tests/sky_test.py http://localhost:8765/
+          python3 tests/place_test.py http://localhost:8765/
           python3 tests/inner_pages_test.py http://localhost:8765/
           python3 tests/week1_fixes_test.py http://localhost:8765/
           python3 tests/chat_kept_test.py http://localhost:8765/

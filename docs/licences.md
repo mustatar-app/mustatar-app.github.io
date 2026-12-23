@@ -19,5 +19,27 @@ https://github.com/AhmedBaset/hadith-json and checked against a printed edition;
 Muslim are kept, each compared with their own books (`tools/build_hadith.py`).
 The English meanings (`data/hadith-en.json`) were written for Mustatar; no published translation was copied.
 
-## Drawings
-The sky, the hills, the water and the person are drawn by Mustatar's own code (`sky.js`). No outside pictures.
+## The place in the living sky (`nat/`)
+The mountains, the forest, the hill, the clouds, the Milky Way and the person were made for Mustatar in 3D with Blender
+(`tools/nature/`); no outside photograph is used. What stands behind them:
+
+- The person's body: the base body of MakeHuman, CC0 (no condition). The clothes are our own.
+- The face of the moon: from the maps of NASA (public domain).
+- `nat/stars.bin`, the places of the 5,044 brightest stars: from d3-celestial by Olaf Frohn, BSD-3-Clause:
+
+> Copyright (c) 2015, Olaf Frohn
+All rights reserved.
+>
+> Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
+>
+> 1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.
+>
+> 2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.
+>
+> 3. Neither the name of the copyright holder nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission.
+>
+> THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+## The writings of the clock (`vendor/fonts/clock-*.woff2`)
+Small parts of Playfair Display, Comfortaa, Caveat, Bebas Neue, Amiri, Aref Ruqaa, Baloo Bhaijaan 2 and Reem Kufi, all under
+the SIL Open Font License; renamed as it asks. The full text and the names: `vendor/fonts/CLOCK-OFL.txt`.

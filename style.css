@@ -3151,7 +3151,7 @@ dialog.dw { overflow: hidden; max-height: 88dvh; }
 :root[data-sky] #app-bg-layer { opacity: .5; }
 :root[data-sky][data-ink] .topbar { background: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; }
 :root[data-sky] .topbar::before { content: ''; position: absolute; inset: 0 0 -16px; z-index: -1; pointer-events: none; background: linear-gradient(color-mix(in srgb, var(--bg) 78%, transparent) 55%, transparent); opacity: 0; transition: opacity .3s; }
-:root[data-sky] body:not([data-screen="assistant"]) .topbar::before, :root[data-sky] body.as-talking .topbar::before, :root[data-sky]:not([data-hero=dark], [data-hero=bright]) .topbar::before { opacity: 1; }
+:root[data-sky] body:not([data-screen="assistant"]) .topbar::before, :root[data-sky] body.as-talking .topbar::before, :root[data-sky]:not([data-hero=dark], [data-hero=bright], [data-hero=plain]) .topbar::before { opacity: 1; }
 /* on the sky itself, dark or bright, the two round buttons stay clear */
 :root[data-ink]:is([data-hero=dark], [data-hero=bright]) body[data-screen="assistant"]:not(.as-talking) .topbar :is(.icon-btn, .dr-open) { color: #fff !important; background: rgb(8 12 26 / .34) !important; border-radius: 50% !important; }
 :root[data-sky] .as-dock { background: none !important; }
@@ -3169,6 +3169,8 @@ dialog.dw { overflow: hidden; max-height: 88dvh; }
 /* the clock over the window; the sky is a little deeper behind it, so it is read on a bright morning too */
 #sky-win .sw-clock { position: absolute; inset: 0 48px auto; text-align: center; color: #fff; font-size: 4.3rem; line-height: 1.05; text-shadow: 0 1px 14px rgb(6 10 24 / .5), 0 0 3px rgb(6 10 24 / .45); pointer-events: none; }
 #sky-win.timed .sw-in::before { content: ''; position: absolute; inset: -40px -12px auto; height: 170px; background: radial-gradient(58% 52% at 50% 46%, rgb(8 16 44 / .34), transparent); pointer-events: none; }
+/* before the pictures have come there is only a soft colour: the clock is in the ink of the page */
+:root[data-hero="plain"] #sky-win .sw-clock { color: var(--ink); text-shadow: none; } :root[data-hero="plain"] #sky-win.timed .sw-in::before { display: none; }
 #sky-win[data-clock="thin"] .sw-clock { font-weight: 350; } #sky-win[data-clock="hand"] .sw-clock { font-size: 5.8rem; line-height: .9; } #sky-win[data-clock="tall"] .sw-clock { font-size: 4.9rem; line-height: 1; }
 #sky-win[data-num="ar"][data-clock="hand"] .sw-clock { letter-spacing: .09em; } #sky-win[data-num="ar"][data-clock="tall"] .sw-clock { letter-spacing: .02em; }
 #sky-win .sw-snd.sw-time { inset-inline-end: 52px; }
@@ -3225,6 +3227,7 @@ body.sky-inside > main { transform: translateY(26px); }
 /* the writings of the clock; the day under it wears the same letters */
 [data-clock] :is(.si-clock, .si-sub), [data-clock] > .si-clock { font-family: var(--ck, var(--head)); font-weight: var(--ck-w, 300); } [data-clock] > .si-mid .si-sub { font-weight: var(--ck-s, 500); }
 [data-clock="thin"] { --ck: var(--head); --ck-w: 300; --ck-s: 500; } [data-clock="strong"] { --ck: var(--head); --ck-w: 720; --ck-s: 600; } [data-clock="classic"] { --ck: 'Clock Classic', var(--head); --ck-w: 500; --ck-s: 500; } [data-clock="round"] { --ck: 'Clock Round', var(--head); --ck-w: 500; --ck-s: 500; } [data-clock="hand"] { --ck: 'Clock Hand', var(--head); --ck-w: 500; --ck-s: 500; } [data-clock="tall"] { --ck: 'Clock Tall', var(--head); --ck-w: 500; --ck-s: 500; }
+:is(.si-clock, .sw-clock) i { font-family: inherit !important; font-style: normal; font-weight: inherit; letter-spacing: inherit; } [data-num="ar"] [data-clock="hand"] .si-clock i, [data-num="ar"][data-clock="hand"] .sw-clock i, [data-num="ar"][data-clock="hand"] > .si-mid .si-clock i { margin: 0 .17em 0 .03em; }
 .si-clock { font-variant-numeric: lining-nums tabular-nums; } .si-sub { font-variant-numeric: lining-nums; }
 [data-clock="hand"] > .si-mid .si-clock { font-size: clamp(4.4rem, 26vw, 7.6rem); line-height: 1; } .ss-c[data-clock="hand"] .si-clock { font-size: 2.5rem; line-height: 1.1; } [data-clock="tall"] > .si-mid .si-clock { font-size: clamp(4rem, 24vw, 7.2rem); letter-spacing: .01em; }
 [data-num="ar"] [data-clock="hand"] .si-clock, [data-num="ar"][data-clock="hand"] > .si-mid .si-clock { letter-spacing: .09em; } [data-num="ar"] [data-clock="tall"] .si-clock, [data-num="ar"][data-clock="tall"] > .si-mid .si-clock { letter-spacing: .02em; }

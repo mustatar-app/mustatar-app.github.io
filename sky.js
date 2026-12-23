@@ -118,7 +118,7 @@ function paint(t) {
   size(); const c = cur, s = stars(), a = innerWidth / H(), z = Math.max(view.zoom, a / 1.66), auto = chosen() === 'auto', me = someone();
   N.paint({ ...c, T: t % 7200, hor: Math.max(.02, view.hor), zoom: z * (1 + .006 * Math.sin(t * .11)), veil: view.veil, fadeA: view.fa, fadeB: view.fb, shown, cam: cam.now, flash, seed, boltX: bx * Math.min(.5, a / z * .5), umb, who: seen, again: () => { if (stillOnly()) go(); }, me: me || meIn > .02, meShow: meIn * (umb > 0 && umb < 1 ? clamp(Math.abs(umb - .5) * 4) : 1), sy: Math.tan(c.el * Math.PI / 180) * N.F, wide: WIDE, toEye: s.eye, toGal: s.gal, moonE: c.stars ? Math.max(auto ? s.moonE : c.moonE, .10) : 0, moonOn: auto ? s.moonOn * c.stars : 0, moonP: s.moon, moonL: s.moonL, cShift: .18, gradeC: [1, 1, 1], lift: 0 });
   // words that stand straight on the sky (the top of Today) are light on a dark sky and dark on a bright one
-  const dark = N.ready && view.veil < .9 ? (N.light.E && skyDark() ? 'dark' : 'bright') : ''; if (root.dataset.hero !== dark) root.dataset.hero = dark;
+  const dark = view.veil < .9 ? (N.ready ? (N.light.E && skyDark() ? 'dark' : 'bright') : 'plain') : ''; if (root.dataset.hero !== dark) root.dataset.hero = dark;
 }
 const skyDark = () => { const c = cur; return c.el < -3.2 || (c.over > .5 && c.expo < .6); };
 
@@ -270,14 +270,14 @@ function hero() {
   let b = $('#sky-win'); if (!b) { b = document.createElement('div'); b.id = 'sky-win'; b.setAttribute('data-noi18n', ''); s.prepend(b); }
   const sig = [wId, chosen(), A(), Snd.on, timed(), clockIs(), clockAr()].join(); if (b.dataset.sig === sig) return; b.dataset.sig = sig;
   b.classList.toggle('timed', timed()); b.dataset.clock = clockIs(); b.dataset.num = clockAr() ? 'ar' : 'en';
-  b.innerHTML = `<button type="button" class="sw-in" aria-label="${L('Step into the place: weather and sound', 'ادخل المكان: الجو والصوت')}">${timed() ? `<span class="si-clock sw-clock" dir="ltr" aria-hidden="true"></span>` : ''}<span class="sw-chip">${svg(IC[wId], 17)}<b>${nameOf(wId)}</b></span></button><button type="button" class="sw-snd sw-time" aria-pressed="${timed()}" aria-label="${timed() ? L('Turn off the clock', 'أطفئ الساعة') : L('Show the clock', 'أظهر الساعة')}">${svg(IC.auto + (timed() ? '' : '<path d="M4.500 4.500l15 15"/>'), 18)}</button><button type="button" class="sw-snd sw-vol${Snd.on ? ' on' : ''}" aria-pressed="${Snd.on}" aria-label="${L('Sound of the weather', 'صوت الجو')}">${svg(Snd.on ? SOUND : MUTE, 18)}</button>`;
+  b.innerHTML = `<button type="button" class="sw-in" aria-label="${L('Step into the place: weather and sound', 'ادخل المكان: الجو والصوت')}">${timed() ? `<span class="si-clock sw-clock" data-latin dir="ltr" aria-hidden="true"></span>` : ''}<span class="sw-chip">${svg(IC[wId], 17)}<b>${nameOf(wId)}</b></span></button><button type="button" class="sw-snd sw-time" aria-pressed="${timed()}" aria-label="${timed() ? L('Turn off the clock', 'أطفئ الساعة') : L('Show the clock', 'أظهر الساعة')}">${svg(IC.auto + (timed() ? '' : '<path d="M4.500 4.500l15 15"/>'), 18)}</button><button type="button" class="sw-snd sw-vol${Snd.on ? ' on' : ''}" aria-pressed="${Snd.on}" aria-label="${L('Sound of the weather', 'صوت الجو')}">${svg(Snd.on ? SOUND : MUTE, 18)}</button>`;
   $('.sw-in', b).onclick = enter; $('.sw-vol', b).onclick = () => Snd.on ? Snd.off() : Snd.play();
   $('.sw-time', b).onclick = () => { store.set('skyHomeClock', !timed()); hero(); aim(true); go(); $('.sw-time')?.focus({ preventScroll: true }); }; minute();
 }
 // the clock of the window moves with the minute, and is right again when the app comes back
 let minuteT = 0;
 function minute() {
-  clearTimeout(minuteT); const c = $('#sky-win .sw-clock'); if (!c || document.hidden) return; const d = new Date(); c.textContent = clockNum(`${d.getHours() % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}`);
+  clearTimeout(minuteT); const c = $('#sky-win .sw-clock'); if (!c || document.hidden) return; const d = new Date(); c.innerHTML = face(`${d.getHours() % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}`);
   minuteT = setTimeout(minute, 60050 - Date.now() % 60000);
 }
 const label = () => { hero(); if (inside) panel(); };
@@ -288,7 +288,7 @@ function enter() {
   if (inside || !cv) return; inside = true; document.body.classList.add('sky-inside');
   box = document.createElement('div'); box.id = 'sky-in'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', L('Your place', 'مكانك')); box.setAttribute('data-noi18n', ''); box.dir = A() ? 'rtl' : 'ltr';
   box.innerHTML = `<div class="si-top"><button type="button" class="si-b" id="si-x" aria-label="${L('Back to the app', 'رجوع إلى التطبيق')}">${svg('<path d="M6 6l12 12M18 6L6 18"/>')}</button><div class="si-sp"></div><button type="button" class="si-b" id="si-aa" aria-label="${L('The writing of the clock', 'خط الساعة')}">${svg(SI.letters)}</button><button type="button" class="si-b" id="si-me"></button><button type="button" class="si-b" id="si-snd"></button></div>
-    <div class="si-mid"><div class="si-clock" id="si-clock"></div><div class="si-sub" id="si-sub"></div></div>
+    <div class="si-mid" data-latin><div class="si-clock" id="si-clock"></div><div class="si-sub" id="si-sub"></div></div>
     <div class="si-low"><div class="si-work" id="si-work"></div><div class="si-vol" id="si-vol" hidden>${svg(SOUND, 18)}<input type="range" min="0" max="100" aria-label="${L('Volume', 'مستوى الصوت')}"><button type="button" class="si-go" id="si-mix">${svg(SI.mixer, 18)}${L('Sounds', 'الأصوات')}</button></div><div class="si-row" id="si-row" role="radiogroup" aria-label="${L('Weather', 'الجو')}"></div></div>`;
   document.body.append(box); $('#si-x', box).onclick = leave; $('#si-me', box).onclick = people;
   $('#si-snd', box).onclick = () => Snd.on ? Snd.off() : Snd.play(); const v = $('#si-vol input', box); v.value = Math.round(vol() * 100); v.oninput = () => { store.set('skyVol', v.value / 100); Snd.level(); };
@@ -328,10 +328,12 @@ const CLOCKS = { thin: ['Thin', 'رفيع'], strong: ['Strong', 'عريض'], cla
 const clockIs = () => { const c = store.get('skyClock', 'thin'); return CLOCKS[c] ? c : 'thin'; };
 // the clock and the day under it may be written in Arabic or in English, whatever the language of the app
 const clockAr = () => { const l = store.get('skyClockLang', null); return l === 'ar' || (l !== 'en' && A()); }, clockNum = v => clockAr() ? String(v).replace(/\d/g, x => '٠١٢٣٤٥٦٧٨٩'[x]) : String(v);
+// the two dots stand a little apart, or in some writings they touch the Arabic zero (١:٠٨)
+const face = t => clockNum(t).replace(':', '<i>:</i>');
 const dress = () => { if (box) { box.dataset.clock = clockIs(); box.dataset.num = clockAr() ? 'ar' : 'en'; $('.si-mid', box).dir = clockAr() ? 'rtl' : 'ltr'; $('.si-mid', box).lang = clockAr() ? 'ar' : 'en'; } };
 function letters() {
-  if (!box) return; const d = new Date(), t = clockNum(`${d.getHours() % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}`);
-  open(L('The writing of the clock', 'خط الساعة'), L('It changes at once.', 'يتغيّر في الحال.'), `<div class="ss-lang" role="radiogroup" aria-label="${L('Language of the clock', 'لغة الساعة')}">${[['ar', '١٢:٣٠', 'العربية'], ['en', '12:30', 'English']].map(([k, n, w]) => `<button type="button" role="radio" class="ss-l${(k === 'ar') === clockAr() ? ' on' : ''}" aria-checked="${(k === 'ar') === clockAr()}" data-lang="${k}"><b>${n}</b> ${w}</button>`).join('')}</div><div class="ss-clocks" role="radiogroup">${Object.entries(CLOCKS).map(([k, n]) => `<button type="button" role="radio" class="ss-c${k === clockIs() ? ' on' : ''}" aria-checked="${k === clockIs()}" data-clock="${k}"><span class="si-clock">${t}</span><small>${L(...n)}</small></button>`).join('')}</div>`);
+  if (!box) return; const d = new Date(), t = face(`${d.getHours() % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}`);
+  open(L('The writing of the clock', 'خط الساعة'), L('It changes at once.', 'يتغيّر في الحال.'), `<div class="ss-lang" data-latin role="radiogroup" aria-label="${L('Language of the clock', 'لغة الساعة')}">${[['ar', '١٢:٣٠', 'العربية'], ['en', '12:30', 'English']].map(([k, n, w]) => `<button type="button" role="radio" class="ss-l${(k === 'ar') === clockAr() ? ' on' : ''}" aria-checked="${(k === 'ar') === clockAr()}" data-lang="${k}"><b>${n}</b> ${w}</button>`).join('')}</div><div class="ss-clocks" data-latin role="radiogroup">${Object.entries(CLOCKS).map(([k, n]) => `<button type="button" role="radio" class="ss-c${k === clockIs() ? ' on' : ''}" aria-checked="${k === clockIs()}" data-clock="${k}"><span class="si-clock">${t}</span><small>${L(...n)}</small></button>`).join('')}</div>`);
   sheet.querySelectorAll('[data-lang]').forEach(b => b.onclick = () => { store.set('skyClockLang', b.dataset.lang); dress(); tick(); letters(); $(`[data-lang="${b.dataset.lang}"]`, sheet)?.focus({ preventScroll: true }); });
   sheet.querySelectorAll('.ss-c').forEach(b => b.onclick = () => { store.set('skyClock', b.dataset.clock); dress(); sheet.querySelectorAll('.ss-c').forEach(x => { const y = x === b; x.classList.toggle('on', y); x.setAttribute('aria-checked', y); }); });
 }
@@ -350,8 +352,8 @@ function panel() {
 }
 function tick() {
   if (!box) return; const run = (store.get('timers', []) || []).filter(x => x.end > Date.now()).sort((a, b) => a.end - b.end)[0], c = $('#si-clock', box), d = new Date(), arN = arNum, num = clockNum, two = n => String(n).padStart(2, '0');
-  if (run) { const l = Math.max(0, Math.round((run.end - Date.now()) / 1000)); c.textContent = num(`${two(Math.floor(l / 60))}:${two(l % 60)}`); $('#si-sub', box).textContent = !run.label || /^(Focus|تركيز)$/.test(run.label) ? (clockAr() ? 'تركيز' : 'Focus') : run.label; if (!lock && navigator.wakeLock && !document.hidden) navigator.wakeLock.request('screen').then(x => lock = x).catch(() => {}); }
-  else { unlock(); c.textContent = num(`${d.getHours() % 12 || 12}:${two(d.getMinutes())}`); const F = window.JundFeatures; let h = ''; try { const p = F.hijriParts(d); h = ' · ' + (clockAr() ? `${num(p.d)} ${['محرم', 'صفر', 'ربيع الأول', 'ربيع الآخر', 'جمادى الأولى', 'جمادى الآخرة', 'رجب', 'شعبان', 'رمضان', 'شوال', 'ذو القعدة', 'ذو الحجة'][p.m - 1]}` : F.hijri(d).replace(/ \d{4} AH$/, '')); } catch {} $('#si-sub', box).textContent = d.toLocaleDateString(clockAr() ? 'ar-SA-u-ca-gregory-nu-arab' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long' }) + h; }
+  if (run) { const l = Math.max(0, Math.round((run.end - Date.now()) / 1000)); c.innerHTML = face(`${two(Math.floor(l / 60))}:${two(l % 60)}`); $('#si-sub', box).textContent = !run.label || /^(Focus|تركيز)$/.test(run.label) ? (clockAr() ? 'تركيز' : 'Focus') : run.label; if (!lock && navigator.wakeLock && !document.hidden) navigator.wakeLock.request('screen').then(x => lock = x).catch(() => {}); }
+  else { unlock(); c.innerHTML = face(`${d.getHours() % 12 || 12}:${two(d.getMinutes())}`); const F = window.JundFeatures; let h = ''; try { const p = F.hijriParts(d); h = ' · ' + (clockAr() ? `${num(p.d)} ${['محرم', 'صفر', 'ربيع الأول', 'ربيع الآخر', 'جمادى الأولى', 'جمادى الآخرة', 'رجب', 'شعبان', 'رمضان', 'شوال', 'ذو القعدة', 'ذو الحجة'][p.m - 1]}` : F.hijri(d).replace(/ \d{4} AH$/, '')); } catch {} $('#si-sub', box).textContent = d.toLocaleDateString(clockAr() ? 'ar-SA-u-ca-gregory-nu-arab' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long' }) + h; }
   const w = $('#si-work', box), sig = run ? 'r' + run.id : 'n' + A(); if (w.dataset.sig !== sig) { w.dataset.sig = sig;
     w.innerHTML = run ? `<button type="button" class="si-go" data-stop="1">${L('Stop the timer', 'أوقف المؤقت')}</button>` : `<span>${L('Work here for', 'اعمل هنا')}</span>${[15, 25, 50].map(n => `<button type="button" class="si-go" data-min="${n}">${arN(n)} ${L('min', 'د')}</button>`).join('')}`;
     w.querySelectorAll('[data-min]').forEach(b => b.onclick = () => { window.JundCount?.startTimer(+b.dataset.min, L('Focus', 'تركيز')); tick(); }); const x = w.querySelector('[data-stop]'); if (x) x.onclick = () => { window.JundCount?.stop(run.id); tick(); }; }

@@ -1,5 +1,5 @@
 from lib3 import *
-q='-q' in sys.argv; ph='phone' in sys.argv; s=fresh(); W,H=camera(-(.46 if ph else .86),(.46 if ph else .86),.19,.004,px=600 if q else 2000 if ph else PX,z=2)
+q='-q' in sys.argv; ph='phone' in sys.argv; s=fresh(); W,H=camera(-(.46 if ph else .86),(.46 if ph else .86),.19,.004,px=700 if q else 2217 if ph else PX,z=2)
 h=field('mtn.f32',800); from scipy.ndimage import gaussian_filter
 # the fine cutting of the rock, below what the rivers of uplift.c can show: sharp ribs and gullies at 200, 90 and 40 metres
 rr=np.random.default_rng(4); M=2048; CELL=13500/M*1.0
@@ -13,9 +13,9 @@ def land(d0,d1,nx,ny,f):
 def col(nt):
     g=nt.nodes.new('ShaderNodeNewGeometry'); sep=nt.nodes.new('ShaderNodeSeparateXYZ'); nt.links.new(g.outputs['Normal'],sep.inputs[0]); pz=nt.nodes.new('ShaderNodeSeparateXYZ'); nt.links.new(g.outputs['Position'],pz.inputs[0])
     n1=noise(nt,.004,8,.62); n2=noise(nt,.03,6,.65); up=mathn(nt,'ADD',sep.outputs[2],mathn(nt,'MULTIPLY',mathn(nt,'SUBTRACT',n2,.5),.35))
-    rock=ramp(nt,n2,[(.22,'#3E3A35'),(.45,'#655E54'),(.62,'#857B6C'),(.8,'#A0937F')]); alt=mathn(nt,'ADD',mathn(nt,'DIVIDE',pz.outputs[2],1100),mathn(nt,'MULTIPLY',mathn(nt,'SUBTRACT',n1,.5),.7))
-    green=ramp(nt,mathn(nt,'ADD',alt,mathn(nt,'MULTIPLY',mathn(nt,'SUBTRACT',noise(nt,.011,7,.7),.5),.5)),[(.10,'#1C2A1A'),(.30,'#26361E'),(.40,'#46522C'),(.60,'#6F6C44')]); veg=nt.nodes.new('ShaderNodeMapRange'); veg.inputs[1].default_value=.62; veg.inputs[2].default_value=.80; nt.links.new(up,veg.inputs[0]); c=mixc(nt,veg.outputs[0],rock,green)
-    sn=nt.nodes.new('ShaderNodeMapRange'); sn.inputs[1].default_value=.80; sn.inputs[2].default_value=.98; nt.links.new(alt,sn.inputs[0]); st=nt.nodes.new('ShaderNodeMapRange'); st.inputs[1].default_value=.55; st.inputs[2].default_value=.75; nt.links.new(up,st.inputs[0]); return mixc(nt,mathn(nt,'MULTIPLY',sn.outputs[0],st.outputs[0]),c,'#E8EDF2')
+    rock=ramp(nt,n2,[(.22,'#42464A'),(.45,'#5D6163'),(.62,'#777A78'),(.8,'#8E8F8A')]); alt=mathn(nt,'ADD',mathn(nt,'DIVIDE',pz.outputs[2],1100),mathn(nt,'MULTIPLY',mathn(nt,'SUBTRACT',n1,.5),.7))
+    green=ramp(nt,mathn(nt,'ADD',alt,mathn(nt,'MULTIPLY',mathn(nt,'SUBTRACT',noise(nt,.011,7,.7),.5),.5)),[(.10,'#24381A'),(.30,'#3A5524'),(.46,'#577334'),(.72,'#76834A')]); veg=nt.nodes.new('ShaderNodeMapRange'); veg.inputs[1].default_value=.40; veg.inputs[2].default_value=.62; nt.links.new(up,veg.inputs[0]); c=mixc(nt,veg.outputs[0],rock,green)
+    sn=nt.nodes.new('ShaderNodeMapRange'); sn.inputs[1].default_value=1.02; sn.inputs[2].default_value=1.22; nt.links.new(alt,sn.inputs[0]); st=nt.nodes.new('ShaderNodeMapRange'); st.inputs[1].default_value=.55; st.inputs[2].default_value=.75; nt.links.new(up,st.inputs[0]); return mixc(nt,mathn(nt,'MULTIPLY',sn.outputs[0],st.outputs[0]),c,'#E8EDF2')
 def col2(nt):
     # far away the air itself has already taken most of its colour
     g=nt.nodes.new('ShaderNodeNewGeometry'); sep=nt.nodes.new('ShaderNodeSeparateXYZ'); nt.links.new(g.outputs['Normal'],sep.inputs[0]); pz=nt.nodes.new('ShaderNodeSeparateXYZ'); nt.links.new(g.outputs['Position'],pz.inputs[0]); n2=noise(nt,.006,8,.7); a=mathn(nt,'ADD',mathn(nt,'DIVIDE',pz.outputs[2],2600),mathn(nt,'MULTIPLY',mathn(nt,'SUBTRACT',n2,.5),.55)); st=mathn(nt,'ADD',sep.outputs[2],mathn(nt,'MULTIPLY',mathn(nt,'SUBTRACT',noise(nt,.02,6,.7),.5),.5))
@@ -23,7 +23,7 @@ def col2(nt):
 m=mat('mount',col,rough=.95)
 def f1(X,Y):
     X=X-.072*Y   # the peak a little left of the middle, the gap behind the person
-    z=samp(h,.5+X/13500,.10+(Y-5200)/11800); a=X/Y; env=.50+.78*np.exp(-((a+.175)/.085)**2)+.50*np.exp(-((a+.055)/.095)**2)+.30*np.exp(-((a+.30)/.12)**2)+.55*np.exp(-((a-.27)/.13)**2)+.6*np.exp(-((a+.62)/.2)**2)+.5*np.exp(-((a-.68)/.14)**2)-.22*np.exp(-((a-.055)/.065)**2); up=np.clip((Y-5200)/900,0,1); z=z*env*1.02; return z*up+fine(X,Y)*np.clip(z/420,.10,1)*up-15
+    z=samp(h,.5+X/13500,.10+(Y-5200)/11800); a=X/Y; env=.52+.40*np.exp(-((a+.20)/.10)**2)+.16*np.exp(-((a+.04)/.09)**2)+.34*np.exp(-((a+.38)/.12)**2)+.42*np.exp(-((a-.30)/.13)**2)+.6*np.exp(-((a+.62)/.2)**2)+.5*np.exp(-((a-.68)/.14)**2)-.22*np.exp(-((a-.055)/.065)**2); up=np.clip((Y-5200)/900,0,1); z=z*env*1.02; return z*up*.86+fine(X,Y)*np.clip(z/520,.06,.62)*up-15
 # a higher range far behind, white with snow, seen over the low hills
 def f2(X,Y): a=X/Y; z=samp(h,(.18+X/30000)%1,.06+(Y-17000)/26000); env=.55+1.05*np.exp(-((a-.125)/.080)**2)+.75*np.exp(-((a-.30)/.07)**2)+.55*np.exp(-((a+.02)/.05)**2)+.6*np.exp(-((a-.55)/.2)**2)+.5*np.exp(-((a+.6)/.2)**2); up=np.clip((Y-17000)/2500,0,1); return z*env*2.45*up+fine(X,Y,.55)*2.2*np.clip(z/500,.1,1)*up-60
 n=(900,560) if q else (1500,1050) if ph else (1900,900)

@@ -916,8 +916,10 @@ async function send({ retryNotes = false, quiet = false, tries = 0 } = {}) {
         onText: x => S.note(st, ar ? `يكتب… ${x.length} حرفًا` : `writing… ${x.length} characters`) });
     } else {
       st = S.start(ar ? 'يكتب' : 'Writing');
-      r = await patient(st, () => J.callServer({ system: sys, user, assistant: true, think, careful, claude: /محضر|minutes/i.test(t), maxTokens: /محضر|minutes|reformat|أعد صياغ|نسّق/i.test(t) ? 6000 : 3000, signal: AbortSignal.timeout(90000),
-        onText: x => { const live = partialReply(x); if (live && live !== pend.live) { pend.live = live; paintWork(pend); } } }));
+      // an AI that stumbles is no answer for him: nothing is said, and the other AI is asked below
+      const orOther = p => p.catch(e => { if (!['ai', 'ai_busy', 'ai_format', 'server', 'bad'].includes(e?.code)) throw e; console.warn('first AI:', e.message); return null; });
+      r = await patient(st, () => orOther(J.callServer({ system: sys, user, assistant: true, think, careful, claude: /محضر|minutes/i.test(t), maxTokens: /محضر|minutes|reformat|أعد صياغ|نسّق/i.test(t) ? 6000 : 3000, signal: AbortSignal.timeout(90000),
+        onText: x => { const live = partialReply(x); if (live && live !== pend.live) { pend.live = live; paintWork(pend); } } })));
     }
     let out = null;
     // a finished answer is read the forgiving way (a stray fence or word around the JSON is fine); a cut-off one is asked again
@@ -926,9 +928,13 @@ async function send({ retryNotes = false, quiet = false, tries = 0 } = {}) {
     if (!out && !att) {
       // cut off or not readable: one quiet second try, asking for a shorter answer
       S.note(st, ar ? 'محاولة ثانية…' : 'trying again…');
-      const r2 = await J.callServer({ system: sys + '\nKeep the reply short this time.', user, assistant: true, maxTokens: 3500, signal: AbortSignal.timeout(90000) }).catch(() => null);
-      out = readOut(r2);
-      if (r2) r = r2;
+      // "careful" chooses which AI is asked first: the second try goes to the one that has not failed, the third back to the first
+      for (const other of [!careful, careful]) {
+        const r2 = await patient(st, () => J.callServer({ system: sys + '\nKeep the reply short this time.', user, assistant: true, careful: other, maxTokens: 3500, signal: AbortSignal.timeout(90000) })).catch(e => { if (['signin', 'quota', 'offline'].includes(e?.code)) throw e; return null; });
+        out = readOut(r2); if (out && B.looping(out.reply)) out = null;
+        if (r2) r = r2;
+        if (out) break;
+      }
     }
     // the answer came in another language than his: the same answer again, in his
     if (out && !att && B.wrongLang(out.reply, t)) {
@@ -963,6 +969,7 @@ async function send({ retryNotes = false, quiet = false, tries = 0 } = {}) {
     if (typeof out?.reply !== 'string' || !out.reply.trim() || (out.actions != null && !Array.isArray(out.actions))) throw new Error('no json');
     if (deep && bestLesson && !/لم أجد|did not find/i.test(out.reply) && !out.reply.includes(bestLesson)) out.reply += (B.lang(t) === 'en' ? `\n\n(From your lesson: “${bestLesson}”)` : `\n\n(من درسك: «${bestLesson}»)`);
     const acts = B.wanted(out.actions, t).filter(action => typeof action?.do === 'string');
+    if (B.over(t) && !acts.some(a => a.do === 'end')) acts.push({ do: 'end', what: 'lessons' });
     const fin = B.finished(t, acts); if (fin) acts.push(fin);
     // minutes he asked for are kept in his notes, also when the AI forgets to
     if (B.minutes(t) && out.reply.length > 160 && !acts.some(a => a.do === 'note')) acts.push({ do: 'note', title: (/^\s*#*\s*\**([^\n*]{4,70})/.exec(out.reply)?.[1] || (B.lang(t) === 'en' ? 'Minutes' : 'محضر اجتماع')).trim(), text: out.reply });
@@ -970,6 +977,7 @@ async function send({ retryNotes = false, quiet = false, tries = 0 } = {}) {
     if (acts.length) {
       st = S.start(ar ? 'تحديث مهامك وعاداتك' : 'Updating your tasks and habits', ar ? `${acts.length} خطوة` : `${acts.length} step${acts.length > 1 ? 's' : ''}`);
       pend.done = await apply(acts);
+      out.reply = B.honest(out.reply, acts, pend.done, t);   // the words say what was really done, never more
       if (pend.done.length) S.ok(st, pend.done.join(' · ')); else S.fail(st, ar ? 'لم يُنفَّذ شيء (تاريخ أو معرّف غير صالح)' : 'nothing could be done (missing date or unknown item)');
     }
     // his own words said back to him instead of an answer: say what was done
@@ -980,7 +988,7 @@ async function send({ retryNotes = false, quiet = false, tries = 0 } = {}) {
     const webActs = acts.filter(a => (a.do === 'research' || a.do === 'watch') && a.q);
     if (webActs.length) setTimeout(() => runWeb(webActs, t), 50);
     const changes = acts.filter(a => a.do !== 'research' && a.do !== 'watch');
-    if (changes.length && pend.done && pend.done.length < changes.length) pend.text += '\n' + (ar ? `⚠ نُفّذ ${pend.done.length} من ${changes.length} تغييرات، ولم يُنفَّذ الباقي.` : `⚠ ${pend.done.length} of ${changes.length} changes were made; the rest were skipped or declined.`);
+    if (changes.length > 1 && pend.done && pend.done.length < changes.length && !pend.done.lines) pend.text += '\n' + (ar ? `⚠ نُفّذ ${pend.done.length} من ${changes.length} تغييرات، ولم يُنفَّذ الباقي.` : `⚠ ${pend.done.length} of ${changes.length} changes were made; the rest were skipped or declined.`);
     if (out.open && /^L/.test(out.open)) pend.open = out.open;
     // a question, when one is really needed, is part of the reply in plain words: no buttons to tap
     const q = String(typeof out.ask === 'string' ? out.ask : out.ask?.q || '').trim();
@@ -1005,15 +1013,18 @@ async function apply(actions) {
   // Hijri dates from the assistant ("h1448-06-15") → the exact Gregorian day
   const fixH = v => { const m = /^h(\d{4})-(\d{1,2})-(\d{1,2})$/i.exec(String(v || '').trim()); return m ? window.JundFeatures?.fromHijri?.(m[1], m[2], m[3]) || v : v; };
   for (const a of actions) for (const k of ['date', 'from', 'to']) if (a[k]) a[k] = fixH(a[k]);
-  const evs = cal.events(), done = [], A = AR_();
+  const evs = cal.events(), done = [], gone = [], A = AR_();
   const nice = (d, t) => new Date(d + 'T12:00').toLocaleDateString(A ? 'ar-SA-u-ca-gregory' : 'en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) + (t ? ' ' + t : '');
+  // "my classes are over": every weekly lesson goes, whatever the AI remembered to name (asked below, once)
+  actions = actions.flatMap(a => { if (a.do !== 'end') return [a]; const ids = Array.isArray(a.ids) && a.ids.length ? a.ids : null; return evs.filter(e => e.repeat === 'weekly' && !e.ext && (ids ? ids.includes(e.id) : e.type === 'class')).map(e => ({ do: 'delete', id: e.id })); });
+  actions = actions.filter((a, i) => a.do !== 'delete' || actions.findIndex(b => b.do === 'delete' && b.id === a.id) === i);
   // changes to things already in the calendar (move, delete) are asked ONCE, together, in Mustatar's own window
   const risky = actions.map(a => ({ a, e: a.id && evs.find(x => x.id === a.id) })).filter(x => x.e && (x.a.do === 'delete' || x.a.do === 'move'));
   if (risky.length) {
     const ok = await window.JundConfirm(A ? (risky.length === 1 ? 'أنفّذ هذا التغيير؟' : `أنفّذ هذه التغييرات (${risky.length})؟`) : (risky.length === 1 ? 'Make this change?' : `Make these ${risky.length} changes?`), {
       list: risky.map(({ a, e }) => a.do === 'delete' ? (A ? `حذف: ${e.title}${e.repeat === 'weekly' ? ' (كل أسبوع — نهائيًا)' : ''}` : `Delete: ${e.title}${e.repeat === 'weekly' ? ' (every week — for good)' : ''}`) : (A ? `نقل: ${e.title} ← ${nice(a.date, a.time)}` : `Move: ${e.title} → ${nice(a.date, a.time)}`)),
       yes: A ? 'نفّذ' : 'Do it', danger: risky.some(x => x.a.do === 'delete') });
-    if (!ok) actions = actions.filter(a => !risky.some(r => r.a === a));
+    if (!ok) { actions = actions.filter(a => !risky.some(r => r.a === a)); done.declined = true; }
   }
   const before = JSON.stringify(evs), offBefore = JSON.stringify(cal.daysOff?.() || []);
   for (const a of actions) {
@@ -1054,8 +1065,15 @@ async function apply(actions) {
     } else if (a.do === 'youtube' && /youtu\.?be/.test(a.url || '')) {
       setTimeout(() => J.startYouTube(a.url), 600); done.push('Started: transcribing the YouTube link');
     } else if (e && a.do === 'delete') {
-      evs.splice(evs.indexOf(e), 1); done.push(`Deleted: ${e.title}`);
+      evs.splice(evs.indexOf(e), 1); gone.push(e);
     }
+  }
+  if (gone.length) {
+    done.gone = gone.length; const names = [...new Set(gone.map(e => e.title))], weekly = gone.every(e => e.repeat === 'weekly' && e.type === 'class');
+    done.push((A ? (weekly && gone.length > 1 ? `حُذفت الدروس الأسبوعية (${gone.length}): ` : 'حُذف: ') : (weekly && gone.length > 1 ? `Weekly lessons removed (${gone.length}): ` : 'Deleted: ')) + names.slice(0, 5).join(A ? '، ' : ', ') + (names.length > 5 ? (A ? ` و${names.length - 5} غيرها` : ` and ${names.length - 5} more`) : ''));
+    if (gone.length > 1) done.lines = true;
+    // a holiday that only hid those lessons has nothing left to hide
+    if (weekly && !evs.some(e => e.repeat === 'weekly' && ['class', 'meeting'].includes(e.type || 'task'))) store.set('daysOff', (cal.daysOff?.() || []).filter(o => o.to < cal.today()));
   }
   if (done.length) {
     cal.merge([]);  // saves and redraws

@@ -723,6 +723,13 @@ async function readStream(res, onText) {
         const retry = details.find(detail => typeof detail.retryDelay === 'string');
         if (Number(ev.error.code) === 429) throw aiRetryError('rate', Math.ceil(Number.parseFloat(retry?.retryDelay) || 0));
         if (Number(ev.error.code) >= 500) throw aiRetryError('ai_busy');
+        // Groq checks the shape of the answer itself and, when a comma is wrong, sends an error in the place of the end
+        // (json_validate_failed): what was written is handed over as "not finished", so it is read if it can be, or asked again
+        if (/json_validate|failed to (?:generate|validate) json/i.test(`${ev.error.code} ${ev.error.message}`)) {
+          const wrote = String(ev.error.failed_generation || ''), best = wrote.length > text.length ? wrote : text;
+          let whole = false; try { whole = !!JSON.parse(best); } catch {}
+          return { text: best, usd: 0, stop: whole ? 'STOP' : 'incomplete' };
+        }
         throw Object.assign(new Error('The AI could not finish this response.'), { code: 'ai' });
       }
       if (ev.choices || ev.response != null) {   // the AI's own stream (Cloudflare and Groq): only the answer, never its thinking

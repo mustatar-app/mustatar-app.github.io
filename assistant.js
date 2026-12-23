@@ -871,7 +871,7 @@ async function send({ retryNotes = false, quiet = false, tries = 0 } = {}) {
     const deep = /^(from my notes|ask my notes|من ملاحظاتي)/i.test(t), fatwa = !att && !!S_?.own(t);
     const tiny = t.length < 24 && /^[\s\p{P}]*(?:ok(?:ay)?|thanks?|thank you|yes|no|طيب|تمام|شكرا?ً?|جزاك الله خيرا?ً?|حسنا?ً?|نعم|لا|أوكي|اوكي|زين|ممتاز)[\s\p{P}]*$/iu.test(t);
     // (a chat about notes he picked is answered from those notes)
-    const religion = !att && !deep && !tiny && !scope.length && !!S_ && (S_.islamic(t) || (t.length < 60 && S_.islamic(lastSaid) && /^(و|طيب|ثم|لماذا|كيف|ما|هل|why|how|and|what|explain|اشرح|زد|أكثر|more)/i.test(t)));
+    const religion = !att && !deep && !tiny && !scope.length && !!S_ && (S_.islamic(t) || (t.length < 60 && !S_.daily(t) && S_.islamic(lastSaid) && /^(و|طيب|ثم|لماذا|كيف|ما|هل|why|how|and|what|explain|اشرح|زد|أكثر|more)/i.test(t)));
     const sys = B.system(t, { before: lastSaid, religion, fatwa, deep });
     const ctx = await context(t, { religion });
     const nNotes = (await J.allLessons()).length, nCal = (window.JundCal?.events() || []).length;
@@ -894,6 +894,17 @@ async function send({ retryNotes = false, quiet = false, tries = 0 } = {}) {
     const think = !tiny && t.split(/\s+/).length > 3;
     // words that must be right (the religion, a letter, a translation, minutes): the AI with the better Arabic goes first
     const careful = !tiny && !fatwa && (religion || B.writing(t) || B.feeling(t));
+    // the free AI is full for a few seconds: he sees how long, and it goes on by itself (twice at most); a longer wait is said plainly
+    const patient = async (step, run) => {
+      for (let i = 0; ; i++) {
+        try { return await run(); } catch (e) {
+          const wait = Math.ceil(e?.retryAfter || 0) || 15;
+          if (e?.code !== 'rate' || i > 1 || wait > 60) throw e;
+          for (let s = wait; s > 0; s--) { S.note(step, ar ? `الذكاء مشغول لحظة، أكمل وحدي بعد ${s.toLocaleString('ar-EG')} ث` : `The AI is busy for a moment; carrying on in ${s} s`); await new Promise(z => setTimeout(z, 1000)); }
+          S.note(step, '');
+        }
+      }
+    };
     let r;
     // asked for nothing else than a ruling on his own case, or to complete a verse: our own words, no AI at all
     const said = (fatwa && S_.islamic(t) && S_.CASE[B.lang(t)]) || (!att && await S_?.complete(t).catch(() => '')) || '';
@@ -905,8 +916,8 @@ async function send({ retryNotes = false, quiet = false, tries = 0 } = {}) {
         onText: x => S.note(st, ar ? `يكتب… ${x.length} حرفًا` : `writing… ${x.length} characters`) });
     } else {
       st = S.start(ar ? 'يكتب' : 'Writing');
-      r = await J.callServer({ system: sys, user, assistant: true, think, careful, claude: /محضر|minutes/i.test(t), maxTokens: /محضر|minutes|reformat|أعد صياغ|نسّق/i.test(t) ? 6000 : 3000, signal: AbortSignal.timeout(90000),
-        onText: x => { const live = partialReply(x); if (live && live !== pend.live) { pend.live = live; paintWork(pend); } } });
+      r = await patient(st, () => J.callServer({ system: sys, user, assistant: true, think, careful, claude: /محضر|minutes/i.test(t), maxTokens: /محضر|minutes|reformat|أعد صياغ|نسّق/i.test(t) ? 6000 : 3000, signal: AbortSignal.timeout(90000),
+        onText: x => { const live = partialReply(x); if (live && live !== pend.live) { pend.live = live; paintWork(pend); } } }));
     }
     let out = null;
     // a finished answer is read the forgiving way (a stray fence or word around the JSON is fine); a cut-off one is asked again

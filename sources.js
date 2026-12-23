@@ -121,7 +121,9 @@ const PHRASES = 'قيام الليل|ليلة القدر|واجب شرع|بر ا
 const CUE = new RegExp(`🕋|ﷺ|${PRE}(?:${WORDS_})${END}|(?:^|[^\\p{L}\\p{M}])[وف]?(?:${PHRASES})`, 'u');
 const CUE_EN = /\b(?:islam|islamic|muslims?|qur['’]?an|koran|hadith|sunnah|allah|prophet|(?<!my )god|halal|haram|fatwa|ruling on|salah|salat|pray(?:er|ers|ing)? (?:in islam|five|times a day)|wudu|zakat|ramadan fast|(?<!intermittent )fasting|hajj|umrah|tawbah|repent(?:ance)?|dua|dhikr|surah|ayah|taqwa|zuhd|khushu|backbit\w*|muhasaba|tazkiyah|tawakkul|jannah|hereafter|shirk|tawhid|aqeedah|fiqh|divorced? (?:my|her)|talaq)\b/i;
 const DOING = /\b(?:remind|add|move|delete|timer|schedule|calendar|translate|summari[sz]e|minutes|e-?mail|what time is|when is my)\b|ذك[ّ]?رني|أضف|اضف|احذف|انقل|مؤقت|موعد|عندي (?:اختبار|درس|موعد|اجتماع)|(?:متى|كم) .*(?:درس|محاضرة|اختبار)|درس ال|ترجم|لخ[ّ]?ص|قس[ّ]?م|محضر|إيميل|ايميل|من ملاحظاتي|from my notes|كم باقي|how many days|جدول|شغ[ّ]?ل|هدفي/i;
-const islamic = q => { const t = String(q).replace(/(?:و?عليكم )?السلام(?: عليكم)?(?: ورحمة الله)?(?: وبركاته)?|[إا]ن شاء الله|ما شاء الله|بإذن الله|جزا(?:ك|كم) الله[^\s]*(?: خيرا?ً?)?/g, ' '); return /🕋/.test(t) || ((CUE.test(t) || CUE_EN.test(t)) && !DOING.test(t)); };
+// about his own day (calendar, tasks), not a question that goes on from a religious one
+const daily = q => DOING.test(q) || /(?:^|\s)[وف]?عندي(?:\s|$|؟)|جدولي|يومي\b|دروسي|مواعيدي|\b(?:do i have|my (?:day|week|lessons?|tasks?|classes|notes))\b/i.test(String(q));
+const islamic = q => { const t = String(q).replace(/(?:و?عليكم )?السلام(?: عليكم)?(?: ورحمة الله)?(?: وبركاته)?|[إا]ن شاء الله|ما شاء الله|بإذن الله|جزا(?:ك|كم) الله[^\s]*(?: خيرا?ً?)?/g, ' '); return window.JundSources?.asked === String(q).trim() || /🕋/.test(t) || ((CUE.test(t) || CUE_EN.test(t)) && !DOING.test(t)); };
 // a ruling on his own life: never given by an AI
 const personal = q => /(?:طلق|طالق|الطلاق|حلفت|حلفي|يمين|نذرت|كفارة|ميراث|ورثة|تركة|قرض|ربا|أكلت|افطرت|أفطرت|جامعت|زوجتي|زوجي|طليق)/.test(q) && /(?:قلت|عليّ|علي|هل|أنا|انا|زوجتي|زوجي|لي\s|عندي|ماذا أفعل|وش اسوي|يجوز لي|حلفت|نذرت)/.test(q)
   || /\b(?:divorc|talaq|oath|swore|inherit|interest|loan|riba|broke my fast)/i.test(q) && /\b(?:I|my|me)\b/.test(q);
@@ -225,5 +227,5 @@ async function complete(q) {
   const en = !/[\u0621-\u064A]{3}.*[\u0621-\u064A]{3}/.test(t.replace(t.slice(r.from, r.to), '')), body = await fill(all.map(x => `[[${x.s}:${x.a}]]`).join('\n'), en ? 'en' : 'ar');
   return (en ? (all.length > 1 ? 'These words come in more than one verse:' : 'The verse is:') : (all.length > 1 ? 'وردت هذه الكلمات في أكثر من آية:' : 'الآية كاملة:')) + '\n' + body;
 }
-window.JundSources = { complete, own, CASE, load, runs, find, findHadith, findVerses, forAI, islamic, personal, fill, audit, drop, verse, hadith, plain };
+window.JundSources = { daily, complete, own, CASE, load, runs, find, findHadith, findVerses, forAI, islamic, personal, fill, audit, drop, verse, hadith, plain };
 })();

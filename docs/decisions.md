@@ -5,7 +5,7 @@ Newest first. One line each: date, what, why.
 | Date | Decision | Why |
 |---|---|---|
 | 2026-12-23 | Self-accounting (muhasaba) is answered with a verse and practical steps for tonight, in the order Ibn al-Qayyim gives (Ighathat al-Lahfan 1/140) | The owner wants tazkiyah, zuhd and muhasaba at the heart of the app |
-| 2026-12-23 | Every hadith was compared word by word with al-Bukhari and Muslim; 154 misprints of the digital copy were corrected (one stood in the shahada) and 5 mixed-up texts left out. The correction runs with every rebuild and a test guards it | The words of the Prophet ﷺ must be right to the letter |
+| 2026-12-23 | Every hadith was compared word by word with al-Bukhari and Muslim; 154 texts of the digital copy were corrected: about 75 had wrong, missing or stuck letters (one in the shahada), the rest quotation marks, and 5 mixed-up texts left out. The correction runs with every rebuild and a test guards it | The words of the Prophet ﷺ must be right to the letter |
 | 2026-12-23 | A question about a person's own case (divorce, oath, inheritance, loan) is answered with our own fixed words, in Arabic and English, and no AI is asked | An AI must never have the chance to give a ruling there; the words send the person to the official fatwa body and say what to do until then |
 | 2026-12-23 | One family of thin line icons in the worship pages, the countdowns and the lesson's tools; no coloured emoji pictures there | The owner: no crescents, mosques or beads as decoration, and a calmer look |
 | 2026-12-23 | "My plan" inside the Plan tab is called "Goals and habits" / «أهدافي وعاداتي» | Two things had the same name |

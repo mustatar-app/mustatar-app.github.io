@@ -1,10 +1,1 @@
-heart
-tarawih
-muhasaba
-zuhd
-backbite
-anger
-sad
-friend
-sky
-minutes
+heart,tarawih,muhasaba,zuhd,backbite,anger,sad,friend,sky,minutes

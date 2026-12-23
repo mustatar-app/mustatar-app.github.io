@@ -84,6 +84,10 @@ function settingsCard() {
   $('#fb-owner', c).onclick = () => owner();
 }
 
+/* ---------- one answer of the assistant, reported by the person (👎 → Report this answer) ---------- */
+const answer = ({ said = '', reply = '', why = '', note = '' }) => send({ ...base('feedback'), msg: 'answer',
+  text: `ASKED: ${String(said).slice(0, 1200)}\n\nANSWER: ${String(reply).slice(0, 2600)}${why || note ? `\n\nWHAT WAS WRONG: ${[why, note].filter(Boolean).join(' — ').slice(0, 500)}` : ''}` });
+
 /* ---------- owner view ---------- */
 async function owner() {
   let code = store.get('ownerCode', '');
@@ -118,7 +122,7 @@ async function owner() {
     ${meterHtml(meterData)}
     <button type="button" class="primary small ow-copy">${L('Copy everything for Claude to review', 'انسخ الكل ليراجعه Claude')}</button>
     <h3>${L('Messages from people', 'رسائل الناس')}</h3>
-    ${fbs.map(x => `<div class="ow-item"><div class="ow-meta">${esc(x.n || x.a)} · ${esc({ problem: L('Problem', 'مشكلة'), idea: L('Idea', 'فكرة'), missing: L('Missing', 'ناقص') }[x.m] || x.m)} · ${when(x.t)}</div><div dir="auto">${esc(x.full?.text || x.m)}</div></div>`).join('') || `<p class="muted">${L('None yet.', 'لا شيء بعد.')}</p>`}
+    ${fbs.map(x => `<div class="ow-item"><div class="ow-meta">${esc(x.n || x.a)} · ${esc({ problem: L('Problem', 'مشكلة'), idea: L('Idea', 'فكرة'), missing: L('Missing', 'ناقص'), answer: L('⚑ Reported answer', '⚑ بلاغ عن رد') }[x.m] || x.m)} · ${when(x.t)}</div><div dir="auto">${esc(x.full?.text || x.m)}</div></div>`).join('') || `<p class="muted">${L('None yet.', 'لا شيء بعد.')}</p>`}
     <h3>${L('Problems (most common first)', 'المشاكل (الأكثر تكرارًا أولًا)')}</h3>
     ${gl.map(g => `<div class="ow-item"><div class="ow-meta">×${g.n} · ${esc([...g.who].join(', '))} · ${esc(g.p)} · ${when(g.last)}</div><div dir="auto">${esc(g.m)}</div></div>`).join('') || `<p class="muted">${L('No problems reported.', 'لا مشاكل.')}</p>`}
     <h3>${L('Most used (last 30 days)', 'الأكثر استخدامًا (آخر ٣٠ يومًا)')}</h3>
@@ -176,6 +180,6 @@ function meterHtml(m) {
     <table class="ow-table"><tr><th>${L('Day', 'اليوم')}</th><th>${L('Hearing G+C', 'تفريغ G+C')}</th><th>${L('Writing C+G', 'كتابة C+G')}</th><th>${L('CF units', 'وحدات CF')}</th><th>${L('Groq min', 'دقائق Groq')}</th></tr>${rows}</table>`;
 }
 
-window.JundReport = { problem, event, count, owner };
+window.JundReport = { problem, event, count, owner, answer };
 settingsCard();
 })();

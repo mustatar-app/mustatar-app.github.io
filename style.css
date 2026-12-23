@@ -2290,6 +2290,9 @@ body.sr-open { overflow: hidden; }
 .as-fb .as-fb-c { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
 .as-fb .chip-b.on { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 .as-fb textarea { width: 100%; box-sizing: border-box; }
+.as-fb .as-fb-r { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.as-fb .as-fb-r button { background: none; border: 0; padding: 8px 0; min-height: 40px; color: var(--danger); font: inherit; font-weight: 600; cursor: pointer; }
+.as-fb .as-fb-r small { display: block; color: var(--ink-2); font-size: .82rem; line-height: 1.5; }
 
 /* Glass theme: a soft coloured backdrop, and every card is frosted glass over it */
 :root[data-glass="own"] body { background:

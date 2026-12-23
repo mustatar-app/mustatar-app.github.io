@@ -4,6 +4,8 @@ Newest first. One line each: date, what, why.
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-23 | "My classes are over, remove them": all weekly lessons leave the timetable for good (asked once in our window, with Undo). Days off only hide them. The assistant's words are checked against what was really done | The owner was told that his lessons were removed when they were only hidden until 6 January |
+| 2026-12-23 | When one free AI stumbles, the other is asked by itself (up to three tries); the person sees an error only when all fail | The owner sent the same message three times and got only "could not finish" |
 | 2026-12-23 | Self-accounting (muhasaba) is answered with a verse and practical steps for tonight, in the order Ibn al-Qayyim gives (Ighathat al-Lahfan 1/140) | The owner wants tazkiyah, zuhd and muhasaba at the heart of the app |
 | 2026-12-23 | Every hadith was compared word by word with al-Bukhari and Muslim; 154 texts of the digital copy were corrected: about 75 had wrong, missing or stuck letters (one in the shahada), the rest quotation marks, and 5 mixed-up texts left out. The correction runs with every rebuild and a test guards it | The words of the Prophet ﷺ must be right to the letter |
 | 2026-12-23 | A question about a person's own case (divorce, oath, inheritance, loan) is answered with our own fixed words, in Arabic and English, and no AI is asked | An AI must never have the chance to give a ruling there; the words send the person to the official fatwa body and say what to do until then |

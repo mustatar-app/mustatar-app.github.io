@@ -52,6 +52,7 @@ ACTIONS (use only ids that appear below)
 {"do":"goal","title":"","why":"","due":"","area":"faith|knowledge|health|family|work|money|self","target":0,"unit":""} — something he says he wants to achieve
 {"do":"research","q":"the full question with his details"} — the web: prices, offers, flights, news, opening hours, anything that changes. Say what you are looking up, never a price from memory
 {"do":"off","from":"","to":"","title":""} — days without lessons (holiday, travel, «ما أبغى دروس»): ONE action from the first day to the last, also for days on which nothing stands yet ("three days from Monday" = Monday to Wednesday) · {"do":"skip","id":"id of the lesson","date":""} — only when he names one lesson on one day; away for more than one day is always "off"
+{"do":"end","what":"lessons"} — his classes are OVER (the term finished, he is done with them, «انتهت الدروس»): all weekly lessons leave the timetable for good. Never "off" for this: "off" only hides them for some days and they come back. One lesson that is over: "delete" with its id
 {"do":"sky","weather":"auto|dawn|day|sunset|night|rain|storm|mist|snow","sound":true} — the weather behind the app («شغّل المطر», "make it night")`;
 
 /* ---------- a page for each kind of request, added only when it is needed ---------- */
@@ -136,13 +137,37 @@ function tidy(reply) {
 // what the message does not ask for is not done: a note only when he says to save, whatever the AI proposes
 const SAVES = /احفظ|سج[ّ]?ل|دو[ّ]?ن|ملاحظ|مذك[ّ]?ر|قائمة|لستة|محضر|اكتب(?:ها|ه) (?:في|عندك)|\b(?:note|notes|save|write (?:it|this|that) down|checklist|list|minutes|jot)\b/i;
 const FOREVER = /نهائي|للأبد|دائم|لم أعد|ما عاد|انتهى الدرس|احذف (?:درس|الدرس|مادة)|\b(?:forever|for good|permanently|no longer|drop|every week|all of them|delete the)\b/i;
+// a day or a stretch of days in his words: then lessons are only put aside for it
+const SOMEDAY = /\b(?:today|tonight|tomorrow|(?:this|next|coming) (?:week|month|sunday|monday|tuesday|wednesday|thursday|friday|saturday)|weekend|until|till|sundays?|mondays?|tuesdays?|wednesdays?|thursdays?|fridays?|saturdays?|holidays?|vacation|break|travel\w*|days?)\b|اليوم|الليلة|بكر[ةه]|غد[اً]|[أا]سبوع|حتى|[إا]لى|لين|إجاز[ةه]|اجاز[ةه]|عطل[ةه]|سفر|مسافر|[أا]يام|يوم/i;
+const LESSON = '(?:class(?:es)?|lessons?|courses?|lectures?)', PERIOD = '(?:semester|term|school year|academic year)';
+const ENDED = new RegExp(`\\b(?:${LESSON}|${PERIOD})\\b[^.!?\\n]{0,30}\\b(?:over|finished|ended|completed?|done)\\b|\\b(?:done|finished|through) with\\b[^.!?\\n]{0,30}\\b(?:${LESSON}|${PERIOD}|it|them)\\b|\\bno (?:more|longer)\\b[^.!?\\n]{0,20}\\b${LESSON}\\b|(?:انته[تى]|خ?لص(?:ت|نا)?|[أا]نهيت|انتهيت من|انتهينا)[^.؟!\\n]{0,24}(?:الدروس|دروسي|درس|الدراس[ةه]|الفصل|الترم|المحاضرات|محاضراتي|الدوام)|(?:الدروس|دروسي|المحاضرات|محاضراتي|الفصل|الترم)[^.؟!\\n]{0,24}(?:انته[تى]|خلص(?:ت)?)`, 'i');
+const REMOVE = /\b(?:remove|delete|clear|erase|get rid of|take (?:them|it|those|all)\b[^.]{0,12}\b(?:off|out|away))\b|احذف|حذف|امسح|مسح|شيل|[أا]زل|إزال[ةه]/i;
+const EVERY = new RegExp(`\\b(?:all|my|the|these|those|every)(?:\\s+(?:all|my|the|of|these|those|weekly|recurring|remaining|regular|other))*\\s+${LESSON}\\b|\\b${PERIOD}\\b|\\b(?:clear|empty)\\b[^.!?\\n]{0,12}\\b(?:timetable|schedule)\\b|الدروس|دروسي|المحاضرات|محاضراتي|الفصل|الترم`, 'i');
+// "my classes are over, take them out of the timetable": all of them, for good. When he names one of them, only that one is meant
+const over = q => {
+  const t = String(q); if (!(ENDED.test(t) && REMOVE.test(t) && EVERY.test(t)) || SOMEDAY.test(t) || /[؟?]\s*$/.test(t)) return false;
+  const low = t.toLowerCase(), common = /^(?:ال)?(?:درس|دروس|محاضرة|محاضرات|مادة|حصة|جدول|كل)$|^(?:the|and|for|with|lessons?|class(?:es)?|courses?|lectures?|all|now|you|can|them|from|weekly)$/;
+  return !(window.JundCal?.events?.() || []).some(e => e.repeat === 'weekly' && String(e.title).toLowerCase().replace(/[^\p{L}\d ]/gu, ' ').split(/\s+/).some(w => w.length > 2 && !common.test(w) && new RegExp(`(?:^|[^\\p{L}])(?:و|ب|ل)?${w}(?![\\p{L}])`, 'u').test(low)));
+};
 const wanted = (acts, said) => (Array.isArray(acts) ? acts : []).filter(a => a?.do !== 'note' || SAVES.test(String(said))).map(a => {
+  if (over(said) && (a?.do === 'off' || a?.do === 'skip')) return { do: 'end', what: 'lessons' };
+  if (a?.do === 'end' && SOMEDAY.test(String(said)) && !ENDED.test(String(said))) return null;   // for some days only: never the end of them
   // "cancel my lessons on those days" is never the end of a weekly lesson: that one day is skipped, the lesson stays
-  if (a?.do !== 'delete' || FOREVER.test(String(said))) return a;
+  if (a?.do !== 'delete' || FOREVER.test(String(said)) || (!SOMEDAY.test(String(said)) && (REMOVE.test(String(said)) || ENDED.test(String(said))))) return a;
   const cal = window.JundCal, e = cal?.events?.().find(x => x.id === a.id); if (e?.repeat !== 'weekly') return a;
   let d = cal.today(); for (let i = 0; i < 8; i++, d = cal.addDays(d, 1)) if (cal.on(d).some(x => x.id === e.id)) return { do: 'skip', id: e.id, date: /^\d{4}-\d\d-\d\d$/.test(a.date || '') ? a.date : d };
   return a;
-});
+}).filter((a, i, l) => a && (a.do !== 'end' || l.findIndex(x => x?.do === 'end') === i));
+// the words may not claim more than what was done: "I removed your lessons" when they are only hidden, or when he said no
+const GONE = /\b(?:remov|delet|clear|eras)(?:ed|ing)\b|حذف(?:ت|نا)|حُذف|[أا]زل(?:ت|نا)|أ?زيل|مسح(?:ت|نا)/i;
+function honest(reply, acts, done, q) {
+  const l = lang(q) || (window.ZadLang === 'ar' ? 'ar' : 'en'), ar = l === 'ar', has = k => (acts || []).some(a => a.do === k), said = GONE.test(String(reply || '')); if (!['ar', 'en'].includes(l)) return reply;
+  if (done?.declined && !done.gone) return ar ? 'لم أحذف شيئًا؛ كل شيء باقٍ كما كان.' : 'I changed nothing; everything stands as it was.';
+  const off = (acts || []).find(a => a.do === 'off');
+  if (said && off && !done?.gone && !has('skip')) { const cal = window.JundCal, back = cal?.addDays?.(off.to || off.from || off.date, 1), day = d => new Date(d + 'T12:00').toLocaleDateString(ar ? 'ar-SA-u-ca-gregory' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long' }); return ar ? `أخفيتُ دروسك في هذه الأيام فقط، وتعود يوم ${day(back)}. إن كانت قد انتهت فقل: احذف دروسي نهائيًا.` : `I have hidden your lessons for these days only; they come back on ${day(back)}. If they are over, say: remove my lessons for good.`; }
+  if (done?.gone && has('end') && !said) return ar ? 'حذفتُ دروسك الأسبوعية من الجدول.' : 'Your weekly lessons are out of the timetable.';
+  return reply;
+}
 // a weaker AI can fall into saying the same words over and over
 const looping = r => { const w = String(r || '').split(/\s+/).filter(Boolean), c = {}; for (let i = 0; i + 4 <= w.length; i++) { const k = w.slice(i, i + 4).join(' '); if ((c[k] = (c[k] || 0) + 1) > 4) return true; } return false; };
 const say = l => ({ ar: 'Arabic', en: 'English', ul: 'Roman Urdu', ur: 'Urdu', hi: 'Hindi', bn: 'Bengali', tr: 'Turkish', fa: 'Persian' })[l] || '';
@@ -176,5 +201,5 @@ function finished(q, acts) {
   const t = window.JundCal?.today?.() || '', open = (window.JundCal?.events?.() || []).filter(e => !e.done && !e.ext && e.repeat !== 'weekly' && e.date && e.date <= t).map(e => { const x = w(e.title); return { e, n: x.filter(y => said.has(y)).length / (x.length || 1) }; }).filter(x => x.n >= .6).sort((a, b) => b.n - a.n);
   return open.length && !(open[1] && open[1].n === open[0].n) ? { do: 'done', id: open[0].e.id } : null;
 }
-window.JundBrain = { looping, finished, undone, strangeTimes, dayQuestion, system, days, prayers, lang, tidy, wanted, say, writing, feeling, minutes, wrongLang };
+window.JundBrain = { over, honest, looping, finished, undone, strangeTimes, dayQuestion, system, days, prayers, lang, tidy, wanted, say, writing, feeling, minutes, wrongLang };
 })();

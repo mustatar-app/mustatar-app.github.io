@@ -1,1 +1,1 @@
-orders-ar,orders-ar2,orders-en,orders-en2,notes,over,asr,today,letter
+orders-ar,orders-ar2,orders-en2,nolesson,nolesson-en,notes,notin,week

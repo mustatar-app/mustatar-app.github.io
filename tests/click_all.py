@@ -2,7 +2,7 @@
 The AI server is faked, so this checks the app itself, not the AI. Buttons that delete, sign out or leave the app are skipped.
   python3 -m http.server 8765 &   then   python3 tests/click_all.py [http://localhost:8765/]
 """
-import asyncio, json, re, sys
+import time, asyncio, json, re, sys
 from playwright.async_api import async_playwright
 
 BASE = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8765/"
@@ -101,12 +101,18 @@ async def run(p, lang):
     for k in ["attach", "rec", "up", "scan", "link", "note", "list", "voice", "task", "habit", "alarm", "timer", "count", "focus", "lock", "studio"]:
         await reset("assistant")
         before = len(errs)
-        await pg.evaluate("document.querySelector('#as-att').click()"); await pg.wait_for_timeout(300)
+        await pg.evaluate("document.querySelector('#as-att').click()")
+        t0 = time.monotonic()   # wait until the sheet is really up (a busy test machine can stop drawing for some seconds)
+        try: await pg.wait_for_selector(".px.in", timeout=10000)
+        except Exception: pass
+        await pg.wait_for_timeout(300)
+        if time.monotonic() - t0 > 2: print(f"  (slow: the ＋ sheet took {time.monotonic() - t0:.1f} s to open before '{k}')", flush=True)
         await pg.evaluate("document.querySelector('.px-more') && (document.querySelector('.px-more').open = true)")
         try:
             await pg.locator(f'.px [data-k="{k}"]').click(timeout=3000); await pg.wait_for_timeout(500); clicked += 1
         except Exception as e:
             problems.append(f"{lang} ＋ sheet: '{k}' could not be clicked ({str(e).splitlines()[0][:90]})")
+            print("  PROBLEM", problems[-1], '|', str(e)[-700:].replace(chr(10), ' '), '|', await pg.evaluate("JSON.stringify([...document.querySelectorAll('.px, dialog[open], .wl')].map(x => [x.className, x.hidden, Math.round(x.getBoundingClientRect().top)])) + ' on ' + document.body.dataset.screen"), flush=True)
         if len(errs) > before: problems.append(f"{lang} ＋ sheet: '{k}' → {errs[before][:200]}")
         await pg.evaluate("window.JundRecorder?.cancel?.(); window.JundRecorder?.stop?.()")
     await b.close()

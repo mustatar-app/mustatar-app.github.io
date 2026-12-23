@@ -6,11 +6,14 @@ from playwright.async_api import async_playwright
 BASE = sys.argv[1] if len(sys.argv) > 1 else 'http://localhost:8765/'
 fails = []
 def check(ok, w): print(("PASS " if ok else "FAIL ") + w); (None if ok else fails.append(w))
-TIMES = "JundFeatures.timesFor = () => ({ Fajr: '00:00', Dhuhr: '23:58', Asr: '23:59', Maghrib: '23:59', Isha: '23:59' }); 1"   # a whole-day morning, so the test passes at any hour
+TIMES = "JundFeatures.timesFor = () => ({ Fajr: '05:10', Dhuhr: '12:10', Asr: '15:20', Maghrib: '17:45', Isha: '19:15' }); 1"
+# the phone's clock starts at 9 in the morning, whatever the hour of this machine (a run at 23:59 used to fail)
+NINE = "(()=>{const R=Date,b=new R();const off=+(sessionStorage.off??=new R(b.getFullYear(),b.getMonth(),b.getDate(),9,0).getTime()-R.now());window.Date=class extends R{constructor(...a){a.length?super(...a):super(R.now()+off)}static now(){return R.now()+off}}})()"
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(args=["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"])
         c = await b.new_context(service_workers="block", permissions=["microphone"], viewport={"width": 412, "height": 900})
+        await c.add_init_script(NINE)
         await c.add_init_script("if (!sessionStorage.x) { sessionStorage.x = 1; localStorage.clear(); localStorage.setItem('jn_uiLang', JSON.stringify('ar')); localStorage.setItem('jn_welcomed','true'); localStorage.setItem('jn_opened','true'); localStorage.setItem('jn_homeV','3'); localStorage.setItem('jn_homeShow', JSON.stringify({adhkar:true})); localStorage.setItem('jn_adhkarView', JSON.stringify('list')); }")
         pg = await c.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
         await pg.goto(BASE); await pg.wait_for_timeout(1500)

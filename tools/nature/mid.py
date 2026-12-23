@@ -1,7 +1,7 @@
 from trees import *
 q='-q' in sys.argv; ph='phone' in sys.argv; s=fresh(); W,H=camera(-(.46 if ph else .86),(.46 if ph else .86),.17,.010,px=600 if q else 2000 if ph else PX,z=2)
 h=field('hill.f32',800)
-def shore(a): return 640+150*np.sin(a*5.1+.6)+90*np.sin(a*11.3+2)+38*np.sin(a*27+1)+14*np.sin(a*61)-260*np.exp(-((a+.30)/.10)**2)-150*np.exp(-((a-.36)/.10)**2)
+def shore(a): return 640+150*np.sin(a*5.1+.6)+90*np.sin(a*11.3+2)+38*np.sin(a*27+1)+14*np.sin(a*61)-250*np.exp(-((a+.215)/.075)**2)-120*np.exp(-((a+.42)/.12)**2)-150*np.exp(-((a-.36)/.10)**2)
 def fz(X,Y):
     a=X/Y; d=Y-shore(a); env=.26+.55*np.exp(-((a+.36)/.15)**2)+.34*np.exp(-((a-.34)/.13)**2)+.30*np.exp(-((a+.75)/.2)**2)-.16*np.exp(-((a-.03)/.12)**2)
     g=samp(h,.5+X/4200,.08+(Y-150)/4600); up=np.clip(d/420,0,1); up=up*up*(3-2*up); return -1.5+np.clip(d/30,-1,1)*2.0+up*(g*.34*env+22*env)
@@ -14,7 +14,7 @@ r=np.random.default_rng(3); N=60000 if q else 90000; a=r.uniform(-.88,.88,N); yy
 from numpy import sin as S
 clump=.5+.5*S(x*.021+1.3*S(yy*.013))*S(yy*.017+1.7*S(x*.011)); clear=.5+.5*S(x*.0063+2.1)*S(yy*.0071+.4)
 keep=(z>.9)&(d>4)&(r.random(N)<np.clip(.10+1.05*clump*clear+.22*(d>200),0,1)); x,yy,z,d=x[keep],yy[keep],z[keep],d[keep]; m=len(x); print('trees',m)
-which=np.where(r.random(m)<np.clip(.20-.0002*d,.05,.3),5+r.integers(0,3,m),r.integers(0,5,m)); ht=np.where(which>=5,r.uniform(7,13,m),r.gamma(9,1.75,m).clip(6,27)); 
+which=np.where(r.random(m)<np.clip(.26-.0002*d,.07,.3),5+r.integers(0,3,m),r.integers(0,5,m)); ht=np.where(which>=5,r.uniform(7,13,m),r.gamma(8,2.15,m).clip(5,31)); 
 scatter('t',kinds(.7 if q else 1.0),np.stack([x,yy,z-.4],-1),r.uniform(0,6.28,m),ht,which)
-passes('mid'+('p' if ph else ''),spp=16 if q else 72,albspp=8 if q else 48,which=('sky','front','back') if q else ('alb','sky','front','back','side'))
+passes('mid'+('p' if ph else ''),spp=16 if q else 72,albspp=8 if q else 48,which=('alb','sky','front','back','side'))
 preview('mid'+('p' if ph else ''),'/tmp/mid'+('p' if ph else '')+'.png'); preview('mid'+('p' if ph else ''),'/tmp/mid'+('p' if ph else '')+'b.png',w='back')

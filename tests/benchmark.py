@@ -297,23 +297,40 @@ async def whole_app(s_ar, s_en):
             await ctx.close()
         await b.close()
 
+def quiet_cuts(wav, secs):
+    """cut like the app: near every planned place, at the quietest moment within 6 seconds"""
+    import wave, array
+    w = wave.open(wav); rate, n = w.getframerate(), w.getnframes(); a = array.array("h", w.readframes(n))
+    total = n / rate; parts = max(1, round(total / secs)); cuts = [0.0]
+    step = rate // 20
+    for k in range(1, parts):
+        at = total * k / parts; lo, hi = int((at - 6) * rate), int((at + 6) * rate)
+        best = min(range(lo, hi - step, step), key=lambda o: sum(abs(x) for x in a[o:o + step:4]))
+        cuts.append((best + step // 2) / rate)
+    return cuts + [total]
+
 def main():
-    print("Downloading FLEURS samples…", flush=True)
-    s_ar = fleurs("ar_eg"); s_en = fleurs("en_us")
-    print(f"Arabic {s_ar['minutes']:.1f} min, English {s_en['minutes']:.1f} min", flush=True)
-    for lang, s in (("ar", s_ar), ("en", s_en)):
-        t = hearing(lang, s)
-        notes(lang, t.get("mp3") or s["ref"])
-    page_reading()
-    assistant_and_voice(s_en["clips"][0])
-    asyncio.run(whole_app(s_ar, s_en))
-    with open(os.environ.get("GITHUB_STEP_SUMMARY", "/dev/null"), "a") as f:
-        f.write("## Mustatar benchmark\n\n| Area | Test | Result | Detail |\n|---|---|---|---|\n")
-        for r in rows:
-            f.write("| " + " | ".join(str(x).replace("|", "/") for x in r) + " |\n")
-        f.write("\n" + ("Problems: " + ", ".join(problems) if problems else "No problems.") + "\n")
-    print("\n" + ("PROBLEMS: " + ", ".join(problems) if problems else "All benchmarks ran without problems"))
-    sys.exit(1 if problems else 0)
+    """only on this branch: how long may a piece be before Arabic words are lost? (24 December 2026)"""
+    s = fleurs("ar_eg", 38)
+    print(f"Arabic {s['minutes']:.1f} min, {len(s['sentences'])} sentences", flush=True)
+    for secs in (60, 75, 90):
+        cuts = quiet_cuts(s["wav"], secs); text, used, wait = "", {}, 0.0
+        for i in range(len(cuts) - 1):
+            f = f"{WORK}/len{secs}-{i}.mp3"
+            subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-ss", f"{cuts[i]:.3f}", "-to", f"{cuts[i+1]:.3f}", "-i", s["wav"], "-b:a", "64k", f], check=True)
+            for _ in range(6):
+                status, body, t = post("/transcribe?mime=audio/mpeg&langs=ar,en", open(f, "rb").read(), "audio/mpeg")
+                if status != 429: break
+                print("  waiting:", body[:160], flush=True); time.sleep(62)
+            if status != 200: print("FAILED", status, body[:200], flush=True); continue
+            wait += t; used[post.model] = used.get(post.model, 0) + 1
+            piece, _ = sse_text(body); text += "\n" + ("" if piece.strip() == "[[NOSPEECH]]" else piece)
+            time.sleep(3.5)
+        print(f"BENCH | {secs}-second pieces ({len(cuts)-1} pieces) | WER {wer(s['ref'], text, 'ar')*100:.1f}% | {skipped(s['sentences'], text, 'ar')} of {len(s['sentences'])} sentences lost | {used} | {wait:.0f} s", flush=True)
+        words = set(norm(text, "ar"))
+        for x in s["sentences"]:
+            w = norm(x, "ar")
+            if w and sum(y in words for y in w) / len(w) < 0.5: print(f"  LOST at {secs}: {x[:140]}", flush=True)
 
 if __name__ == "__main__":
     main()

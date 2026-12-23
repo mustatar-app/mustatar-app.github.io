@@ -69,8 +69,12 @@ async def main():
         # ---- the writing of the clock
         await pg.click("#si-aa"); ok(await pg.locator(".ss-c").count() == 6, "six writings for the clock"); await pg.click('.ss-c[data-clock="hand"]')
         await pg.wait_for_function("document.fonts.check(\"500 40px 'Clock Hand'\", '12')", timeout=8000); ok("Clock Hand" in await pg.evaluate("getComputedStyle(document.querySelector('#si-clock')).fontFamily"), "the clock changes at once")
+        # the clock and the day may be in Arabic while the app is in English, and never half and half
+        two = lambda: pg.evaluate("[document.querySelector('#si-clock').textContent, document.querySelector('#si-sub').textContent, document.querySelector('#si-work').textContent]")
+        await pg.click('.ss-l[data-lang="ar"]'); a, d, w = await two(); ok(re.fullmatch(r"[٠-٩]{1,2}:[٠-٩]{2}", a) and not re.search(r"[A-Za-z0-9]", d) and "15 min" in w, "the clock and the day are in Arabic, the app stays in English", [a, d, w])
+        await pg.click('.ss-l[data-lang="en"]'); a, d, w = await two(); ok(re.fullmatch(r"\d{1,2}:\d{2}", a) and not re.search(r"[٠-٩؀-ۿ]", d), "and back in English", [a, d]); await pg.click('.ss-l[data-lang="ar"]')
         ok(not pg.errs, "no page errors", pg.errs[:2]); await pg.close()
-        pg = await opened(c); await pg.evaluate("JundSky.enter()"); ok(await pg.evaluate("document.querySelector('#sky-in').dataset.clock") == "hand", "and it is kept"); ok(await pg.evaluate("JN.store.get('skyWho')") == "coat", "so is the person"); await c.close()
+        pg = await opened(c); await pg.evaluate("JundSky.enter()"); ok(await pg.evaluate("document.querySelector('#sky-in').dataset.clock") == "hand", "and it is kept"); ok(await pg.evaluate("JN.store.get('skyWho')") == "coat", "so is the person"); ok(bool(re.fullmatch(r"[٠-٩]{1,2}:[٠-٩]{2}", await pg.inner_text("#si-clock"))), "and the Arabic clock"); await c.close()
         # ---- the finger, on a moving picture; then no internet at all
         c = await context(b, "ar", dict(sky="day"), person=True, w=300, h=560); pg = await opened(c, "?sky=1"); await pg.wait_for_function("JundSky.look().ready", timeout=30000); await pg.evaluate("JundSky.enter()"); await pg.wait_for_timeout(500)
         ok(await pg.evaluate("document.querySelector('#sky-in').dir === 'rtl' && document.documentElement.scrollWidth <= innerWidth"), "in Arabic the place is right to left and fits")

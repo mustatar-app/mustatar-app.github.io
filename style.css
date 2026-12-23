@@ -3294,3 +3294,5 @@ body[data-screen="studio"]::before { content: ''; position: fixed; inset: 0; bac
 .cd-h .cd-tabs { min-width: 0; } .cd-tab { padding: 7px clamp(5px, 2vw, 11px); font-size: .87rem; }
 /* a day in the month: its number, the Hijri day, then the dots; nothing on top of another */
 .cal-day { aspect-ratio: auto; min-height: 54px; gap: 1px; padding: 5px 0 4px; } .cal-day .dots { order: 3; min-height: 5px; margin-top: auto; }
+/* an empty writing box takes the side of the app's language (dir="auto" has no letters to go by yet, and chose the left in Arabic) */
+[dir="rtl"] :is(input, textarea)[dir="auto"]:placeholder-shown { direction: rtl; }

@@ -14,7 +14,7 @@ const num = n => AR ? Number(n).toLocaleString('ar-EG') : String(n);
 
 // per day: minutes of recordings turned into notes; per month: files, YouTube videos, quiz sets.
 // Chatting with the assistant has no limit: it runs on free AI, and if that is busy for a moment the app says so.
-const LIMITS = { basic: { rec: 60, text: 30, yt: 2, quiz: 10 } };
+const LIMITS = { basic: { rec: 60, text: 30, yt: 8, quiz: 10 } };
 const DAILY = new Set(['rec', 'msg']);
 const NAMES = {
   rec: [L('Recordings into notes, today', 'تسجيلات إلى ملاحظات، اليوم'), L('min', 'د')],

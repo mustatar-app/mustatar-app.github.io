@@ -44,6 +44,7 @@ const unb64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')
 const randomId = (n = 16) => b64u(crypto.getRandomValues(new Uint8Array(n)));
 
 /* ---------------- each person's own database ---------------- */
+const AT_ONCE = 3;   // pieces of a recording heard at the same time
 export class UserSpace extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
@@ -159,34 +160,41 @@ export class UserSpace extends DurableObject {
   // the work itself: a few pieces at each wake-up (the batch size can be turned down without changing anything else)
   async alarm() {
     this.jobPurge();
-    const t0 = Date.now(), batch = Math.max(1, Math.min(20, Number(this.env.JOB_BATCH) || 4));
+    const t0 = Date.now(), batch = Math.max(1, Math.min(20, Number(this.env.JOB_BATCH) || 6));
     // the oldest job that is not waiting in line; one that waits (a YouTube video until tomorrow) does not hold the others up
     const j = this.sql.exec("SELECT * FROM jobs WHERE state = 'run' ORDER BY (wait > ?), CASE WHEN wait > ? THEN wait ELSE created END LIMIT 1", t0, t0).toArray()[0];
     if (!j || j.wait > t0) return this.next();
     const meta = JSON.parse(j.meta || '{}');
     if (meta.yt) return this.hearVideo(j, meta);
+    // the first 18 minutes: three pieces at the same time, so that a short recording is ready soon. After that one by one: Groq
+    // takes about 20 pieces a minute from the whole app, and what is over goes to Cloudflare, whose units everyone shares
     let heard = 0;
     while (heard < batch && Date.now() - t0 < 25_000) {
-      const p = this.sql.exec('SELECT idx, parts, mime, s, e FROM jpieces WHERE job = ? AND idx NOT IN (SELECT idx FROM jtext WHERE job = ?) ORDER BY idx LIMIT 1', j.id, j.id).toArray()[0];
-      if (!p) break;
-      const chunks = this.sql.exec('SELECT bytes FROM jpieces WHERE job = ? AND idx = ? ORDER BY part', j.id, p.idx).toArray();
-      if (chunks.length < p.parts) break;   // still uploading this piece
-      const size = chunks.reduce((n, c) => n + c.bytes.byteLength, 0), audio = new Uint8Array(size);
-      let off = 0; for (const c of chunks) { audio.set(new Uint8Array(c.bytes), off); off += c.bytes.byteLength; }
-      const r = await AI.hear(this.env, this.ctx, { audio: audio.buffer, mime: p.mime, langs: meta.langs || ['ar', 'en'], words: meta.words || '' });
-      if (!r.ok) {
-        const why = await r.fail({}).json().catch(() => ({}));
-        const wait = why.code === 'rate' ? (Number(why.retryAfter) || 30) * 1000 : why.code === 'quota' ? Math.min((Number(why.retryAfter) || 3600) * 1000, 6 * 3600_000) : Math.min(60_000 * 2 ** j.tries, 15 * 60_000);
-        const tries = why.code === 'rate' || why.code === 'quota' ? j.tries : j.tries + 1;
-        if (tries > 8) { this.sql.exec("UPDATE jobs SET state = 'error', err = ?, finished = ? WHERE id = ?", 'The AI could not hear part ' + (p.idx + 1) + '. Try again later.', Date.now(), j.id); return this.next(); }
+      const next = this.sql.exec('SELECT idx, parts, mime, s, e FROM jpieces WHERE job = ? AND idx NOT IN (SELECT idx FROM jtext WHERE job = ?) GROUP BY idx ORDER BY idx LIMIT ?', j.id, j.id, Math.min(j.done + heard < 18 ? AT_ONCE : 1, batch - heard)).toArray(), go = [];
+      for (const p of next) {
+        const chunks = this.sql.exec('SELECT bytes FROM jpieces WHERE job = ? AND idx = ? ORDER BY part', j.id, p.idx).toArray();
+        if (chunks.length < p.parts) break;   // still uploading this piece
+        const size = chunks.reduce((n, c) => n + c.bytes.byteLength, 0), audio = new Uint8Array(size);
+        let off = 0; for (const c of chunks) { audio.set(new Uint8Array(c.bytes), off); off += c.bytes.byteLength; }
+        go.push({ p, audio });
+      }
+      if (!go.length) break;
+      const answers = await Promise.all(go.map(({ p, audio }) => AI.hear(this.env, this.ctx, { audio: audio.buffer, mime: p.mime, langs: meta.langs || ['ar', 'en'], words: meta.words || '' }).catch(() => ({ ok: false })).then(r => ({ p, r }))));
+      if (!this.sql.exec('SELECT 1 FROM jobs WHERE id = ?', j.id).toArray().length) return this.next();   // deleted by the person meanwhile
+      for (const { p, r } of answers) if (r.ok) {
+        this.sql.exec('INSERT INTO jtext (job, idx, s, e, t) VALUES (?, ?, ?, ?, ?) ON CONFLICT(job, idx) DO UPDATE SET t = excluded.t', j.id, p.idx, p.s, p.e, String(r.text || '').trim());
+        this.sql.exec('DELETE FROM jpieces WHERE job = ? AND idx = ?', j.id, p.idx); heard++;
+      }
+      const some = answers.some(a => a.r.ok), no = answers.find(a => !a.r.ok), was = some ? 0 : j.tries;
+      if (some) this.sql.exec("UPDATE jobs SET done = (SELECT COUNT(*) FROM jtext WHERE job = ?), tries = 0, err = '' WHERE id = ?", j.id, j.id);
+      if (no) {
+        const why = no.r.fail ? await no.r.fail({}).json().catch(() => ({})) : {};
+        const wait = why.code === 'rate' ? (Number(why.retryAfter) || 30) * 1000 : why.code === 'quota' ? Math.min((Number(why.retryAfter) || 3600) * 1000, 6 * 3600_000) : Math.min(60_000 * 2 ** was, 15 * 60_000);
+        const tries = why.code === 'rate' || why.code === 'quota' ? was : was + 1;
+        if (tries > 8) { this.sql.exec("UPDATE jobs SET state = 'error', err = ?, finished = ? WHERE id = ?", 'The AI could not hear part ' + (no.p.idx + 1) + '. Try again later.', Date.now(), j.id); return this.next(); }
         this.sql.exec('UPDATE jobs SET wait = ?, tries = ?, err = ? WHERE id = ?', Date.now() + wait, tries, why.code === 'quota' ? 'quota' : why.code === 'rate' ? 'busy' : '', j.id);
         return this.next();
       }
-      this.sql.exec('INSERT INTO jtext (job, idx, s, e, t) VALUES (?, ?, ?, ?, ?) ON CONFLICT(job, idx) DO UPDATE SET t = excluded.t', j.id, p.idx, p.s, p.e, String(r.text || '').trim());
-      this.sql.exec('DELETE FROM jpieces WHERE job = ? AND idx = ?', j.id, p.idx);
-      const done = this.sql.exec('SELECT COUNT(*) AS c FROM jtext WHERE job = ?', j.id).toArray()[0].c;
-      this.sql.exec("UPDATE jobs SET done = ?, tries = 0, err = '' WHERE id = ?", done, j.id);
-      heard++;
     }
     const done = this.sql.exec('SELECT COUNT(*) AS c FROM jtext WHERE job = ?', j.id).toArray()[0].c;
     if (done >= j.n) {
@@ -203,39 +211,50 @@ export class UserSpace extends DurableObject {
     if (at.length) await this.ctx.storage.setAlarm(Math.max(now + 1000, Math.min(...at)));
   }
   /* a YouTube video: Google's own service hears the public link, a quarter of an hour at a time (youtube.js), until the
-     video ends. Each part is kept as soon as it is heard; a full day waits for tomorrow by itself. */
+     video ends: the first quarter alone, then three at the same time, so an hour is heard in about the time of two
+     quarters. Each part is kept as soon as it is heard; a full day waits for tomorrow by itself. */
   async hearVideo(j, meta) {
-    const idx = this.sql.exec('SELECT COUNT(*) AS c FROM jtext WHERE job = ?', j.id).toArray()[0].c, start = idx * YT.PART;
-    const finish = async n => {
-      if (!this.sql.exec("SELECT 1 FROM jtext WHERE job = ? AND t <> ''", j.id).toArray().length) this.sql.exec("UPDATE jobs SET state = 'error', err = 'nospeech', finished = ? WHERE id = ?", Date.now(), j.id);
-      else { this.sql.exec("UPDATE jobs SET state = 'done', n = ?, done = ?, err = '', finished = ? WHERE id = ?", n, n, Date.now(), j.id); await this.tell(meta.push, j); }
-      return this.next();
-    };
-    if (idx >= YT.MAX_PARTS) return finish(idx);
+    const day = new Date().toISOString().slice(0, 10), counted = new Set(Array.isArray(meta.counted) ? meta.counted : meta.counted >= 0 ? [...Array(meta.counted + 1).keys()] : []);
+    const rows = () => new Map(this.sql.exec('SELECT idx, t FROM jtext WHERE job = ?', j.id).toArray().map(r => [r.idx, r.t]));
+    const save = () => this.sql.exec('UPDATE jobs SET meta = ? WHERE id = ?', JSON.stringify(meta = { ...meta, counted: [...counted] }), j.id);
+    const fail = err => { this.sql.exec("UPDATE jobs SET state = 'error', err = ?, finished = ? WHERE id = ?", err, Date.now(), j.id); return this.next(); };
     const later = (ms, err, tries = j.tries) => { this.sql.exec('UPDATE jobs SET wait = ?, tries = ?, err = ? WHERE id = ?', Date.now() + ms, tries, err, j.id); return this.next(); };
-    // each quarter is counted once, however many times it must be asked again
-    if (meta.counted !== idx) {
-      const g = await accounts(this.env).take(new Date().toISOString().slice(0, 10), [{ who: 'u:' + meta.who, kind: 'yt', max: YT.YT_A_DAY.user }, { who: 'g:all', kind: 'yt', max: YT.YT_A_DAY.all }]);
-      if (g.gone) { this.jobDelete(j.id); return this.next(); }
-      if (!g.ok) return later(new Date().setUTCHours(24, 5, 0, 0) - Date.now(), g.who === 'u' ? 'mine' : 'quota');
-      this.sql.exec('UPDATE jobs SET meta = ? WHERE id = ?', JSON.stringify({ ...meta, counted: idx }), j.id);
+    const have = rows(), end = meta.last ?? YT.MAX_PARTS - 1, need = []; for (let i = 0; i <= end && need.length < (have.size ? 3 : 1); i++) if (!have.has(i)) need.push(i);
+    // each quarter is counted once in the day's share, however many times it must be asked again
+    let full = ''; const go = [];
+    for (const i of need) {
+      if (!counted.has(i)) {
+        const g = await accounts(this.env).take(day, [{ who: 'u:' + meta.who, kind: 'yt', max: YT.YT_A_DAY.user }, { who: 'g:all', kind: 'yt', max: YT.YT_A_DAY.all }]);
+        if (g.gone) { this.jobDelete(j.id); return this.next(); }
+        if (!g.ok) { full = g.who === 'u' ? 'mine' : 'quota'; break; }
+        counted.add(i);
+      }
+      go.push(i);
     }
-    const r = await YT.hearPart(this.env, { id: meta.yt, start });
-    if (!r.ok) {
-      if (r.code === 'bad' && idx > 0) return finish(idx);   // asked past the end of the video
-      if (r.code === 'bad' || r.code === 'off') { this.sql.exec("UPDATE jobs SET state = 'error', err = 'video', finished = ? WHERE id = ?", Date.now(), j.id); return this.next(); }
-      if (r.code === 'quota') return later(Math.min(r.retryAfter * 1000, 25 * 3600_000), 'quota');
-      if (r.code === 'rate') return later(Math.max(15, r.retryAfter) * 1000, 'busy');
-      if (j.tries >= 8) { this.sql.exec("UPDATE jobs SET state = 'error', err = 'busy', finished = ? WHERE id = ?", Date.now(), j.id); return this.next(); }
-      return later(Math.min(30_000 * 2 ** j.tries, 15 * 60_000), 'busy', j.tries + 1);
+    if (go.length) save(); else if (full) return later(new Date().setUTCHours(24, 5, 0, 0) - Date.now(), full);
+    const heard = await Promise.all(go.map(async i => {
+      const r = await YT.hearPart(this.env, { id: meta.yt, start: i * YT.PART }).catch(() => ({ ok: false, code: 'ai_busy' }));
+      if (r.ok) this.sql.exec('INSERT INTO jtext (job, idx, s, e, t) VALUES (?, ?, ?, ?, ?) ON CONFLICT(job, idx) DO UPDATE SET t = excluded.t', j.id, i, i * YT.PART, (i + 1) * YT.PART, r.text = r.text.replace(/\[\[NOSPEECH\]\]/g, '').trim());
+      return { i, ...r };
+    }));
+    // where the video ends: Google says so, or refuses to go further, or two quarters in a row are quiet
+    let last = meta.last ?? null; const stop = i => { last = last === null ? i : Math.min(last, i); };
+    for (const r of heard) if (r.ok && r.end) stop(r.i); else if (!r.ok && r.code === 'bad') { if (!r.i) return fail('video'); stop(r.i - 1); }
+    const now = rows(); for (const i of now.keys()) if (i > 0 && now.get(i) === '' && now.get(i - 1) === '') stop(i);
+    if (last !== null) { this.sql.exec('DELETE FROM jtext WHERE job = ? AND idx > ?', j.id, last); meta.last = last; save(); for (const i of now.keys()) if (i > last) now.delete(i); }
+    let n = 0; while (now.has(n)) n++;
+    const some = heard.some(r => r.ok); this.sql.exec("UPDATE jobs SET done = ?, tries = ?, wait = 0, err = '' WHERE id = ?", n, some ? 0 : j.tries, j.id);
+    if (n > (last ?? YT.MAX_PARTS - 1)) {
+      this.sql.exec("DELETE FROM jtext WHERE job = ? AND t = ''", j.id);
+      if (!rows().size) return fail('nospeech');
+      this.sql.exec("UPDATE jobs SET state = 'done', n = ?, done = ?, err = '', finished = ? WHERE id = ?", n, n, Date.now(), j.id); await this.tell(meta.push, j); return this.next();
     }
-    const t = r.text.replace(/\[\[NOSPEECH\]\]/g, '').trim();
-    if (t || !r.end) this.sql.exec('INSERT INTO jtext (job, idx, s, e, t) VALUES (?, ?, ?, ?, ?) ON CONFLICT(job, idx) DO UPDATE SET t = excluded.t', j.id, idx, start, start + YT.PART, t);
-    const n = t || !r.end ? idx + 1 : idx;
-    this.sql.exec("UPDATE jobs SET done = ?, tries = 0, wait = 0, err = '' WHERE id = ?", n, j.id);
-    // two quiet quarters in a row are taken as the end, so a video without words does not use up the day
-    const quiet = !t && idx > 0 && !this.sql.exec('SELECT t FROM jtext WHERE job = ? AND idx = ?', j.id, idx - 1).toArray()[0]?.t;
-    return r.end || quiet ? finish(n) : this.next();
+    const no = heard.find(r => !r.ok && r.code !== 'bad' && r.i <= (last ?? Infinity)), tries = some ? 0 : j.tries; if (!no) return this.next();
+    if (no.code === 'off') return fail('video');
+    if (no.code === 'quota') return later(Math.min(no.retryAfter * 1000, 25 * 3600_000), 'quota', tries);
+    if (no.code === 'rate') return later(Math.max(15, no.retryAfter) * 1000, 'busy', tries);
+    if (tries >= 8) return fail('busy');
+    return later(Math.min(30_000 * 2 ** tries, 15 * 60_000), 'busy', tries + 1);
   }
   // "your recording is ready": a reminder due now, which the server's minute check sends as a notification
   async tell(pushId, j) {

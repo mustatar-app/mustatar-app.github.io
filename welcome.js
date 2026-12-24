@@ -22,6 +22,8 @@ const INTERESTS = [['notes', 'Notes & meetings', 'الملاحظات والاج�
 const READ = [['en', 'English'], ['ar', 'العربية فقط'], ['ur', 'اردو'], ['ur-la', 'Roman Urdu'], ['hi', 'हिन्दी']];
 
 let openingOnly = false;
+// the rest of the app is there (this page is shown before it, see the end of this file)
+const read = () => window.pageRead ? Promise.resolve() : new Promise(r => addEventListener('DOMContentLoaded', () => setTimeout(r, 0), { once: true }));
 function start(force) {
   // people who used the app before this screen existed see the opening screen once (to sign in), not the questions again
   openingOnly = !force && !!store.get('welcomed');
@@ -31,6 +33,7 @@ function start(force) {
   document.body.appendChild(box); document.body.classList.add('vx-open');
   // the opening screen first (sign in, or continue without an account), unless already signed in
   const st = store.get('welcomeStep', 0);
+  dispatchEvent(new Event('mustatar-welcome'));   // the opening may clear onto this page (index.html)
   step(force || openingOnly ? 0 : st <= 1 ? (store.get('mstToken', '') || store.get('opened') ? 2 : 0) : st);
 }
 // the opening screen: what Mustatar does, and how to come in
@@ -56,19 +59,20 @@ function opening() {
   A?.say(say);
   // Google's button comes when the opening has cleared; its place is kept for it, so nothing moves when it arrives
   const gw = box.querySelector('.op-gw'), gb = box.querySelector('#op-google');
-  const google = () => (A?.mountGoogle(gb) || Promise.resolve(false)).catch(() => false).then(ok => { if (!ok) gw.classList.add('none'); });
+  const google = async () => { await read(); if (gb.isConnected) return (A?.mountGoogle(gb) || Promise.resolve(false)).catch(() => false).then(ok => { if (!ok) gw.classList.add('none'); }); };
   const intro = document.getElementById('intro'); if (intro && !intro.classList.contains('out')) addEventListener('mustatar-open', google, { once: true }); else google();
   const pk = box.querySelector('#op-pk'); if (pk) pk.onclick = () => A.passkeySignIn();
   const next = () => {
     A?.say(null); store.set('opened', true); window.removeEventListener('mustatar-signed-in', onIn);
-    if (openingOnly) { box?.remove(); document.body.classList.remove('vx-open'); } else step(2);
+    if (openingOnly) { box?.remove(); document.body.classList.remove('vx-open'); window.JundSky?.sync(); } else step(2);
   };
   const onIn = () => setTimeout(next, 600);
   window.addEventListener('mustatar-signed-in', onIn);
   box.querySelector('#op-skip').onclick = next;
   box.querySelector('#op-lang').onclick = () => { store.set('uiLang', AR ? 'en' : 'ar'); location.reload(); };
 }
-function finish() {
+async function finish() {
+  await read();
   store.set('welcomed', true); store.set('welcomeStep', 1);
   box?.remove(); document.body.classList.remove('vx-open');
   try { J.show('assistant'); window.JundAssistant?.home(); } catch {}
@@ -176,5 +180,5 @@ function done() {
   box.querySelector('.wl-next').onclick = finish;
 }
 window.JundWelcome = { start };
-setTimeout(() => start(false), 300);
+start(false);   // at once: this file runs right after app.js, so a new person reads this page while the rest of the app arrives
 })();

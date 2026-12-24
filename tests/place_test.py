@@ -2,7 +2,7 @@
 of the phone's chip (that once cut the mountains in pieces), the finger moves the place, the person sets how loud each
 sound is and adds sounds of his own, the writing of the clock is his choice, and weak or no internet harms nothing.
    python3 tests/place_test.py http://localhost:8765/"""
-import asyncio, json, math, os, re, struct, sys, base64
+import asyncio, datetime, json, math, os, re, struct, sys, base64
 from playwright.async_api import async_playwright
 URL = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8765/"
 HERE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
@@ -16,6 +16,8 @@ async def context(b, lang="en", store=None, person=False, w=360, h=740):
     seed = dict(welcomed=True, opened=True, uiLang=lang, dailyWord=False, city="Makkah", **(store or {}))
     await c.add_init_script("for (const [k, v] of Object.entries(%s)) if (localStorage.getItem('jn_' + k) === null) localStorage.setItem('jn_' + k, JSON.stringify(v));%s"
         % (json.dumps(seed, ensure_ascii=False), "Object.defineProperty(navigator, 'webdriver', { get: () => false });" if person else ""))
+    # the hour is fixed (10 in the morning in Makkah): between Maghrib and Isha "sunset" follows the real sun, already under the horizon, and is rightly cooler
+    await c.clock.set_fixed_time(datetime.datetime(2026, 12, 20, 7, 0, tzinfo=datetime.timezone.utc))
     await c.route(re.compile(r"^https?://(?!localhost|127\.0\.0\.1)"), lambda r: r.abort())
     return c
 async def opened(c, q=""):

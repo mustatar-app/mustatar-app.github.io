@@ -15,14 +15,13 @@ import { SharedNote, shareRoutes } from './share.js';
 import { linkRoute } from './link.js';
 import * as AI from './engine.js';
 import { Phone, phone, phoneId, sendPush, vapid } from './phone.js';
-import { closedHere, HEAR, HEAR_MODELS, parts as ytParts, resting, ytId } from './youtube.js';
+import { askPart, closedHere, ytId } from './youtube.js';
 export { UserSpace, Accounts };   // each person's own database, and the sign-in database (see space.js)
 export { Phone };                 // the reminders of one phone, with its own alarm clock (see phone.js)
 export { SharedNote };            // a note shared with friends: one small database per shared note (see share.js)
 
 const ALLOWED = ['https://mustatar-app.github.io', 'https://dawajund-1.github.io'];
 const CLOUDFLARE_SITE = /^https:\/\/mustatar\.[a-z0-9-]+\.workers\.dev$/;   // the app's own copy on Cloudflare
-let G = 'https://generativelanguage.googleapis.com';  // only for YouTube links (public videos); GEMINI_BASE replaces it in local tests
 const OWNER_HASH = '8a5e60651062c57c33c620aa1cae7f15b0581db7d824c80a3357fdc74ef88bf1';   // only until the secret OWNER_CODE is added (ownerCheck in space.js); then this line goes
 const MAX_BODY = 900_000;            // characters of text: about 150 pages
 const MAX_AUDIO = 95 * 1024 * 1024;  // bytes per audio piece
@@ -57,8 +56,6 @@ function cors(origin) {
   };
 }
 const json = (obj, status, headers) => new Response(JSON.stringify(obj), { status, headers: { ...headers, 'content-type': 'application/json; charset=utf-8' } });
-const keyHeaders = env => ({ 'x-goog-api-key': env.GEMINI_API_KEY });
-const errCode = s => s === 429 ? 'quota' : s === 401 || s === 403 ? 'key' : 'ai';
 const string = { type: 'STRING' };
 const array = items => ({ type: 'ARRAY', items });
 const object = (properties, required = []) => ({ type: 'OBJECT', properties, ...(required.length ? { required } : {}) });
@@ -78,92 +75,6 @@ const noteSchema = object({
   mindmap: array(object({ center: string, branches: array(object({ label: string, children: array(object({ ...mapLeaf.properties, children: array(mapLeaf) })) })) })),
   report: object({ inferred: strings, left_out: strings, maybe_wrong: strings, added: strings }),
 }, ['title', 'sections']);
-
-function rateLimit(text, header) {
-  let details = [];
-  try {
-    const parsed = JSON.parse(text)?.error?.details;
-    if (Array.isArray(parsed)) details = parsed;
-  } catch {}
-  const violations = details.flatMap(detail => detail.violations || []);
-  const retry = details.find(detail => typeof detail.retryDelay === 'string');
-  const retryAfter = Math.ceil(Number(header) || Number.parseFloat(retry?.retryDelay) || 0);
-  const daily = violations.some(v => /perday/i.test((v.quotaId || '') + (v.quotaMetric || '')) && Number(v.quotaValue) !== 0);
-  return { code: daily ? 'quota' : 'rate', retryAfter };
-}
-
-// Ask the AI, trying each model in turn (a model that is missing or out of free quota today is skipped).
-// `variants` lets a request be retried once in a simpler form if the AI refuses an optional setting.
-async function generate(env, h, { models, system, variants, maxTokens, wantJson, wait, startTimeout, think, formatResult }) {
-  let last = { status: 500, text: '' };
-  let busy, rate, quota, invalid;
-  const attempts = [];
-  for (const model of models) {
-    for (let vi = 0; vi < variants.length; vi++) {
-      const v = variants[vi];
-      const thinking = think && /^gemini-3\.[68]-flash$/.test(model)
-        ? { thinkingConfig: { thinkingLevel: 'HIGH' } }
-        : /2\.5-flash-lite/.test(model) || (/2\.5-flash/.test(model) && !think)
-          ? { thinkingConfig: { thinkingBudget: 0 } }
-          : /2\.5-flash/.test(model) ? { thinkingConfig: { thinkingBudget: 8192 } } : {};
-      const payload = JSON.stringify({
-        systemInstruction: system ? { parts: [{ text: system }] } : undefined,
-        contents: [{ role: 'user', parts: v.parts }],
-        generationConfig: {
-          temperature: v.temperature ?? 0.3,
-          maxOutputTokens: Math.min(Number(maxTokens) || 30000, 60000),
-          ...(wantJson ? { responseMimeType: 'application/json' } : {}),
-          ...(v.config || {}),
-          ...thinking,
-        },
-      });
-      const startup = startTimeout ? new AbortController() : null;
-      const timer = startup && setTimeout(() => startup.abort(), startTimeout);
-      try {
-        const method = formatResult ? 'generateContent' : 'streamGenerateContent?alt=sse';
-        const r = await fetch(`${G}/v1beta/models/${model}:${method}`, {
-          method: 'POST', headers: { 'content-type': 'application/json', ...keyHeaders(env) }, body: payload,
-          signal: startup?.signal || (wait ? AbortSignal.timeout(wait) : undefined),
-        });
-        if (r.ok) {
-          if (!formatResult) return new Response(r.body, { headers: { ...h, 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-store', 'x-model': model } });
-          const candidate = (await r.json()).candidates?.[0];
-          const text = (candidate?.content?.parts || []).filter(part => !part.thought).map(part => part.text || '').join('');
-          const formatted = candidate?.finishReason === 'STOP' && formatResult(text);
-          if (formatted) return AI.modelResponse(h, model, formatted, 'STOP');
-          invalid = true;
-          last = { status: 502, text: 'The scan reader returned an incomplete result.' };
-        } else {
-          const text = (await r.text()).slice(0, 8000);
-          last = { status: r.status, text };
-          if (r.status === 429) {
-            const limit = { ...rateLimit(text, r.headers.get('retry-after')), status: 429 };
-            if (limit.code === 'quota') quota = limit;
-            else if (!rate || limit.retryAfter > rate.retryAfter) rate = limit;
-          }
-        }
-      } catch {
-        last = { status: 504, text: 'The AI connection timed out.' };
-        attempts.push([model, last.status]);
-        break;
-      } finally {
-        if (startup) clearTimeout(timer);
-      }
-      attempts.push([model, last.status]);
-      const modelProblem = last.status !== 400 || /model|not found|not supported/i.test(last.text);
-      if (modelProblem) break;               // try the next model
-      if (vi === variants.length - 1) {      // the request itself was refused: stop
-        return json({ error: last.text, code: 'bad', status: 400 }, 400, h);
-      }
-    }
-    if (last.status >= 500) busy = { status: last.status, code: 'ai_busy' };
-    if (![404, 429, 400, 403, 500, 502, 503, 504].includes(last.status)) break;
-  }
-  const failure = (rate?.retryAfter > 0 ? rate : undefined) || (invalid ? { status: 502, code: 'scan_format' } : undefined) ||
-    busy || rate || quota || { status: last.status, code: errCode(last.status) };
-  console.warn('AI generation failed', { attempts, failure });
-  return json(failure, failure.status === 429 ? 429 : 502, h);
-}
 
 async function boundedForm(req) {
   const limit = MAX_FILE + 1_000_000;
@@ -509,7 +420,6 @@ async function readCapped(r, max) {
 export default {
   async scheduled(event, env, ctx) { ctx.waitUntil(cron(env)); },
   async fetch(req, env, ctx) {
-    if (env.GEMINI_BASE) G = env.GEMINI_BASE;
     AI.setBase(env);
     const origin = req.headers.get('origin') || '';
     const h = { ...cors(origin), 'Access-Control-Expose-Headers': 'x-model, retry-after' };
@@ -519,7 +429,7 @@ export default {
     const direct = req.headers.get('x-mst-stream') === 'openai';
     if (req.method === 'OPTIONS') return new Response(null, { headers: h });
     if (req.method === 'GET' && path === '/') return json({
-      ok: true, app: 'mustatar', version: 19, link: true, jobs: true, ytjobs: !!env.GEMINI_API_KEY && !closedHere(req), noyt: closedHere(req), key: AI.ready(env), push: !!env.PUSH, share: !!env.SHARES,
+      ok: true, app: 'mustatar', version: 20, link: true, jobs: true, ytjobs: !!env.GEMINI_API_KEY && !closedHere(req), noyt: closedHere(req), key: AI.ready(env), push: !!env.PUSH, share: !!env.SHARES,
       engine: { hear: [...(AI.groqKey(env) ? AI.MODELS.groqHear.map(m => 'groq/' + m) : []), ...(env.AI ? ['cloudflare/' + AI.MODELS.cfHear] : [])],
         write: [...(env.AI ? ['cloudflare/' + AI.MODELS.cfText] : []), ...(AI.groqKey(env) ? AI.MODELS.groqText.map(m => 'groq/' + m) : [])],
         youtube: !!env.GEMINI_API_KEY },
@@ -737,8 +647,10 @@ export default {
       if (closedHere(req)) return json({ error: 'YouTube links are not offered in your country', code: 'region' }, 451, h);
       if (!env.GEMINI_API_KEY) return json({ error: 'YouTube links are not available on this server', code: 'bad' }, 400, h);
       const start = Math.max(0, Math.floor(Number(body.start) || 0)), end = Math.max(start + 60, Math.floor(Number(body.end) || start + 900));
-      const free = HEAR_MODELS.filter(m => !resting(m));
-      return generate(env, h, { models: free.length ? free : HEAR_MODELS, system: HEAR, maxTokens: 60000, wantJson: false, variants: ytParts(id, start, end) });
+      const a = await askPart(env, { id, start, end }), tried = { 'x-tried': a.tried.join(' ').slice(0, 400) };
+      if (a.ok) return new Response(a.res.body, { headers: { ...h, 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-store', 'x-model': a.model, ...tried } });
+      console.warn('YouTube: no answer', a.code, a.tried.join(' '));
+      return json({ status: a.code === 'bad' ? 400 : 502, code: a.code, ...(a.retryAfter ? { retryAfter: a.retryAfter } : {}) }, a.code === 'bad' ? 400 : a.code === 'rate' || a.code === 'quota' ? 429 : 502, { ...h, ...tried });
     }
 
     return json({ error: 'not found' }, 404, h);

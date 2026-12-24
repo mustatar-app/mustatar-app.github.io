@@ -77,6 +77,11 @@ async def main():
         pg = await page(b, person=True, at=None, extra="const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, ...a) { return /webgl/.test(t) ? null : g.call(this, t, ...a); };")
         await pg.goto(URL + "?intro=1"); await pg.wait_for_function("window.JundSky"); await pg.wait_for_function("!document.querySelector('#intro')", timeout=9000); await pg.wait_for_timeout(1200)
         ok(await pg.evaluate("!document.documentElement.hasAttribute('data-sky') && getComputedStyle(document.querySelector('main')).opacity === '1'") and not pg.errs, "a phone that cannot draw the sky still opens as before", pg.errs[:2])
+        await pg.context.close()
+        # ---- a drawing chip that refuses one of the pictures' programs: the app goes on without the place, and does not try again and again
+        pg = await page(b, person=True, at=None, extra="const q = WebGL2RenderingContext.prototype.getProgramParameter; let n = 0; WebGL2RenderingContext.prototype.getProgramParameter = function (p, k) { return k === this.LINK_STATUS && ++n > 3 ? false : q.call(this, p, k); };")
+        await pg.goto(URL + "?intro=1"); await pg.wait_for_function("window.JundSky"); await pg.wait_for_function("!document.querySelector('#intro')", timeout=9000); await pg.wait_for_function("!document.querySelector('#sky')", timeout=20000); await pg.evaluate("JundSky.sync()"); await pg.wait_for_timeout(500)
+        ok(await pg.evaluate("!document.querySelector('#sky') && !document.documentElement.hasAttribute('data-sky') && getComputedStyle(document.querySelector('main')).opacity === '1'") and not pg.errs, "a chip that refuses the drawing leaves the app whole", pg.errs[:2])
         await b.close()
     print("ALL PASSED" if not bad else f"FAILED: {bad}"); sys.exit(1 if bad else 0)
 asyncio.run(main())

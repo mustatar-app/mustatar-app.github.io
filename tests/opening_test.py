@@ -41,6 +41,26 @@ async def main():
                 fonts = [u.split("/")[-1] for u in asked if ".woff2" in u]; ok(len(fonts) <= 6, f"{who}: few letters are fetched ({len(fonts)})", fonts)
                 ok(not errs, f"{who}: no page errors", errs[:2]); no = await pg.evaluate("window.__no"); ok(not no, f"{who}: nothing of the app itself is refused", no[:3])
                 await c.close()
+        # the order in which things come (24 December 2026, evening): the opening before the big style file, a new person's welcome before the rest of the app
+        c = await b.new_context(viewport=dict(width=390, height=844), service_workers="block", locale="en-US"); pg = await c.new_page(); hold = asyncio.Event(); rest = asyncio.Event()
+        async def late(r, e): await e.wait(); await r.continue_()
+        await c.route("**/style.css", lambda r: late(r, hold)); await c.route("**/calendar.js", lambda r: late(r, rest))
+        await pg.goto(URL + "?intro=1", wait_until="commit"); await pg.wait_for_function("performance.getEntriesByName('first-contentful-paint').length && document.querySelector('.in-mk')?.getBoundingClientRect().width > 100", timeout=8000); ok(True, "the opening is drawn before the big style file has arrived"); hold.set()
+        await pg.wait_for_selector(".wl .op-verse", timeout=8000); await pg.wait_for_function("!document.querySelector('#intro')", timeout=8000); v = await pg.evaluate("[getComputedStyle(document.querySelector('.wl')).visibility, !!window.JundCal, !!window.pageRead, getComputedStyle(document.querySelector('main')).visibility]")
+        ok(v == ["visible", False, False, "hidden"], "a new person reads the welcome while the rest of the app is still on its way", v)
+        await pg.click("#op-skip"); await pg.wait_for_selector("#wl-name"); await pg.click(".wl-skip"); await pg.wait_for_timeout(300); ok(await pg.query_selector(".wl") is not None, "whoever is quicker than his internet waits on the welcome, not on an unfinished page")
+        rest.set(); await pg.wait_for_function("!document.querySelector('.wl') && window.JundNav && getComputedStyle(document.querySelector('main')).visibility === 'visible'", timeout=15000); ok(await pg.evaluate("document.body.dataset.screen") == "assistant", "and then the app is there"); await c.close()
+        # the opening's name never stands over the verse of the welcome page
+        c = await b.new_context(viewport=dict(width=390, height=844), locale="ar-SA", service_workers="block"); await c.add_init_script("""addEventListener('DOMContentLoaded', () => { window.__both = 0; window.__seen = 0; const op = e => { let r = 1; for (; e && e !== document.documentElement; e = e.parentElement) r *= +getComputedStyle(e).opacity; return r; };
+          (function f() { const i = document.querySelector('#intro .in-word'), v = document.querySelector('.wl .op-verse'); if (i && v) { window.__seen++; if (op(i) > .25 && op(v) > .25) window.__both++; } requestAnimationFrame(f); })(); })"""); pg = await c.new_page(); await pg.goto(URL + "?intro=1", wait_until="commit")
+        await pg.wait_for_selector(".wl .op-verse", timeout=15000); await pg.wait_for_function("!document.querySelector('#intro')", timeout=8000); await pg.wait_for_timeout(500); n = await pg.evaluate("[__seen, __both, +getComputedStyle(document.querySelector('.op-mid')).opacity]"); ok(n[0] > 5 and n[1] == 0 and n[2] == 1, "the name of the app never stands over the verse", n); await c.close()
+        # the whole opening once a day; opened again that day, the app is there as soon as it is ready
+        c = await b.new_context(viewport=dict(width=390, height=844), service_workers="block"); await c.add_init_script("for (const [k, v] of Object.entries({ welcomed: true, opened: true, dailyWord: false })) if (localStorage.getItem('jn_' + k) === null) localStorage.setItem('jn_' + k, JSON.stringify(v)); if (localStorage.getItem('jn_introSeen') === null) localStorage.setItem('jn_introSeen', '1');"); kinds = []
+        for i in range(3):
+            pg = await c.new_page(); await pg.goto(URL + "?intro=2", wait_until="commit"); await pg.wait_for_selector("#intro", state="attached"); kinds.append(await pg.evaluate("document.querySelector('#intro').classList.contains('quick')"))
+            if i == 1: await pg.wait_for_function("!document.querySelector('#intro')", timeout=8000); t = await pg.evaluate("performance.now() - performance.getEntriesByType('navigation')[0].domContentLoadedEventEnd"); ok(t < 1500, f"opened again on the same day, the app is there at once ({t:.0f} ms after it is ready)"); await pg.evaluate("localStorage.setItem('jn_introDay', '2020-0-1')")
+            await pg.close()
+        ok(kinds == [False, True, False], "the whole opening is seen once a day", kinds); await c.close()
         # code hidden in what people write, or in a file, does not run
         c = await b.new_context(viewport=dict(width=390, height=844), service_workers="block"); await c.add_init_script(WATCH + "localStorage.setItem('jn_welcomed','true');localStorage.setItem('jn_opened','true');localStorage.setItem('jn_dailyWord','false');")
         pg = await c.new_page(); await pg.goto(URL); await pg.wait_for_function("window.JundLater && JundLater.all"); await pg.wait_for_timeout(800)

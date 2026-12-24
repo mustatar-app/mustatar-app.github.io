@@ -8,20 +8,23 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from playwright.async_api import async_playwright
 BASE = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8765/"
 PORT, API, ROOT = 8789, "http://127.0.0.1:8789", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-SEEN, STATE = [], {"busy": 0, "full": False}
+SEEN, WHEN, STATE = [], [], {"busy": 0, "full": False}
 def limit(quota, delay="2s"): return json.dumps({"error": {"code": 429, "status": "RESOURCE_EXHAUSTED", "message": "quota", "details": [{"violations": [{"quotaId": quota, "quotaValue": "20"}]}, {"retryDelay": delay}]}}).encode()
 class FakeGoogle(BaseHTTPRequestHandler):
     def log_message(self, *a): pass
     def answer(self, code, body): self.send_response(code); self.send_header("content-type", "application/json"); self.end_headers(); self.wfile.write(body)
     def do_POST(self):
         q = json.loads(self.rfile.read(int(self.headers.get("content-length") or 0)) or b"{}"); f = q["contents"][0]["parts"][0]
-        vid, start, model = f["fileData"]["fileUri"][-11:], int(f["videoMetadata"]["startOffset"][:-1]), self.path.split("/")[-1].split(":")[0]; SEEN.append((vid, start, model))
-        if STATE["full"] or model == "gemini-2.5-flash": return self.answer(429, limit("GenerateRequestsPerDayPerProjectPerModel-FreeTier"))   # the best model is used up today
+        vid, start, model = f["fileData"]["fileUri"][-11:], int(f["videoMetadata"]["startOffset"][:-1]), self.path.split("/")[-1].split(":")[0]; SEEN.append((vid, start, model)); WHEN.append((vid, start, model, time.time()))
+        if STATE["full"] or model == "gemini-3.8-flash": return self.answer(429, limit("GenerateRequestsPerDayPerProjectPerModel-FreeTier"))   # the best model is used up today
+        if vid == "stuckvideo1" and model == "gemini-3.5-flash-lite": time.sleep(5)   # hangs, as it really did on 24 December
+        if vid == "stuckvideo1" and model == "gemini-3.1-flash-lite": return self.answer(524, b"<html>timeout</html>")
         if vid == "privatevid1": return self.answer(400, b'{"error":{"message":"Cannot fetch content from the provided URL."}}')
         if vid == "longvideo01" and start == 900 and STATE["busy"] < 3: STATE["busy"] += 1; return self.answer(429, limit("GenerateRequestsPerMinutePerProjectPerModel-FreeTier"))
         text = {0: f"كلام الربع الأول من {vid}", 900: "كلام الربع الثاني", 1800: "كلام الربع الثالث\n[[END]]"}.get(start, "[[END]]")
-        if vid == "shortvideo1": text = "A short talk about patience.\n[[END]]"
-        out = {"candidates": [{"content": {"parts": [{"text": text}]}, "finishReason": "STOP"}]}
+        if vid in ("shortvideo1", "stuckvideo1", "cutvideo001"): text = "A short talk about patience.\n[[END]]"
+        if vid == "cutvideo001" and model == "gemini-3.5-flash-lite": text = "A short ta"
+        out = {"candidates": [{"content": {"parts": [{"text": text}]}, "finishReason": "MAX_TOKENS" if text.endswith("ta") else "STOP"}]}
         if "stream" in self.path: self.send_response(200); self.send_header("content-type", "text/event-stream"); self.end_headers(); return self.wfile.write(b"data: " + json.dumps(out).encode() + b"\n\n")
         self.answer(200, json.dumps(out).encode())
 bad = []
@@ -71,14 +74,20 @@ async def app():
         await paste("https://www.youtube.com/watch?v=longvideo01"); await pg.wait_for_timeout(2500); ok(not await pg.query_selector(".pk-ask"), "the question is not asked again")
         jobs = await pg.evaluate("Object.values(JSON.parse(localStorage.getItem('jn_srvJobs') || '{}'))"); ok(len(jobs) == 1 and jobs[0].get("yt"), "the video is a job on the server", jobs); await pg.close()
         s = wait(jobs[0]["id"], tok, lambda x: x.get("state") in ("done", "error")); ok(s.get("state") == "done" and s.get("n") == 3, "with the app closed the server hears it to its end", s)
-        ok([x[1] for x in SEEN].count(0) and STATE["busy"] == 3 and max(x[1] for x in SEEN) == 1800, "a busy moment waits in line; nothing is asked past the end", SEEN)
-        ok([x[2] for x in SEEN].count("gemini-2.5-flash") <= 1, "a model that is used up today is not asked again and again", [x[2] for x in SEEN])
+        ok([x[1] for x in SEEN].count(0) and STATE["busy"] == 3 and max(x[1] for x in SEEN) <= 2700, "a busy moment waits in line; at most one quarter is asked past the end", SEEN)
+        at = {s_: min(t for v_, s0, m_, t in WHEN if v_ == "longvideo01" and s0 == s_) for s_ in (0, 900, 1800)}; ok(at[900] - at[0] >= 0 and at[1800] - at[900] < 3, "after the first quarter, three are heard at the same time", at)
+        ok([x[2] for x in SEEN].count("gemini-3.8-flash") <= 1, "a model that is used up today is not asked again and again", [x[2] for x in SEEN])
         pg = await c.new_page(); pg.on("pageerror", lambda e: errs.append(str(e))); await pg.goto(BASE); await pg.wait_for_function("window.JundLater && JundLater.all"); l = await notes(2)
         t = next((x for x in l if "الربع" in x[3]), ["", "", "", "", ""]); ok(t[1] == "done" and "الأول" in t[3] and t[3].index("الثاني") < t[3].index("الثالث"), "opened again, the words come back in order and become notes", l)
         x = await pg.evaluate("id => JN.allLessons().then(l => { const x = l.find(y => y.id === id) || {}; return [x.yt, (x.timeline || []).map(t => [t.s, t.yt])]; })", t[2]); ok("longvideo01" in (x[0] or "") and [y[0] for y in x[1]] == [0, 900, 1800] and all(y[1] for y in x[1]), "each line of the note still leads to its minute in the video", x)
         # a video Google cannot open
         await paste("https://youtu.be/privatevid1"); l = await notes(9, 25); f = next((x for x in l if x[1] == "failed"), None); ok(f and "＋" in f[4] and not re.search("download|حمّل|Idarat|إدارة الملفات", f[4], re.I), "a closed video says why, and never advises a downloader", l)
+        # an answer that is cut off, a model that hangs, one that fails: the next one is asked, and the video is heard
+        for vid, what in (("cutvideo001", "an answer that was cut off is not kept: the next model hears it whole"), ("stuckvideo1", "a model that hangs and one that fails do not end the video")):
+            code, r = call("POST", "/jobs", tok, {"yt": "https://youtu.be/" + vid, "title": vid}); t1 = time.time(); s = await asyncio.to_thread(wait, r["id"], tok, lambda x: x.get("state") in ("done", "error"), 40); g = call("GET", f"/jobs/{r['id']}?text=1", tok)[1]
+            ok(s.get("state") == "done" and "A short talk about patience." in json.dumps(g) and time.time() - t1 < 25, what, (s, [x for x in SEEN if x[0] == vid]))
         # the day is full: it waits by itself, and other work goes on
+        await pg.wait_for_timeout(6000)   # the models that failed have rested
         STATE["full"] = True; await paste("https://youtu.be/longvideo02"); await pg.wait_for_timeout(9000); l = await pg.evaluate("JundRecs.all().then(l => l.map(x => [x.status, x.err || '']))"); w = [x for x in l if x[0] == "waiting"]; ok(w and "يكمل الخادم وحده" in w[0][1], "a full day is told honestly: the server goes on by itself", l)
         await pg.evaluate("JN.show('assistant')"); await pg.wait_for_timeout(300); await pg.screenshot(path="/tmp/yt-full.png")
         code, j = call("GET", "/jobs", tok); full = [x for x in j["jobs"] if x["state"] == "run"]; ok(full and full[0]["wait"] > (time.time() + 60) * 1000 and full[0]["err"] == "quota", "the job waits for tomorrow", full)
@@ -91,14 +100,15 @@ def country():
 def main():
     country(); srv = ThreadingHTTPServer(("127.0.0.1", 8798), FakeGoogle); threading.Thread(target=srv.serve_forever, daemon=True).start()
     cfg = re.sub(r"(?ms)^\[ai\].*?^binding[^\n]*\n", "", open(os.path.join(ROOT, "server/wrangler.toml"), encoding="utf-8").read()); open(os.path.join(ROOT, "server/wrangler.test.toml"), "w", encoding="utf-8").write(cfg)
-    log = open("/tmp/server-yt.log", "w"); w = subprocess.Popen(["npx", "--yes", "wrangler@4", "dev", "-c", "wrangler.test.toml", "--port", str(PORT), "--ip", "127.0.0.1", "--persist-to", tempfile.mkdtemp(), "--var", "GEMINI_API_KEY:test", "--var", "GEMINI_BASE:http://127.0.0.1:8798", "--var", "JOB_KEEP_MS:90000"], cwd=os.path.join(ROOT, "server"), stdout=log, stderr=log, start_new_session=True)
+    log = open("/tmp/server-yt.log", "w"); w = subprocess.Popen(["npx", "--yes", "wrangler@4", "dev", "-c", "wrangler.test.toml", "--port", str(PORT), "--ip", "127.0.0.1", "--persist-to", tempfile.mkdtemp(), "--var", "GEMINI_API_KEY:test", "--var", "GEMINI_BASE:http://127.0.0.1:8798", "--var", "JOB_KEEP_MS:90000", "--var", "YT_START_MS:2500"], cwd=os.path.join(ROOT, "server"), stdout=log, stderr=log, start_new_session=True)
     try:
         for _ in range(90):
             try: ready = call("GET", "/")[1]; break
             except Exception: time.sleep(1)
         else: raise SystemExit("the server did not start: " + open("/tmp/server-yt.log").read()[-800:])
         ok(ready.get("ytjobs") and not ready.get("noyt"), "the server says it can hear videos", ready); ok(call("POST", "/jobs", None, {"yt": "https://youtu.be/longvideo01"})[0] == 401, "without an account there are no server jobs")
-        tok = asyncio.run(app()); jid, t = STATE["left"]; time.sleep(max(0, 66 - (time.time() - t))); left = [x["id"] for x in call("GET", "/jobs", tok)[1]["jobs"]]   # three days are 90 seconds in this test, two days 60
+        tok = asyncio.run(app()); jid, t = STATE["left"]
+        time.sleep(max(0, 66 - (time.time() - t))); left = [x["id"] for x in call("GET", "/jobs", tok)[1]["jobs"]]   # three days are 90 seconds in this test, two days 60
         ok(jid not in left and left, "what was never finished is deleted by itself, on time, and what waits is not", left); ok(call("POST", "/jobs", tok, {"yt": "https://evil.com/x"})[0] == 400, "a link that is not YouTube is refused")
     finally:
         os.killpg(w.pid, signal.SIGTERM); srv.shutdown()

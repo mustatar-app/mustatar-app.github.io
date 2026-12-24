@@ -127,9 +127,10 @@ document.addEventListener('click', () => setTimeout(prayerSettings, 50), true);
 /* ---------- 3. the phone's calendars, both ways ---------- */
 const cal = () => store.get('phoneCal', { on: false, show: [], write: null });
 const ask = (msg, ms) => N().ask(msg, ms);
-let calBusy = false;
+let calBusy = false, calAgain = false;
 async function calRefresh(force) {
-  const c = cal(); if (!APP() || !c.on || calBusy) return;
+  const c = cal(); if (!APP() || !c.on) return;
+  if (calBusy) { calAgain = calAgain || !!force; return; }   // a switch touched meanwhile: read once more after this
   if (!force && Date.now() - (c.at || 0) < 10 * 60e3) return;
   calBusy = true;
   try {
@@ -163,11 +164,36 @@ async function calRefresh(force) {
     const done = new Set(evs.filter(e => e.ext === 'phone' && e.done).map(e => e.id));
     for (let i = evs.length - 1; i >= 0; i--) if (evs[i].ext === 'phone') evs.splice(i, 1);
     fresh.forEach(e => { if (done.has(e.id)) e.done = true; evs.push(e); });
-    c.count = fresh.length; c.at = Date.now(); store.set('phoneCal', c);
+    // read again before saving: the person may have changed a switch while the phone was answering
+    const now = cal(); now.count = fresh.length; now.at = Date.now(); store.set('phoneCal', now);
+    store.set('phoneCalAlarms', now.alert ? calAlarmsOf(r.events || [], names) : []);
     C.save(); if (changed) C.pushSync?.();
     await calWrite();
     paintCalCard();
-  } catch {} finally { calBusy = false; }
+  } catch {} finally { calBusy = false; if (calAgain) { calAgain = false; calRefresh(true); } }
+}
+/* Alerts for the phone calendar's events, when the person asks for them: at the times set in the calendar itself, with the
+   event's own notes as the message. Kept in a list of their own on this phone (never in the synced calendar), for the next 14 days. */
+function calAlarmsOf(list, names) {
+  const now = Date.now(), usual = Number(store.get('remindDefault', 30)), out = [];
+  for (const ev of list) {
+    if (ev.mine || ev.allDay || !ev.title || ev.begin > now + 14 * 864e5) continue;
+    const d = new Date(ev.begin);
+    // an app from before this feature does not say the event's alerts: the person's usual reminder is used
+    const leads = Array.isArray(ev.alerts) ? ev.alerts.map(m => m < 0 ? 10 : m) : [usual >= 0 ? usual : 10];
+    const about = String(ev.about || '').replace(/<[^>]*>/g, ' ').replace(/[ \t]+/g, ' ').trim().slice(0, 300);
+    const clock = window.JN.dateText(d, window.ZadLang === 'ar' ? 'ar-SA-u-ca-gregory-nu-arab' : 'en-GB', { hour: 'numeric', minute: '2-digit', hour12: true });
+    for (const lead of new Set(leads)) {
+      const at = ev.begin - lead * 60e3; if (at <= now) continue;
+      out.push({ id: `pa:${ev.event}:${ev.begin}:${lead}`, of: `p:${ev.event}:${iso(d)}`, at, title: ev.title, body: [clock, ev.where, about || names[String(ev.cal)]].filter(Boolean).join(' · ') });
+    }
+  }
+  return out.sort((a, b) => a.at - b.at).slice(0, 300);   // the phone takes 1,000 reminders in all
+}
+function calAlarms() {
+  const c = cal(); if (!APP() || !c.on || !c.alert) return [];
+  const done = new Set(window.JundCal.events().filter(e => e.ext === 'phone' && e.done).map(e => e.id)), now = Date.now();
+  return (store.get('phoneCalAlarms', []) || []).filter(x => x.at > now - 60e3 && !done.has(x.of)).map(({ of, ...x }) => x);
 }
 async function calWrite() {
   const c = cal(); if (!APP() || !c.on || !c.write) return;
@@ -186,7 +212,7 @@ async function calWrite() {
   const sig = JSON.stringify([c.write, items]);
   if (sig === c.sig) return;
   const r = await ask({ action: 'calendarWrite', cal: c.write, items }, 60000);
-  if (r.ok) { c.sig = sig; c.written = items.map(x => x.id); c.wrote = r.count; store.set('phoneCal', c); }
+  if (r.ok) store.set('phoneCal', { ...cal(), sig, written: items.map(x => x.id), wrote: r.count });
 }
 async function calConnect() {
   const st = $('#ph-cal-st');
@@ -209,18 +235,20 @@ function paintCalCard() {
   const list = c.list || [];
   box.innerHTML = `<div class="ph-h">${t('Show in Mustatar', 'اعرضها في مستطر')}</div>
     ${list.map(x => `<label class="ph-row"><span class="ph-dot" style="background:${esc(x.color)}"></span><span class="ph-t" dir="auto"><b>${esc(x.name)}</b><small>${esc(x.account)}</small></span><input type="checkbox" data-show="${x.id}"${(c.show || []).includes(x.id) ? ' checked' : ''}></label>`).join('')}
+    <label class="ph-row"><span class="ph-t"><b>${t('Alert me from Mustatar too', 'نبّهني من مستطر أيضًا')}</b><small style="white-space:normal">${t('At the times set in your calendar, with the event’s notes. Your calendar app keeps its own alerts.', 'في الأوقات المضبوطة في تقويمك، ومعها تفاصيل الموعد. ويبقى تنبيه تطبيق التقويم كما هو.')}</small></span><input type="checkbox" id="ph-cal-alert"${c.alert ? ' checked' : ''}></label>
     <label class="field" style="margin-top:10px"><span>${t('Put Mustatar’s items in', 'ضع عناصر مستطر في')}</span><select id="ph-write"><option value="">${t('Nowhere (only read)', 'لا مكان (قراءة فقط)')}</option>
       ${list.filter(x => x.writable).map(x => `<option value="${x.id}"${c.write === x.id ? ' selected' : ''}>${esc(x.name)} · ${esc(x.account)}</option>`).join('')}</select></label>
     <p class="muted fine">${c.at ? t(`✓ ${c.count || 0} events from your phone. ${c.write ? `${c.wrote || 0} Mustatar items in your calendar.` : ''}`, `✓ ${c.count || 0} موعدًا من جوالك. ${c.write ? `${c.wrote || 0} من عناصر مستطر في تقويمك.` : ''}`) : t('Reading…', 'جارٍ القراءة…')}</p>
     <div class="row-gap"><button type="button" class="ghost small" id="ph-cal-now">${t('Sync now', 'زامن الآن')}</button><button type="button" class="link" id="ph-cal-off">${t('Disconnect', 'افصل')}</button></div>`;
   box.querySelectorAll('[data-show]').forEach(b => b.onchange = () => { const c2 = cal(); const id = Number(b.dataset.show); c2.show = b.checked ? [...new Set([...(c2.show || []), id])] : (c2.show || []).filter(x => x !== id); store.set('phoneCal', c2); calRefresh(true); });
   $('#ph-write').onchange = e => { const c2 = cal(); c2.write = e.target.value ? Number(e.target.value) : null; c2.sig = ''; store.set('phoneCal', c2); if (!c2.write) ask({ action: 'calendarClear' }); calRefresh(true); };
+  $('#ph-cal-alert').onchange = e => { const c2 = cal(); c2.alert = e.target.checked; store.set('phoneCal', c2); if (!c2.alert) store.set('phoneCalAlarms', []); window.JundCal.pushSync?.(); calRefresh(true); };
   $('#ph-cal-now').onclick = () => calRefresh(true);
   $('#ph-cal-off').onclick = async () => {
     if (!(await window.JundConfirm(t('Disconnect? Mustatar’s copies are taken out of your phone’s calendar; your phone’s events leave Mustatar.', 'فصل؟ تُحذف نسخ مستطر من تقويم جوالك، وتخرج مواعيد جوالك من مستطر.')))) return;
     await ask({ action: 'calendarClear' });
     const evs = window.JundCal.events(); for (let i = evs.length - 1; i >= 0; i--) if (evs[i].ext === 'phone') evs.splice(i, 1);
-    window.JundCal.save(); store.set('phoneCal', { on: false, show: [], write: null }); paintCalCard();
+    store.set('phoneCal', { on: false, show: [], write: null }); store.set('phoneCalAlarms', []); window.JundCal.save(); paintCalCard();
   };
 }
 
@@ -470,5 +498,5 @@ async function watchCheck(dev) {
   try { const base = (await (await fetch('server.json', { cache: 'no-cache' })).json()).url; await N().ask({ action: 'watchSet', base, dev }, 4000); } catch {}
 }
 if (store.get('watchDev')) setTimeout(() => watchCheck(store.get('watchDev')), 4000);
-window.JundPhone = { watchCheck, folderScan, folderTake, prayerAlarms, spoken, sayNow, pushWidgets, widgetData, calRefresh, fitRead, paintFitHome, previewWidgets: () => N()?.ask?.({ action: 'widgetPreview' }, 30000) };
+window.JundPhone = { watchCheck, folderScan, folderTake, prayerAlarms, calAlarms, spoken, sayNow, pushWidgets, widgetData, calRefresh, fitRead, paintFitHome, previewWidgets: () => N()?.ask?.({ action: 'widgetPreview' }, 30000) };
 })();

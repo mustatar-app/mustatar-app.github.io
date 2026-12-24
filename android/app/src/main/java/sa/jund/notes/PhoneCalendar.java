@@ -53,6 +53,7 @@ final class PhoneCalendar {
         String[] cols = {CalendarContract.Instances.EVENT_ID, CalendarContract.Instances.TITLE, CalendarContract.Instances.BEGIN,
             CalendarContract.Instances.END, CalendarContract.Instances.ALL_DAY, CalendarContract.Instances.CALENDAR_ID,
             CalendarContract.Instances.EVENT_LOCATION, CalendarContract.Events.UID_2445, CalendarContract.Instances.DESCRIPTION};
+        java.util.Map<Long, JSONArray> alerts = alerts(ctx);
         JSONArray out = new JSONArray();
         try (Cursor c = ctx.getContentResolver().query(b.build(), cols, null, null, CalendarContract.Instances.BEGIN + " ASC")) {
             while (c != null && c.moveToNext() && out.length() < 3000) {
@@ -61,11 +62,29 @@ final class PhoneCalendar {
                 boolean mine = uid.startsWith("mustatar-");
                 if (!mine && !want.contains(cal)) continue;
                 out.put(new JSONObject().put("event", c.getLong(0)).put("title", nz(c.getString(1))).put("begin", c.getLong(2)).put("end", c.getLong(3))
-                    .put("allDay", c.getInt(4) == 1).put("cal", cal).put("where", nz(c.getString(6))).put("mine", mine ? uid.substring(9) : ""));
+                    .put("allDay", c.getInt(4) == 1).put("cal", cal).put("where", nz(c.getString(6))).put("mine", mine ? uid.substring(9) : "")
+                    .put("about", cut(nz(c.getString(8)), 600)).put("alerts", alerts.containsKey(c.getLong(0)) ? alerts.get(c.getLong(0)) : new JSONArray()));
             }
         }
         return out;
     }
+
+    /** The alerts set on each event, in minutes before it (−1: the calendar's usual one). */
+    private static java.util.Map<Long, JSONArray> alerts(Context ctx) {
+        java.util.Map<Long, JSONArray> out = new java.util.HashMap<>();
+        String[] cols = {CalendarContract.Reminders.EVENT_ID, CalendarContract.Reminders.MINUTES, CalendarContract.Reminders.METHOD};
+        try (Cursor c = ctx.getContentResolver().query(CalendarContract.Reminders.CONTENT_URI, cols, null, null, null)) {
+            while (c != null && c.moveToNext()) {
+                int how = c.getInt(2);
+                if (how == CalendarContract.Reminders.METHOD_EMAIL || how == CalendarContract.Reminders.METHOD_SMS) continue;
+                JSONArray a = out.get(c.getLong(0));
+                if (a == null) out.put(c.getLong(0), a = new JSONArray());
+                a.put(c.getInt(1));
+            }
+        } catch (Exception ignored) {}
+        return out;
+    }
+    private static String cut(String s, int n) { return s.length() > n ? s.substring(0, n) : s; }
 
     /** Writes Mustatar's items into one calendar: new ones added, changed ones updated, removed ones deleted. */
     static JSONObject write(Context ctx, long cal, JSONArray items) throws Exception {

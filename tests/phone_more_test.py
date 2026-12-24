@@ -123,6 +123,15 @@ def main():
         page.js("JundPhone.calRefresh(true)", timeout=40); time.sleep(4)
         got = page.js("JundCal.events().filter(e => e.ext === 'phone').map(e => e.title)")
         check(isinstance(got, list) and "Dentist (from phone)" in got, f"an event from the phone's calendar shows in Mustatar ({got})")
+        # "Alert me from Mustatar too": the event's own alert and notes, read from the phone
+        ev = __import__("re").search(r"_id=(\d+)", adb("shell", f"content query --uri content://com.android.calendar/events --projection _id --where {shlex.quote('calendar_id=' + str(cid))}"))
+        if ev:
+            adb("shell", f"content insert --uri content://com.android.calendar/reminders --bind event_id:i:{ev.group(1)} --bind minutes:i:45 --bind method:i:1")
+            adb("shell", f"content update --uri content://com.android.calendar/events/{ev.group(1)} --bind {shlex.quote('description:s:Bring the X-ray')}")
+            page.js("(() => { const c = JSON.parse(localStorage.getItem('jn_phoneCal')); c.alert = true; localStorage.setItem('jn_phoneCal', JSON.stringify(c)); return true; })()")
+            page.js("JundPhone.calRefresh(true)", timeout=40); time.sleep(4)
+            al = page.js("JundPhone.calAlarms()")
+            check(isinstance(al, list) and any(abs(x["at"] - (start_ms - 45 * 60000)) < 1000 and "Bring the X-ray" in x["body"] for x in al), f"the event's own alert and notes become a Mustatar reminder ({al})")
         rows = adb("shell", "content", "query", "--uri", "content://com.android.calendar/events", "--projection", "_id:title:uid2445", "--where", f"calendar_id={cid}")
         print("     phone calendar now:", rows[:600], flush=True)
         check("Write the report (from Mustatar)" in rows and "mustatar-" in rows, "Mustatar's item is written into the phone's calendar")

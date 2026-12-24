@@ -294,6 +294,7 @@ async function pushRoutes(req, env, h, path, url) {
     }
     return json({ ok: true, count: r.count }, 200, h);
   }
+  if (path === '/push/forget' && req.method === 'POST') return json(await ph.forget(), 200, h);
   if (path === '/push/due') {
     let due = await ph.due();
     if (!due) { const old = await env.PUSH.get('s:' + id, 'json'), now = Date.now(); due = (old?.reminders || []).filter(r => r.at <= now + 60e3 && r.at > now - 30 * 60e3); }   // a phone that has not moved yet

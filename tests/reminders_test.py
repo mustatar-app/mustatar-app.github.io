@@ -51,6 +51,7 @@ def main():
         ok(len(knocks(2)) == 1 and len(call(f"/push/due?id={pid(2)}")[1]["due"]) == 2, "two together are one knock, and a reminder that was removed stays silent", knocks(2))
         # the person switched notifications off
         FAIL[pid(3)] = 410; sync(3, [{"at": at(2), "title": "x", "tag": "x"}, {"at": at(5), "title": "y", "tag": "y"}]); time.sleep(8); ok(len(knocks(3)) == 1 and not call(f"/push/due?id={pid(3)}")[1]["due"], "a phone that switched off is forgotten", knocks(3))
+        sync(7, [{"at": at(3), "title": "x", "tag": "x"}]); call("/push/forget", {"id": pid(7)}); time.sleep(5); ok(not knocks(7) and not call(f"/push/due?id={pid(7)}")[1]["due"], "a phone whose person switched notifications off is forgotten at once")
         # the test button
         sync(4, []); r = call("/push/test", {"id": pid(4)})[1]; ok(r.get("ok") and call(f"/push/due?id={pid(4)}")[1]["due"][0]["title"] == "Test reminder", "the test button rings", r); ok(call("/push/test", {"id": pid(5)})[0] == 404, "and an unknown phone does not")
         # the old store: what was shown is not lost or repeated, and the phone moves at its first visit

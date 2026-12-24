@@ -543,6 +543,11 @@ if (android) android.onmessage = e => {
 let pushBusy = false;
 async function pushSync(force) {
   if (android) { nativeMessage('sync', { items: nativeReminders() }); return null; }
+  // notifications were switched off in the browser: the server forgets this phone's reminders
+  if ('Notification' in window && Notification.permission === 'denied' && store.get('pushId') && navigator.onLine) {
+    try { await window.JN.serverFetch('/push/forget', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: store.get('pushId') }) }); store.set('pushId', ''); store.set('pushSent', null); store.set('pushOk', false); } catch {}
+    return null;
+  }
   if (pushBusy || !('PushManager' in window) || !('serviceWorker' in navigator) || Notification.permission !== 'granted' || !navigator.onLine) return null;
   pushBusy = true;
   try {

@@ -29,7 +29,7 @@ export async function sendPush(env, sub) {
   return fetch(env.PUSH_BASE ? env.PUSH_BASE + at.pathname : sub.endpoint, { method: 'POST', headers: { TTL: '3600', Urgency: 'high', Authorization: `vapid t=${unsigned}.${b64u(sig)}, k=${k.pub}`, 'Content-Length': '0' }, redirect: 'manual' });
 }
 
-const HALF_HOUR = 30 * 60e3;
+const HALF_HOUR = 30 * 60e3, MONTH = 30 * 864e5;
 export const phoneId = id => /^[a-f0-9]{16,64}$/.test(id || '');
 export const phone = (env, id) => env.PHONES && phoneId(id) ? env.PHONES.get(env.PHONES.idFromName('phone:' + id)) : null;
 const tidy = r => ({ at: +r.at || 0, title: String(r.title || '').slice(0, 120), body: String(r.body || '').slice(0, 200), tag: String(r.tag || '').slice(0, 80), ...(r.url ? { url: String(r.url).slice(0, 80) } : {}) });
@@ -48,7 +48,7 @@ export class Phone extends DurableObject {
     this.last ??= old ? JSON.stringify(old) : '';
     const extra = (old?.reminders || []).filter(r => r.own && !r.sent && r.at > now - HALF_HOUR);   // the server's own news ("your recording is ready") not yet told
     const list = [...(Array.isArray(reminders) ? reminders : []).slice(0, 200).map(r => { const x = tidy(r); return { ...x, sent: sent.has(x.tag) }; }).filter(r => r.at > now - 6 * 3600e3), ...extra];
-    await this.keep({ sub: { endpoint: sub.endpoint, keys: sub.keys }, reminders: list }); await this.plan();
+    await this.keep({ sub: { endpoint: sub.endpoint, keys: sub.keys }, reminders: list, seen: now }); await this.plan();
     return { ok: true, count: list.length, first: !old };
   }
   // what the phone shows when it is woken
@@ -64,18 +64,21 @@ export class Phone extends DurableObject {
     await this.keep({ ...r, reminders: [...r.reminders.filter(y => !y.tag.startsWith('test-')), { at: Date.now(), title: 'Test reminder', body: 'Reminders work even when Mustatar is closed.', tag: 'test-' + Date.now(), sent: true }] });
     const p = await sendPush(this.env, r.sub).catch(() => null); return { ok: !!p?.ok, status: p?.status || 0 };
   }
-  // the next time to wake: the first reminder that was not shown yet
+  // notifications were switched off, or the phone has not been seen for a month: nothing of it stays here
+  async forget() { this.kept = undefined; this.last = undefined; await this.s.deleteAlarm(); await this.s.deleteAll(); return { ok: true }; }
+  // the next time to wake: the first reminder that was not shown yet, or the day to forget the phone
   async plan(after = 0) {
     const r = await this.rec(), now = Date.now(), t = (r?.reminders || []).filter(x => !x.sent && x.at > now - HALF_HOUR).reduce((m, x) => Math.min(m, x.at), Infinity), was = await this.s.getAlarm();
-    if (t === Infinity) { if (was) await this.s.deleteAlarm(); return; }
-    const at = Math.max(t, now + Math.max(500, after)); if (was !== at) await this.s.setAlarm(at);
+    if (!r) return;
+    const at = Math.max(Math.min(t, (r.seen || now) + MONTH), now + Math.max(500, after)); if (was !== at) await this.s.setAlarm(at);
   }
   async alarm() {
     const r = await this.rec(); if (!r) return;
+    if (Date.now() - (r.seen || Date.now()) >= MONTH) return this.forget();
     const now = Date.now(), due = r.reminders.filter(x => !x.sent && x.at <= now + 30e3 && x.at > now - HALF_HOUR);
     if (due.length) {
       const p = await sendPush(this.env, r.sub).catch(() => null);
-      if (p && (p.status === 404 || p.status === 410)) { this.kept = undefined; this.last = undefined; return this.s.deleteAll(); }   // the person switched notifications off
+      if (p && (p.status === 404 || p.status === 410)) return this.forget();   // the person switched notifications off
       if (!p?.ok) return this.plan(60e3);   // the notification service did not take it: again in a minute, for half an hour
       const told = new Set(due.map(x => x.tag)); await this.keep({ ...r, reminders: r.reminders.filter(x => x.at > now - 6 * 3600e3).map(x => told.has(x.tag) ? { ...x, sent: true } : x) });
     }

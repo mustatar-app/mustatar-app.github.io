@@ -543,6 +543,11 @@ if (android) android.onmessage = e => {
 let pushBusy = false;
 async function pushSync(force) {
   if (android) { nativeMessage('sync', { items: nativeReminders() }); return null; }
+  // notifications were switched off in the browser: the server forgets this phone's reminders
+  if ('Notification' in window && Notification.permission === 'denied' && store.get('pushId') && navigator.onLine) {
+    try { await window.JN.serverFetch('/push/forget', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: store.get('pushId') }) }); store.set('pushId', ''); store.set('pushSent', null); store.set('pushOk', false); } catch {}
+    return null;
+  }
   if (pushBusy || !('PushManager' in window) || !('serviceWorker' in navigator) || Notification.permission !== 'granted' || !navigator.onLine) return null;
   pushBusy = true;
   try {
@@ -558,8 +563,11 @@ async function pushSync(force) {
     const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(sub.endpoint));
     const id = [...new Uint8Array(hash)].slice(0, 16).map(b => b.toString(16).padStart(2, '0')).join('');
     const c = await caches.open('jn-push'); await c.put('id', new Response(id)); await c.put('server', new Response(base));
-    const r = await fetch(base + '/push/sync', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, sub: sub.toJSON(), reminders: reminderList() }) });
-    store.set('pushOk', r.ok); store.set('pushId', id);
+    // the server is told only when the coming reminders changed (or once a day)
+    const reminders = reminderList(), coming = l => JSON.stringify((l || []).filter(x => x.at > Date.now())), was = store.get('pushSent', null);
+    if (!force && store.get('pushOk') && was?.to === base + id && Date.now() - was.t < 20 * 36e5 && coming(was.list) === coming(reminders)) return { base, id };
+    const r = await fetch(base + '/push/sync', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, sub: sub.toJSON(), reminders }) });
+    store.set('pushOk', r.ok); store.set('pushId', id); if (r.ok) store.set('pushSent', { to: base + id, t: Date.now(), list: reminders });
     return r.ok ? { base, id } : null;
   } catch (e) { store.set('pushOk', false); return null; } finally { pushBusy = false; }
 }
@@ -637,7 +645,7 @@ $('#notif-allow').onclick = async () => { if (android) { nativeMessage('permissi
 $('#notif-test').onclick = async () => {
   if (android) { nativeMessage('test'); toast(L('Test reminder scheduled. You can close Mustatar.', 'جُدول إشعار تجريبي. يمكنك إغلاق مستطر.')); return; }
   $('#notif-status').textContent = 'Sending a test… you can close the app now.';
-  const ok = await pushSync();
+  const ok = await pushSync(true);
   if (!ok) { $('#notif-status').textContent = '✗ Could not connect closed-app reminders on this browser. In-app reminders still work. (On Android, open Mustatar with Chrome.)'; return; }
   const r = await fetch(ok.base + '/push/test', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: ok.id }) }).then(x => x.json()).catch(() => ({}));
   $('#notif-status').textContent = r.ok ? '✓ Test sent. A notification should appear in a few seconds.' : '✗ The test did not go through (' + (r.status || 'no answer') + ').';

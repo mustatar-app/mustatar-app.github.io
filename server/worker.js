@@ -14,8 +14,10 @@ import { UserSpace, Accounts, accountRoutes, aiGate, claudeAllowed, jobRoutes, o
 import { SharedNote, shareRoutes } from './share.js';
 import { linkRoute } from './link.js';
 import * as AI from './engine.js';
+import { Phone, phone, phoneId, sendPush, vapid } from './phone.js';
 import { closedHere, HEAR, HEAR_MODELS, parts as ytParts, resting, ytId } from './youtube.js';
 export { UserSpace, Accounts };   // each person's own database, and the sign-in database (see space.js)
+export { Phone };                 // the reminders of one phone, with its own alarm clock (see phone.js)
 export { SharedNote };            // a note shared with friends: one small database per shared note (see share.js)
 
 const ALLOWED = ['https://mustatar-app.github.io', 'https://dawajund-1.github.io'];
@@ -276,55 +278,29 @@ async function askFile(req, env, h, ctx, direct, mayClaude = async () => false) 
 const unxml = s => s.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
 
 /* ---------- reminders when the app is closed (Web Push, no message body) ---------- */
-const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-const unb64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), c => c.charCodeAt(0));
-async function vapid(env) {
-  let k = await env.PUSH.get('vapid', 'json');
-  if (!k) {
-    const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
-    k = { priv: await crypto.subtle.exportKey('jwk', pair.privateKey), pub: b64u(await crypto.subtle.exportKey('raw', pair.publicKey)) };
-    await env.PUSH.put('vapid', JSON.stringify(k));
-  }
-  return k;
-}
-async function sendPush(env, sub) {
-  const k = await vapid(env), aud = new URL(sub.endpoint).origin;
-  const enc = o => b64u(new TextEncoder().encode(JSON.stringify(o)));
-  const unsigned = enc({ typ: 'JWT', alg: 'ES256' }) + '.' + enc({ aud, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: 'https://mustatar-app.github.io/' });
-  const key = await crypto.subtle.importKey('jwk', k.priv, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
-  const sig = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, new TextEncoder().encode(unsigned));
-  return fetch(sub.endpoint, { method: 'POST', headers: { TTL: '3600', Urgency: 'high', Authorization: `vapid t=${unsigned}.${b64u(sig)}, k=${k.pub}`, 'Content-Length': '0' }, redirect: 'manual' });
-}
 async function pushRoutes(req, env, h, path, url) {
   if (!env.PUSH) return json({ error: 'push not set up', code: 'nopush' }, 501, h);
   if (path === '/push/key') return json({ key: (await vapid(env)).pub }, 200, h);
+  const b = req.method === 'POST' ? await req.json().catch(() => ({})) : {}, id = b.id || url.searchParams.get('id') || '', ph = phone(env, id);
+  if (!phoneId(id)) return json({ error: 'bad' }, 400, h);
+  if (!ph) return json({ error: 'push not set up', code: 'nopush' }, 501, h);
   if (path === '/push/sync' && req.method === 'POST') {
-    const b = await req.json().catch(() => ({}));
-    if (!/^[a-f0-9]{16,64}$/.test(b.id || '') || !pushEndpointOk(b.sub?.endpoint)) return json({ error: 'bad' }, 400, h);
-    const old = await env.PUSH.get('s:' + b.id, 'json');
-    const sent = new Set((old?.reminders || []).filter(r => r.sent).map(r => r.tag));
-    const reminders = (b.reminders || []).slice(0, 200).map(r => ({ at: +r.at, title: String(r.title).slice(0, 120), body: String(r.body || '').slice(0, 200), tag: String(r.tag).slice(0, 80), sent: sent.has(String(r.tag)) }))
-      .filter(r => r.at > Date.now() - 6 * 3600e3);
-    await env.PUSH.put('s:' + b.id, JSON.stringify({ sub: b.sub, reminders }));
-    const idx = new Set(await env.PUSH.get('index', 'json') || []);
-    if (!idx.has(b.id)) { idx.add(b.id); await env.PUSH.put('index', JSON.stringify([...idx])); }
-    return json({ ok: true, count: reminders.length }, 200, h);
+    if (!pushEndpointOk(b.sub?.endpoint)) return json({ error: 'bad' }, 400, h);
+    const r = await ph.sync({ sub: b.sub, reminders: b.reminders });
+    // a phone from before (kept in the shared store): it moves to its own store at its first visit, with what it was shown
+    if (r.first) {
+      const idx = await env.PUSH.get('index', 'json') || [];
+      if (idx.includes(id)) { await env.PUSH.put('index', JSON.stringify(idx.filter(x => x !== id))); await env.PUSH.delete('s:' + id); }
+    }
+    return json({ ok: true, count: r.count }, 200, h);
   }
+  if (path === '/push/forget' && req.method === 'POST') return json(await ph.forget(), 200, h);
   if (path === '/push/due') {
-    const id = url.searchParams.get('id') || '';
-    const rec = /^[a-f0-9]{16,64}$/.test(id) ? await env.PUSH.get('s:' + id, 'json') : null;
-    const now = Date.now();
-    return json({ due: (rec?.reminders || []).filter(r => r.at <= now + 60e3 && r.at > now - 30 * 60e3) }, 200, h);
+    let due = await ph.due();
+    if (!due) { const old = await env.PUSH.get('s:' + id, 'json'), now = Date.now(); due = (old?.reminders || []).filter(r => r.at <= now + 60e3 && r.at > now - 30 * 60e3); }   // a phone that has not moved yet
+    return json({ due }, 200, h);
   }
-  if (path === '/push/test' && req.method === 'POST') {
-    const b = await req.json().catch(() => ({}));
-    const rec = await env.PUSH.get('s:' + b.id, 'json');
-    if (!rec) return json({ error: 'not found' }, 404, h);
-    rec.reminders.push({ at: Date.now(), title: 'Test reminder', body: 'Reminders work even when Mustatar is closed.', tag: 'test-' + Date.now(), sent: false });
-    await env.PUSH.put('s:' + b.id, JSON.stringify(rec));
-    const r = await sendPush(env, rec.sub);
-    return json({ ok: r.ok, status: r.status }, 200, h);
-  }
+  if (path === '/push/test' && req.method === 'POST') { const r = await ph.test(); return r ? json(r, 200, h) : json({ error: 'not found' }, 404, h); }
   return json({ error: 'not found' }, 404, h);
 }
 /* ---------- a daily ceiling on paid work (web searches), so a mistake or abuse cannot empty the credit ---------- */
@@ -400,9 +376,10 @@ async function runWatches(env) {
         rec.found = [...(rec.found || []), f].slice(-30);
         // a notification now (browser / home-screen app); the Android app checks for news by itself
         if (rec.pushId) {
-          const pr = await env.PUSH.get('s:' + rec.pushId, 'json');
+          const news = { title: (w.lang === 'en' ? '🔎 News: ' : '🔎 جديد: ') + (f.headline || w.q).slice(0, 100), body: f.text.slice(0, 180), tag: 'watch-' + f.id };
+          const pr = await phone(env, rec.pushId)?.tell(news) ? null : await env.PUSH.get('s:' + rec.pushId, 'json');
           if (pr) {
-            pr.reminders.push({ at: Date.now(), title: (w.lang === 'en' ? '🔎 News: ' : '🔎 جديد: ') + (f.headline || w.q).slice(0, 100), body: f.text.slice(0, 180), tag: 'watch-' + f.id, sent: false });
+            pr.reminders.push({ at: Date.now(), ...news, sent: false });
             await env.PUSH.put('s:' + rec.pushId, JSON.stringify(pr));
             const s = await sendPush(env, pr.sub).catch(() => null);
             if (s?.ok) { pr.reminders[pr.reminders.length - 1].sent = true; await env.PUSH.put('s:' + rec.pushId, JSON.stringify(pr)); }
@@ -476,7 +453,7 @@ async function icsFeed(env, id) {
   return new Response(lines.join('\r\n'), { headers: { 'content-type': 'text/calendar; charset=utf-8', 'cache-control': 'max-age=900', 'access-control-allow-origin': '*' } });
 }
 
-// every minute: wake the phones that have a reminder due now
+// every minute: things being followed on the web, and the phones that have not moved to their own store yet (phone.js)
 async function cron(env) {
   if (!env.PUSH) return;
   await runWatches(env).catch(e => console.log('watches failed', e?.message));

@@ -8,7 +8,7 @@ URL = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8765/"
 bad = []
 def ok(c, name, more=""):
     print(("PASS " if c else "FAIL ") + name + ("" if c else f"  — {more}")); bad.extend([] if c else [name])
-WATCH = """window.__cls = 0; window.__asked = 0; window.__no = [];
+WATCH = """window.__cls = 0; window.__asked = 0; window.__no = []; addEventListener('mustatar-open', () => { window.__open ??= performance.now(); });
 new PerformanceObserver(l => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.__cls += e.value; }).observe({ type: 'layout-shift', buffered: true });
 addEventListener('securitypolicyviolation', e => window.__no.push(e.violatedDirective + ' ' + e.blockedURI + ' ' + e.sourceFile + ':' + e.lineNumber));
 const g = navigator.geolocation; if (g) for (const k of ['getCurrentPosition', 'watchPosition']) { const f = g[k].bind(g); g[k] = (...a) => { window.__asked++; return f(...a); }; }"""
@@ -28,9 +28,13 @@ async def main():
                     try: sizes[x.url] = len(await x.body())
                     except Exception: pass
                 pg.on("response", lambda x: asyncio.ensure_future(weigh(x)))
-                await pg.goto(URL); await pg.wait_for_function("window.JundLater && JundLater.all", timeout=60000); await pg.wait_for_timeout(3500)
+                await pg.goto(URL + ("" if old else "?intro=1")); await pg.wait_for_function("window.JundLater && JundLater.all", timeout=60000); await pg.wait_for_timeout(3500)
                 other = sorted({re.sub(r"^https?://([^/]+).*", r"\1", u) for u in asked if u.startswith("http") and not u.startswith(URL)} - {"jund-notes-ai.dawajund.workers.dev"})
-                ok(not other, f"{who}: nothing is asked from another company", other)
+                # the welcome of a new person offers "Continue with Google": Google's button comes only when that screen is open, never before
+                if not old:
+                    g = await pg.evaluate("[window.__open || 0, performance.getEntriesByType('resource').filter(e => /google|gstatic/.test(e.name)).map(e => Math.round(e.startTime))]"); ok(g[0] and all(x >= g[0] - 50 for x in g[1]), f"{who}: Google's sign-in is not waited for: it comes after the opening", g)
+                    other = [x for x in other if x not in ("accounts.google.com", "ssl.gstatic.com")]
+                ok(not other, f"{who}: nothing {'else ' if not old else ''}is asked from another company", other)
                 ok(await pg.evaluate("window.__asked") == 0, f"{who}: his place is not asked for at the opening")
                 j = await pg.evaluate("window.__cls"); ok(j < .1, f"{who}: the page does not jump ({j:.3f})")
                 early = await pg.evaluate("[...document.querySelectorAll('script[src]')].filter(s => s.defer).map(s => s.src)"); w = sum(sizes.get(u, 0) for u in early); ok(len(early) > 20 and w < 1_450_000, f"{who}: the code of the first screen is under 1.45 MB before packing ({w // 1000} KB)", len(early))

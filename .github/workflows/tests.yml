@@ -65,6 +65,7 @@ jobs:
           python3 tests/share_in_test.py http://localhost:8765/
           python3 tests/voice_send_test.py http://localhost:8765/
           python3 tests/alarm_options_test.py http://localhost:8765/
+          python3 tests/phone_calendar_alerts_test.py http://localhost:8765/
           python3 tests/assistant_smart_test.py http://localhost:8765/
           python3 tests/goals_test.py http://localhost:8765/
           python3 tests/agent_adhkar_test.py http://localhost:8765/

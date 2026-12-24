@@ -532,6 +532,7 @@ function nativeReminders() {
   items.push(...(window.JundBrief?.alarms?.() || []));   // a short brief before lessons and meetings
   items.push(...(window.JundCheckin?.alarms?.() || []));   // the evening check-in
   items.push(...(window.JundPhone?.prayerAlarms?.() || []));
+  items.push(...(window.JundPhone?.calAlarms?.() || []));   // the phone calendar's own events, when asked for
   items.push(...(window.JundAdhkar?.alarms?.() || []));
   items.push(...(window.JundJobs?.alarms?.() || []));   // recordings being heard on the server: when each should be ready   // adhkar after Fajr and Asr, and before sleep   // before each prayer (sound) and at the time (vibration or sound)
   return items;

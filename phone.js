@@ -182,7 +182,7 @@ function calAlarmsOf(list, names) {
     // an app from before this feature does not say the event's alerts: the person's usual reminder is used
     const leads = Array.isArray(ev.alerts) ? ev.alerts.map(m => m < 0 ? 10 : m) : [usual >= 0 ? usual : 10];
     const about = String(ev.about || '').replace(/<[^>]*>/g, ' ').replace(/[ \t]+/g, ' ').trim().slice(0, 300);
-    const clock = window.JN.dateText(d, window.ZadLang === 'ar' ? 'ar-SA-u-ca-gregory-nu-arab' : 'en-GB', { hour: 'numeric', minute: '2-digit', hour12: true });
+    const clock = window.JN.dateText(d, window.ZadLang === 'ar' ? 'ar-SA-u-ca-gregory-nu-arab' : 'en-GB', { hour: 'numeric', minute: '2-digit', hourCycle: 'h12' });
     for (const lead of new Set(leads)) {
       const at = ev.begin - lead * 60e3; if (at <= now) continue;
       out.push({ id: `pa:${ev.event}:${ev.begin}:${lead}`, of: `p:${ev.event}:${iso(d)}`, at, title: ev.title, body: [clock, ev.where, about || names[String(ev.cal)]].filter(Boolean).join(' · ') });

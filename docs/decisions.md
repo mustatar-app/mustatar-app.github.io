@@ -4,6 +4,7 @@ Newest first. One line each: date, what, why.
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-24 | The privacy page says that a signed-in person's sound passes through our server in pieces, and what is kept for reminders in the browser (waits for the owner's yes) | Since 5 December recordings are heard on the server when signed in; the page still said the sound never comes there |
 | 2026-12-24 | Reminders of the browser version: each phone has its own store and alarm on the server (`server/phone.js`, a new Durable Object class), instead of one shared store read every minute (waits for the owner's yes: `wrangler.toml`, people's data on the server) | The shared store may be read 100,000 times a day for free: 1,440 minutes × 69 phones. The 70th phone would have stopped reminders for everybody |
 | 2026-12-24 | YouTube links stay (the owner: "we need it, it's the main one"), heard by Google's own service from the public link; no captions are taken and nothing is downloaded, not even as advice | YouTube's terms forbid robots that download or read its pages, and Google Play removes such apps; Google's service is the way it offers itself |
 | 2026-12-24 | YouTube links are heard on the server when signed in: they go on with the app closed, wait for tomorrow by themselves when the day is full, and do not hold other work up. Each person: 4 hours a day; everyone together: what Google gives (8 hours) | One person could use up the whole day; closing the app stopped the work |

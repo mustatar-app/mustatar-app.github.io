@@ -22,7 +22,7 @@
 <h2>In short</h2>
 <ul>
   <li>Your notes are yours. They are kept in <b>your own private space</b>, and nobody else can see them.</li>
-  <li>Recordings are used only to make your text and notes. The sound stays <b>only on your phone</b> until its notes are saved, then <b>7 more days</b> (so a part that was cut off can be heard again), and is then deleted, unless you tick "Keep the audio". Sound never made into notes is deleted after 30 days. It is never kept on Mustatar's server.</li>
+  <li>Recordings are used only to make your text and notes. The sound stays <b>only on your phone</b> until its notes are saved, then <b>7 more days</b> (so a part that was cut off can be heard again), and is then deleted, unless you tick "Keep the audio". Sound never made into notes is deleted after 30 days. When you are signed in, the sound also passes through Mustatar's server in one-minute pieces, so that the work goes on with the app closed: each piece is deleted as soon as it is written down (one that was never finished, after 2 days), and the words after 3 days at most.</li>
   <li>Nothing is sold, nothing is shown to advertisers, and <b>Mustatar never uses your content to train AI</b>, and neither do the AI services your recordings, files and notes are sent to.</li>
   <li>You can delete everything at any time: Settings → Your account → Delete my data.</li>
 </ul>
@@ -33,6 +33,7 @@
   <li><b>In your own private space</b> (only when you create an account): a copy of the same, so it comes back on any phone. It is stored on Cloudflare's network, in a database that belongs only to your account.</li>
   <li><b>Your account:</b> your name, and your passkey's public part. Passkeys keep the secret part on your own device. If you use "Continue with Google", we keep the Google account id and email that Google shares, and nothing else from Google.</li>
   <li><b>About me:</b> what you tell the app (your work or study, languages, hours, what is hard), and, if you allow it, which screens you use most, so it can suggest what fits you. You can switch learning off or make it forget.</li>
+  <li><b>Reminders in the browser</b> (only if you allow notifications): the address your browser gives for notifications, and the time and words of your coming reminders, are kept on Mustatar's server so that it can remind you with the app closed. Switching notifications off deletes them. The Android app reminds you by itself.</li>
 </ul>
 
 <h2>The AI that writes your notes</h2>
@@ -68,7 +69,7 @@
 <h2>باختصار</h2>
 <ul>
   <li>ملاحظاتك ملكك، وتُحفظ في <b>مساحتك الخاصة</b>، ولا يراها أحد غيرك.</li>
-  <li>التسجيلات تُستخدم فقط لكتابة النص والملاحظات. يبقى الصوت <b>على جوالك فقط</b> حتى تُحفظ ملاحظاته، ثم <b>٧ أيام أخرى</b> (ليُسمع من جديد أي جزء انقطع)، ثم يُحذف، إلا إذا اخترت «احتفظ بالصوت». والصوت الذي لم تُصنع منه ملاحظات يُحذف بعد ٣٠ يومًا. ولا يُحفظ أبدًا على خادم مستطر.</li>
+  <li>التسجيلات تُستخدم فقط لكتابة النص والملاحظات. يبقى الصوت <b>على جوالك فقط</b> حتى تُحفظ ملاحظاته، ثم <b>٧ أيام أخرى</b> (ليُسمع من جديد أي جزء انقطع)، ثم يُحذف، إلا إذا اخترت «احتفظ بالصوت». والصوت الذي لم تُصنع منه ملاحظات يُحذف بعد ٣٠ يومًا. وعند تسجيل الدخول يمر الصوت أيضًا بخادم مستطر في أجزاء من دقيقة، ليستمر العمل والتطبيق مغلق: يُحذف كل جزء فور كتابته (وما لم يكتمل بعد يومين)، ويُحذف النص بعد ٣ أيام على الأكثر.</li>
   <li>لا يُباع شيء، ولا يُعرض على المعلنين، و<b>لا يستخدم مستطر محتواك لتدريب أي ذكاء اصطناعي</b>، ولا الخدمات التي يرسله إليها.</li>
   <li>يمكنك حذف كل شيء في أي وقت: الإعدادات ← حسابك ← احذف بياناتي.</li>
 </ul>
@@ -78,6 +79,7 @@
   <li><b>في مساحتك الخاصة</b> (عند إنشاء حساب فقط): نسخة منها لتعود إليك على أي جوال، محفوظة على شبكة Cloudflare في قاعدة بيانات خاصة بحسابك وحده.</li>
   <li><b>حسابك:</b> اسمك، والجزء العام من مفتاح المرور، أما الجزء السري فيبقى في جهازك. وإن استخدمت «المتابعة بحساب Google» نحفظ معرّف الحساب والبريد الذي تشاركه Google فقط.</li>
   <li><b>عني:</b> ما تخبر به التطبيق، وإن سمحت: الشاشات التي تستخدمها أكثر، ليقترح ما يناسبك. ويمكنك إيقاف التعلّم أو مسحه.</li>
+  <li><b>التذكيرات في المتصفح</b> (فقط إذا سمحت بالإشعارات): يُحفظ على خادم مستطر عنوان الإشعارات الذي يعطيه متصفحك، ووقت تذكيراتك القادمة وكلماتها، ليذكّرك والتطبيق مغلق. وإيقاف الإشعارات يحذفها. أما تطبيق أندرويد فيذكّرك وحده.</li>
 </ul>
 <h2>الذكاء الاصطناعي الذي يكتب ملاحظاتك</h2>
 <p>لتحويل التسجيل أو الصورة أو الملف إلى نص وملاحظات، يُرسل صوته أو صورته أو نصه إلى الخدمة التي تقوم بذلك، فتعيد النتيجة:</p>

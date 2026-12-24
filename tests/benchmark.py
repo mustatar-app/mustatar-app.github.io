@@ -2,7 +2,6 @@
 import json, os, subprocess, time, urllib.request, statistics as st, concurrent.futures as cf, re
 APP = {"cloudflare": "https://mustatar.dawajund.workers.dev/", "github": "https://mustatar-app.github.io/"}
 def sh(c): return subprocess.run(c, shell=True, capture_output=True, text=True)
-print(sh("npm i -g lighthouse@latest 2>&1 | tail -1; google-chrome --version").stdout, flush=True)
 def lh(name, url, extra=""):
     rows = []
     for i in range(3):
@@ -20,16 +19,15 @@ def lh(name, url, extra=""):
         print("  weight:", a.get("total-byte-weight", {}).get("displayValue"), "| requests:", len((a.get("network-requests", {}).get("details") or {}).get("items") or []), "| main thread:", a.get("mainthread-work-breakdown", {}).get("displayValue"), "| DOM:", a.get("dom-size-insight", a.get("dom-size", {})).get("displayValue"), flush=True)
         for i in ((a.get("network-requests", {}).get("details") or {}).get("items") or []):
             if (i.get("transferSize") or 0) > 60000: print("   big:", i["url"][-70:], round(i["transferSize"]/1024), "KB", i.get("mimeType"), round(i.get("networkRequestTime", 0)), round(i.get("networkEndTime", 0)), flush=True)
-lh("cloudflare, phone", APP["cloudflare"]); lh("github, phone", APP["github"]); lh("cloudflare, computer", APP["cloudflare"], "--preset=desktop")
-API = json.load(urllib.request.urlopen(APP["cloudflare"] + "server.json")).get("url") or json.load(urllib.request.urlopen(APP["cloudflare"] + "server.json"))
-print("server.json", API if isinstance(API, str) else list(API), flush=True)
-base = (API if isinstance(API, str) else API.get("base") or API.get("server") or "").rstrip("/")
+UA = {"user-agent": "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/130 Mobile Safari/537.36"}
+import urllib.error
+base = "https://jund-notes-ai.dawajund.workers.dev"
 def get(u, n=1):
-    t = time.time(); q = urllib.request.Request(u, headers={"origin": APP["cloudflare"].rstrip("/"), "accept-encoding": "br, gzip"})
+    t = time.time(); q = urllib.request.Request(u, headers={"origin": APP["cloudflare"].rstrip("/"), "accept-encoding": "br, gzip", **UA})
     try:
         with urllib.request.urlopen(q, timeout=30) as r: b = r.read(); return (time.time() - t) * 1000, r.status, len(b), dict(r.headers)
     except urllib.error.HTTPError as e: return (time.time() - t) * 1000, e.code, 0, dict(e.headers)
-for u in [APP["cloudflare"], APP["cloudflare"] + "app.js", APP["cloudflare"] + "vendor/fonts/inter.woff2", APP["github"] + "app.js", base + "/"]:
+for u in [APP["cloudflare"], APP["cloudflare"] + "app.js", APP["cloudflare"] + "vendor/fonts/inter.woff2", APP["github"] + "app.js", base + "/", base + "/ytmeta?url=https://www.youtube.com/watch?v=dQw4w9WgXcQ"]:
     a = [get(u) for _ in range(5)]; h = {k.lower(): v for k, v in a[-1][3].items()}
     print(f"GET | {u[-60:]} | median {st.median(x[0] for x in a):.0f} ms | {a[-1][1]} | {a[-1][2]/1024:.0f} KB | cache-control={h.get('cache-control')} | enc={h.get('content-encoding')} | csp={'content-security-policy' in h} hsts={'strict-transport-security' in h} nosniff={h.get('x-content-type-options')} ref={h.get('referrer-policy')} frame={h.get('x-frame-options')}", flush=True)
 for n in (20, 60):

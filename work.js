@@ -55,6 +55,7 @@ async function run(id) {
     dispatchEvent(new Event('mustatar-work-done'));
   } catch (e) {
     if (ctl?.signal.aborted) { await R.patch(id, { status: 'stopped', err: '' }); mark(id, false); }
+    else if (e.code === 'later') { await R.patch(id, { status: 'waiting', err: J.errText(e) }); mark(id, false); toast(`⏳ ${it.name}: ${J.errText(e)}`, 8000, { label: L('See', 'عرض'), fn: list }); }   // the server goes on by itself (app.js resumeServerJobs)
     else if (e.code === 'offline' || navigator.onLine === false) { await R.patch(id, { status: 'waiting' }); line.unshift(id); }
     else {
       await R.patch(id, { status: 'failed', err: J.errText(e) }); mark(id, false);
@@ -95,7 +96,7 @@ async function paintLine(step) {
   const run = items.find(x => x.id === now), wait = items.filter(x => x.status === 'waiting').length, bad = items.find(x => ['stopped', 'failed'].includes(x.status) && Date.now() - x.created < 3 * 864e5);
   const it = run || (wait ? items.find(x => x.status === 'waiting') : bad);
   el.hidden = !it; if (!it) return;
-  const label = run ? (lastStep || L('Working…', 'جارٍ العمل…')) : it.status === 'waiting' ? (navigator.onLine === false ? L('Waiting for the internet', 'ينتظر الإنترنت') : L('In line', 'في الدور')) : it.status === 'failed' ? L('Not finished', 'لم يكتمل') : L('Stopped', 'توقّف');
+  const label = run ? (lastStep || L('Working…', 'جارٍ العمل…')) : it.status === 'waiting' ? (it.err ? L('Goes on by itself later', 'يكمل وحده لاحقًا') : navigator.onLine === false ? L('Waiting for the internet', 'ينتظر الإنترنت') : L('In line', 'في الدور')) : it.status === 'failed' ? L('Not finished', 'لم يكتمل') : L('Stopped', 'توقّف');
   el.innerHTML = `<b class="${run ? 'spin' : ''}" aria-hidden="true">${run ? '' : it.status === 'waiting' ? '⏳' : '❚❚'}</b><span dir="auto"><strong>${esc(it.name)}</strong><small dir="auto">${esc(label)}</small></span>${run && wait ? `<em data-noi18n>+${J.ar(wait)}</em>` : ''}<i aria-hidden="true">›</i>`;
   el.onclick = list;
 }

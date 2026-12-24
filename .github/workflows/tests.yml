@@ -120,3 +120,4 @@ jobs:
           (python3 -m http.server 8765 > /dev/null 2>&1 &) || true
           python3 tests/jobs_test.py http://localhost:8765/ http://127.0.0.1:8788 || { tail -40 /tmp/server-ai.log; exit 1; }
           python3 tests/jobs_app_test.py http://localhost:8765/ http://127.0.0.1:8788 || { tail -40 /tmp/server-ai.log; exit 1; }
+          python3 tests/youtube_test.py http://localhost:8765/ || { tail -40 /tmp/server-yt.log; exit 1; }

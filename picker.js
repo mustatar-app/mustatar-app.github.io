@@ -77,6 +77,17 @@ function say(msg) {
     d.addEventListener('close', () => res());
   });
 }
+// a question with two answers, in our look; resolves with true or false (closing it is a no)
+function yesNo(title, more, yes, no) {
+  return new Promise(res => {
+    const d = sheet('pk-ask'); let v = false;
+    d.innerHTML = `<div class="pk-top"><b dir="auto">${esc(title)}</b></div>${more ? `<p class="pk-more" dir="auto">${esc(more)}</p>` : ''}<div class="cf-b"><button type="button" class="ghost" data-v="0">${esc(no || L('No', 'لا'))}</button><button type="button" class="primary" data-v="1">${esc(yes || L('Yes', 'نعم'))}</button></div>`;
+    document.body.appendChild(d); d.showModal();
+    d.querySelector('[data-v="1"]').onclick = () => { v = true; d.close(); }; d.querySelector('[data-v="0"]').onclick = () => d.close();
+    d.addEventListener('close', () => res(v));
+  });
+}
+window.JundYesNo = yesNo;
 window.alert = m => { say(String(m ?? '')); };
 window.JundPick = pick; window.JundAsk = ask; window.JundSay = say;
 })();

@@ -965,7 +965,8 @@ window.JundJobs = {
 // the server's words for a finished job become this item's text, with where each piece sits in the recording
 async function takeServerJob(item, key, id, duration = 0) {
   const full = await jobCall('GET', `/jobs/${id}?text=1`);
-  const timeline = (full.pieces || []).map(x => ({ s: Math.round(x.s), e: Math.round(x.e), t: cleanHeard(x.t) }));
+  const timeline = (full.pieces || []).map(x => ({ s: Math.round(x.s), e: Math.round(x.e), t: cleanHeard(x.t), ...(full.yt ? { yt: 1 } : {}) }));
+  if (full.yt) { item.timeline = timeline.filter(x => x.t); item.heardKey = key; item.jobId = id; return item.timeline.map(x => x.t).join('\n\n'); }
   const total = duration || timeline.at(-1)?.e || 0;
   if (timeline.length && total) timeline.at(-1).e = Math.max(timeline.at(-1).e, Math.round(total));
   item.timeline = timeline;
@@ -974,8 +975,10 @@ async function takeServerJob(item, key, id, duration = 0) {
   return timeline.map(x => x.t).filter(Boolean).join('\n\n');
 }
 // opening the app: a recording finished on the server while the app was closed becomes notes (or shows how far it got)
+const told = new Set(); let resumeTm = 0;
 async function resumeServerJobs() {
   if (!space.on()) return;
+  clearTimeout(resumeTm); let wait = false;
   const m = srvJobs(), AR = window.ZadLang === 'ar';
   for (const [key, job] of Object.entries(m)) {
     if (pending.some(p => p.jobId === job.id || heardKey(p) === key)) continue;
@@ -983,6 +986,9 @@ async function resumeServerJobs() {
     const st = await jobCall('GET', '/jobs/' + job.id).catch(e => (e.status === 404 ? { gone: true } : null));
     if (!st) continue;
     if (st.gone || (!st.ok && st.error === 'no job')) { setSrvJob(key, null); continue; }
+    if (st.state === 'error' && st.yt) {   // the video could not be heard: its line in the list says why
+      setSrvJob(key, null); if (job.txid) await window.JundRecs?.patch(job.txid, { status: 'failed', err: ytErr(ytSay[st.err] ? st.err : 'busy').message }); continue;
+    }
     if (st.state === 'done') {
       const item = { unit: job.title || (AR ? 'تسجيل' : 'Recording'), media: true, txid: job.txid || '', jobId: job.id };
       item.text = await takeServerJob(item, key, job.id).catch(() => '');
@@ -995,10 +1001,12 @@ async function resumeServerJobs() {
       window.JundCal?.toast?.(AR ? `✓ «${item.unit}» فُرّغ. تُكتب الملاحظات الآن.` : `✓ “${item.unit}” is transcribed. Making the notes now.`, 6000);
       if (store.get('autoMake', true)) window.JundWork?.again(id); else await R.patch(id, { status: 'done' });
     } else if (st.state === 'run') {
-      window.JundCal?.toast?.(AR ? `⏳ «${job.title}» يُفرَّغ على الخادم: ${ar(st.done)} من ${ar(st.n)}.` : `⏳ “${job.title}” is being transcribed on the server: ${ar(st.done)} of ${ar(st.n)}.`, 6000);
-      setTimeout(resumeServerJobs, 60_000);
+      if (!told.has(job.id)) window.JundCal?.toast?.(st.yt ? (AR ? `⏳ «${job.title}» يُسمع على الخادم.` : `⏳ “${job.title}” is being listened to on the server.`)
+        : AR ? `⏳ «${job.title}» يُفرَّغ على الخادم: ${ar(st.done)} من ${ar(st.n)}.` : `⏳ “${job.title}” is being transcribed on the server: ${ar(st.done)} of ${ar(st.n)}.`, 6000);
+      told.add(job.id); wait = true;
     }
   }
+  if (wait) resumeTm = setTimeout(() => resumeServerJobs().catch(() => {}), 60_000);
 }
 setTimeout(() => resumeServerJobs().catch(() => {}), 2500);
 // once the notes are saved, the saved pieces are no longer needed; old leftovers (30 days) go too
@@ -1030,7 +1038,69 @@ async function shrinkImage(f) {
     return await new Promise(r => c.toBlob(r, 'image/jpeg', 0.88));
   } catch { return f; }
 }
-// a YouTube video, 15 minutes at a time, until the video ends (up to 4 hours)
+/* ---------- YouTube links ----------
+   Google's own service opens the public video and writes down what is said, a quarter of an hour at a time (up to 4 hours).
+   Signed in, the server does it: it goes on with the app closed, waits by itself when the day is full, and the phone is told.
+   Without an account the phone asks for each part itself, and what was heard is kept. */
+const ytSay = {
+  video: ['Google could not open this video. It may be private, for members only, or limited by age or country. If you have its sound or video file, add the file with ＋.', 'لم تستطع Google فتح هذا الفيديو. ربما كان خاصًا أو للأعضاء فقط أو مقيّدًا بالعمر أو البلد. إن كان لديك ملف الصوت أو الفيديو فأضفه من ＋.'],
+  nospeech: ['No speech was heard in this video.', 'لم يُسمع كلام في هذا الفيديو.'],
+  busy: ['Google’s service did not answer after many tries. Try again later; what was heard is saved.', 'لم تُجب خدمة Google بعد محاولات كثيرة. حاول لاحقًا، وما سُمع محفوظ.'],
+  region: ['YouTube links are not offered in your country, because of the rules of Google’s service. If you have the sound or video file, add the file with ＋.', 'روابط يوتيوب غير متاحة في بلدك بسبب شروط خدمة Google. إن كان لديك ملف الصوت أو الفيديو فأضفه من ＋.'],
+  young: ['Google allows its video service only from the age of 18. Add the sound or video file with ＋ instead: files are heard without Google.', 'تسمح Google بخدمة الفيديو لمن بلغ ١٨ سنة فقط. أضف ملف الصوت أو الفيديو من ＋ بدلًا منه؛ فالملفات تُسمع بغير Google.'],
+};
+const ytErr = (k, code = 'yt') => Object.assign(new Error(ytSay[k][window.ZadLang === 'ar' ? 1 : 0]), { code });
+// asked once, before the first link: Google's rule for its service. Only a "yes" is kept, on this phone
+async function ytMay() {
+  if (await serverCan('noyt')) throw ytErr('region');
+  if (store.get('adult18', false)) return;
+  const AR = window.ZadLang === 'ar';
+  const yes = await window.JundYesNo(AR ? 'هل عمرك ١٨ سنة أو أكثر؟' : 'Are you 18 or older?', AR ? 'روابط يوتيوب تسمعها خدمة Google، وشرطها بلوغ ١٨ سنة. لن نسألك مرة أخرى.' : 'Google’s service listens to YouTube links, and its rules ask for 18 or older. You will not be asked again.', AR ? 'نعم' : 'Yes', AR ? 'لا' : 'No');
+  if (!yes) throw ytErr('young');
+  store.set('adult18', true);
+}
+async function hearVideo(item, signal, onStatus) {
+  const half = await heardStore.get(heardKey(item)).catch(() => null);
+  if (!(half?.yt && half.w) && space.on() && await serverCan('ytjobs')) {
+    try { return await ytOnServer(item, signal, onStatus); }
+    catch (e) { if (signal?.aborted || !e.early) throw e; }   // the server could not take it: the phone asks for it as before
+  }
+  return hearYouTube(item, signal, onStatus);
+}
+const hourOf = t => dateText(t, window.ZadLang === 'ar' ? 'ar-SA-u-nu-arab' : 'en-GB', { hour: 'numeric', minute: '2-digit' });
+async function ytOnServer(item, signal, onStatus) {
+  const AR = window.ZadLang === 'ar', key = heardKey(item); let job = srvJobs()[key], st = null;
+  try {
+    if (job) { st = await jobCall('GET', '/jobs/' + job.id).catch(e => { if (e.status === 404) return null; throw e; }); if (!st?.ok || st.state === 'error') job = null; }
+    if (!job) {
+      const r = await jobCall('POST', '/jobs', { yt: item.yt, title: item.unit || 'YouTube', push: store.get('pushId', ''), ui: AR ? 'ar' : 'en' });
+      if (!r.ok || !r.id) throw new Error(r.error || 'The server could not take this video.');
+      job = { id: r.id, yt: 1, title: item.unit || '', txid: item.txid || '', at: Date.now(), due: Date.now() + 5 * 60_000 }; setSrvJob(key, job); window.JundCal?.pushSync?.();
+      window.JundCal?.toast?.(AR ? '✓ يُسمع الفيديو الآن على الخادم. يمكنك إغلاق التطبيق، ونخبرك حين يجهز.' : '✓ The video is being listened to on the server. You can close the app; you will be told when it is ready.', 7000);
+    }
+  } catch (e) { if (e.code === 'region') throw ytErr('region'); if (!signal?.aborted && !['quota', 'signin', 'offline'].includes(e.code)) e.early = true; throw e; }
+  item.jobId = job.id;
+  for (let lost = 0; ;) {
+    try { st = await jobCall('GET', '/jobs/' + job.id); lost = 0; }
+    catch (e) { if (e.status === 404 || ++lost > 5) throw e; }
+    if (st?.state === 'done') break;
+    if (st?.state === 'error') { setSrvJob(key, null); throw ytErr(ytSay[st.err] ? st.err : 'busy'); }
+    if (st?.wait > Date.now() + 10 * 60_000) {
+      // the day is full: the server goes on by itself, and this work leaves the line so that other work can be done
+      setSrvJob(key, { ...srvJobs()[key], due: st.wait + 15 * 60_000 }); window.JundCal?.pushSync?.(); setTimeout(() => resumeServerJobs().catch(() => {}), 60_000);
+      const at = hourOf(st.wait), mine = st.err === 'mine';
+      throw Object.assign(new Error(AR ? `${mine ? 'استخدمت نصيبك من يوتيوب اليوم' : 'امتلأ وقت يوتيوب المشترك لليوم'}. يكمل الخادم وحده بعد الساعة ${at}.`
+        : `${mine ? 'You have used your YouTube time for today' : 'Today’s shared YouTube time is used up'}. The server goes on by itself after ${at}.`), { code: 'later' });
+    }
+    const m = (st?.done || 0) * 15;
+    onStatus((AR ? `يُسمع الفيديو على الخادم${m ? ': سُمعت ' + ar(m) + ' دقيقة' : ''} (يمكنك إغلاق التطبيق)` : `Listening to the video on the server${m ? `: ${m} minutes heard` : ''} (you can close the app)`)
+      + (st?.err === 'busy' ? (AR ? ' — الخدمة مشغولة، في الانتظار' : ' — the service is busy, waiting in line') : ''));
+    await sleep(5000, signal);
+  }
+  setSrvJob(key, { ...srvJobs()[key], due: 0 }); window.JundCal?.pushSync?.();
+  return takeServerJob(item, key, job.id);
+}
+// on the phone, when the server cannot: 15 minutes at a time, until the video ends
 async function hearYouTube(item, signal, onStatus) {
   const STEP = 900, key = heardKey(item);
   // each quarter of an hour that was heard is kept, so a closed app or a dropped connection goes on from the next one
@@ -1055,7 +1125,8 @@ async function hearYouTube(item, signal, onStatus) {
       }
     } catch (e) {
       if (w > 0 && e.code === 'bad') break;  // asked past the end of the video
-      if (e.code === 'bad') throw Object.assign(new Error('The AI could not open this video. It may be private, unlisted or blocked. Download it with Idarat al-Malafat, then share it to the app.'), { code: 'yt' });
+      if (e.code === 'bad') throw ytErr('video');
+      if (e.code === 'region') throw ytErr('region');
       throw e;
     }
     const ended = /\[\[END\]\]/.test(r.text);
@@ -1069,6 +1140,7 @@ async function hearYouTube(item, signal, onStatus) {
   return out.join('\n\n');
 }
 async function ytList(lines) {
+  await ytMay();
   const items = [];
   for (const raw of lines) {
     let u; try { u = new URL(raw.trim()); } catch { continue; }
@@ -1565,7 +1637,7 @@ async function hearAll() {
       const st = s => { p.status = '⏳ ' + s; window.JundRecs?.step?.(p, s); const li = $$('#pending li')[pending.indexOf(p)]; const el = li && $('.st', li); if (el) el.textContent = p.status; else renderPending(); };
       try {
         let text;
-        if (p.yt) text = await hearYouTube(p, hearCtl.signal, st);
+        if (p.yt) text = await hearVideo(p, hearCtl.signal, st);
         else if (await useServerJob(p)) {
           // on the server (goes on when the app is closed); if the server cannot take it at all, the phone does it as before
           try { text = await hearOnServer(p, hearCtl.signal, st); }
@@ -2324,7 +2396,7 @@ async function makeWork(job, status, signal, heardIt) {
       }
     } else if (!text && media) {
       if (job.kind === 'audio' && !item.file) throw new Error(AR ? 'لم يعد الصوت على الجوال. أضفه مرة أخرى.' : 'The sound is no longer on this phone. Add it again.');
-      if (item.yt) text = await hearYouTube(item, ctl.signal, status);
+      if (item.yt) text = await hearVideo(item, ctl.signal, status);
       else if (await useServerJob(item)) {
         try { text = await hearOnServer(item, ctl.signal, status); }
         catch (e) { if (ctl.signal.aborted || !e.early) throw e; text = await hearFile(item, ctl.signal, status); }

@@ -82,7 +82,7 @@ async def app():
         STATE["full"] = True; await paste("https://youtu.be/longvideo02"); await pg.wait_for_timeout(9000); l = await pg.evaluate("JundRecs.all().then(l => l.map(x => [x.status, x.err || '']))"); w = [x for x in l if x[0] == "waiting"]; ok(w and "يكمل الخادم وحده" in w[0][1], "a full day is told honestly: the server goes on by itself", l)
         await pg.evaluate("JN.show('assistant')"); await pg.wait_for_timeout(300); await pg.screenshot(path="/tmp/yt-full.png")
         code, j = call("GET", "/jobs", tok); full = [x for x in j["jobs"] if x["state"] == "run"]; ok(full and full[0]["wait"] > (time.time() + 60) * 1000 and full[0]["err"] == "quota", "the job waits for tomorrow", full)
-        code, r = call("POST", "/jobs", tok, {"title": "x", "n": 1, "langs": "ar"}); a = call("GET", f"/jobs/{r['id']}", tok)[1]; ok(a.get("state") == "upload", "a recording can still be sent"); ok(not errs, "no page errors", errs[:2])
+        code, r = call("POST", "/jobs", tok, {"title": "x", "n": 1, "langs": "ar"}); a = call("GET", f"/jobs/{r['id']}", tok)[1]; ok(a.get("state") == "upload", "a recording can still be sent"); STATE["left"] = (r["id"], time.time()); ok(not errs, "no page errors", errs[:2])
         await b.close(); return tok
 def country():
     js = "import('./server/youtube.js').then(m => { const r = (c, h) => m.closedHere({ cf: c ? { country: c } : undefined, headers: new Headers(h ? { 'cf-ipcountry': h } : {}) }); console.log(JSON.stringify([['SA','IN','US','EG','TR'].map(c => r(c)), ['DE','FR','GB','CH','NO','SE'].map(c => r(c)), r('', 'IT'), r(''), m.ytId('https://youtube.com/shorts/longvideo01'), m.ytId('https://evil.com/watch?v=longvideo01'), m.ytId('https://youtu.be/x')])); })"
@@ -91,14 +91,15 @@ def country():
 def main():
     country(); srv = ThreadingHTTPServer(("127.0.0.1", 8798), FakeGoogle); threading.Thread(target=srv.serve_forever, daemon=True).start()
     cfg = re.sub(r"(?ms)^\[ai\].*?^binding[^\n]*\n", "", open(os.path.join(ROOT, "server/wrangler.toml"), encoding="utf-8").read()); open(os.path.join(ROOT, "server/wrangler.test.toml"), "w", encoding="utf-8").write(cfg)
-    log = open("/tmp/server-yt.log", "w"); w = subprocess.Popen(["npx", "--yes", "wrangler@4", "dev", "-c", "wrangler.test.toml", "--port", str(PORT), "--ip", "127.0.0.1", "--persist-to", tempfile.mkdtemp(), "--var", "GEMINI_API_KEY:test", "--var", "GEMINI_BASE:http://127.0.0.1:8798"], cwd=os.path.join(ROOT, "server"), stdout=log, stderr=log, start_new_session=True)
+    log = open("/tmp/server-yt.log", "w"); w = subprocess.Popen(["npx", "--yes", "wrangler@4", "dev", "-c", "wrangler.test.toml", "--port", str(PORT), "--ip", "127.0.0.1", "--persist-to", tempfile.mkdtemp(), "--var", "GEMINI_API_KEY:test", "--var", "GEMINI_BASE:http://127.0.0.1:8798", "--var", "JOB_KEEP_MS:90000"], cwd=os.path.join(ROOT, "server"), stdout=log, stderr=log, start_new_session=True)
     try:
         for _ in range(90):
             try: ready = call("GET", "/")[1]; break
             except Exception: time.sleep(1)
         else: raise SystemExit("the server did not start: " + open("/tmp/server-yt.log").read()[-800:])
         ok(ready.get("ytjobs") and not ready.get("noyt"), "the server says it can hear videos", ready); ok(call("POST", "/jobs", None, {"yt": "https://youtu.be/longvideo01"})[0] == 401, "without an account there are no server jobs")
-        tok = asyncio.run(app()); ok(call("POST", "/jobs", tok, {"yt": "https://evil.com/x"})[0] == 400, "a link that is not YouTube is refused")
+        tok = asyncio.run(app()); jid, t = STATE["left"]; time.sleep(max(0, 66 - (time.time() - t))); left = [x["id"] for x in call("GET", "/jobs", tok)[1]["jobs"]]   # three days are 90 seconds in this test, two days 60
+        ok(jid not in left and left, "what was never finished is deleted by itself, on time, and what waits is not", left); ok(call("POST", "/jobs", tok, {"yt": "https://evil.com/x"})[0] == 400, "a link that is not YouTube is refused")
     finally:
         os.killpg(w.pid, signal.SIGTERM); srv.shutdown()
     print("ALL PASSED" if not bad else f"FAILED: {len(bad)}"); sys.exit(1 if bad else 0)

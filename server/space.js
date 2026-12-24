@@ -106,17 +106,22 @@ export class UserSpace extends DurableObject {
      The phone cuts the sound into one-minute pieces and uploads them (each in parts of at most ~1 MB); the server's
      alarm then hears a few pieces at each wake-up, waits in line when the free AI is full, saves each piece's words as
      soon as they are heard and deletes its sound. When all are heard, the person's phone is told (Web Push). */
-  jobCreate({ id, title, n, meta, run = false }) {
+  async jobCreate({ id, title, n, meta, run = false }) {
     if (this.closed()) return { closed: true };
     const pending = this.sql.exec('SELECT COALESCE(SUM(LENGTH(bytes)), 0) AS b FROM jpieces').toArray()[0].b;
     if (pending > JOB_PENDING_MAX) return { ok: false, error: 'queue full' };
     this.sql.exec('INSERT INTO jobs (id, created, state, n, title, meta) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING',
       id, Date.now(), run ? 'run' : 'upload', n, title, JSON.stringify(meta || {}));
-    // old finished jobs and their words go after 3 days; unfinished uploads after 2
-    const old = Date.now() - 3 * 86400_000;
-    for (const r of this.sql.exec("SELECT id FROM jobs WHERE (state IN ('done', 'error') AND finished < ?) OR (state = 'upload' AND created < ?)", old, Date.now() - 2 * 86400_000).toArray()) this.jobDelete(r.id);
+    this.jobPurge();
     if (run) return this.jobStart(id);   // a YouTube video: there is nothing to upload
-    return { ok: true, id };
+    await this.next(); return { ok: true, id };
+  }
+  /* What waits here is deleted by itself, on time, also when the person never comes back (the privacy page promises it):
+     finished words after 3 days, a recording whose sending was never finished after 2, anything else after 6. */
+  get keepFor() { return Number(this.env.JOB_KEEP_MS) || 3 * 86400_000; }
+  jobPurge() {
+    const now = Date.now(), k = this.keepFor;
+    for (const r of this.sql.exec("SELECT id FROM jobs WHERE (state IN ('done', 'error') AND finished < ?) OR (state = 'upload' AND created < ?) OR created < ?", now - k, now - k * 2 / 3, now - k * 2).toArray()) this.jobDelete(r.id);
   }
   jobPiece(id, { idx, part, parts, mime, s, e }, bytes) {
     const j = this.sql.exec('SELECT state, n FROM jobs WHERE id = ?', id).toArray()[0];
@@ -153,11 +158,11 @@ export class UserSpace extends DurableObject {
   jobDelete(id) { this.sql.exec('DELETE FROM jpieces WHERE job = ?', id); this.sql.exec('DELETE FROM jtext WHERE job = ?', id); this.sql.exec('DELETE FROM jobs WHERE id = ?', id); return { ok: true }; }
   // the work itself: a few pieces at each wake-up (the batch size can be turned down without changing anything else)
   async alarm() {
+    this.jobPurge();
     const t0 = Date.now(), batch = Math.max(1, Math.min(20, Number(this.env.JOB_BATCH) || 4));
     // the oldest job that is not waiting in line; one that waits (a YouTube video until tomorrow) does not hold the others up
     const j = this.sql.exec("SELECT * FROM jobs WHERE state = 'run' ORDER BY (wait > ?), CASE WHEN wait > ? THEN wait ELSE created END LIMIT 1", t0, t0).toArray()[0];
-    if (!j) return;
-    if (j.wait > t0) return this.ctx.storage.setAlarm(j.wait);
+    if (!j || j.wait > t0) return this.next();
     const meta = JSON.parse(j.meta || '{}');
     if (meta.yt) return this.hearVideo(j, meta);
     let heard = 0;
@@ -192,10 +197,10 @@ export class UserSpace extends DurableObject {
     // pieces still uploading: look again in a little while; otherwise carry straight on
     return this.ctx.storage.setAlarm(Date.now() + (heard ? 1000 : 20_000));
   }
-  // the next wake-up: at once when a job can go on, or when the first of the waiting ones may
+  // the next wake-up: at once when a job can go on, when the first of the waiting ones may, or when something here is to be deleted
   async next() {
-    const w = this.sql.exec("SELECT MIN(wait) AS w FROM jobs WHERE state = 'run'").toArray()[0]?.w;
-    if (w !== null && w !== undefined) await this.ctx.storage.setAlarm(Math.max(Date.now() + 1000, w));
+    const k = this.keepFor, now = Date.now(), at = this.sql.exec("SELECT CASE state WHEN 'run' THEN MAX(wait, ?) WHEN 'upload' THEN created + ? ELSE finished + ? END AS t FROM jobs", now + 1000, k * 2 / 3 + 1000, k + 1000).toArray().map(r => r.t);
+    if (at.length) await this.ctx.storage.setAlarm(Math.max(now + 1000, Math.min(...at)));
   }
   /* a YouTube video: Google's own service hears the public link, a quarter of an hour at a time (youtube.js), until the
      video ends. Each part is kept as soon as it is heard; a full day waits for tomorrow by itself. */

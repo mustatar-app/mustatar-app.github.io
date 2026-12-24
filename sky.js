@@ -113,7 +113,9 @@ function size() {
   const w = innerWidth, h = H(), wet = cur && (cur.rain > .02 || cur.snow > .02 || flash > .01), d = devicePixelRatio || 1, k = (view.veil > .98 && goal.veil > .98) || !N.ready ? (wet ? .6 : .16) : Math.max(.5, Math.min(d, inside || arriving ? 1.75 : 1.5) * scale);   // only the soft colour: a tiny picture is enough
   const W_ = Math.max(48, Math.round(w * k)), H_ = Math.max(80, Math.round(h * k)); if (cv.width !== W_ || cv.height !== H_) { cv.width = W_; cv.height = H_; }
 }
-const H = () => Math.max(innerHeight, root.clientHeight);
+// the height of the screen: kept until the screen changes, because asking for it each time makes the phone lay the whole page out again
+let tall = 0; addEventListener('resize', () => { tall = 0; }, true);
+const H = () => tall ||= Math.max(innerHeight, root.clientHeight);
 function paint(t) {
   size(); const c = cur, s = stars(), a = innerWidth / H(), z = Math.max(view.zoom, a / 1.66), auto = chosen() === 'auto', me = someone();
   N.paint({ ...c, T: t % 7200, hor: Math.max(.02, view.hor), zoom: z * (1 + .006 * Math.sin(t * .11)), veil: view.veil, fadeA: view.fa, fadeB: view.fb, shown, cam: cam.now, flash, seed, boltX: bx * Math.min(.5, a / z * .5), umb, who: seen, again: () => { if (stillOnly()) go(); }, me: me || meIn > .02, meShow: meIn * (umb > 0 && umb < 1 ? clamp(Math.abs(umb - .5) * 4) : 1), sy: Math.tan(c.el * Math.PI / 180) * N.F, wide: WIDE, toEye: s.eye, toGal: s.gal, moonE: c.stars ? Math.max(auto ? s.moonE : c.moonE, .10) : 0, moonOn: auto ? s.moonOn * c.stars : 0, moonP: s.moon, moonL: s.moonL, cShift: .52, gradeC: [1, 1, 1], lift: 0 });
@@ -386,5 +388,7 @@ window.JundSky = { W, IDS, now, chosen, on, wantsNight, byPrayer, sync, choose, 
   still(id, v = {}) { seen = who(); if (!cv) make(); stop(); cur = to = Object.assign(target(id), v.set || {}); wId = id; tt = 1; for (const k of VK) if (k in v) view[k] = v[k]; goal = { ...view }; inside = !!v.inside; flash = v.flash || 0; seed = v.seed || 3; bx = v.bx ?? 0; umb = cur.rain > .2 ? 1 : 0; shown = N.ready ? 1 : 0; cam.now = v.cam || [0, 0]; paint(v.t ?? 40); flash = 0; return !dead; },
   pictures: () => { if (!cv) make(); return N.load(); },
   look: () => ({ id: wId, view: { ...view }, dead, ready: !!N?.ready, el: cur?.el, w: cv?.width, h: cv?.height, cam: [...cam.now] }) };
-arrive(); sync();
+arrive();
+// the colours at once; the drawing itself one moment after the first picture of the app is on the glass, so that it never waits for the scenery
+if (testing || !on()) sync(); else { root.setAttribute('data-sky', ''); root.style.setProperty('--sky-base', W[now()].deep.base); requestAnimationFrame(() => setTimeout(sync, 0)); }
 })();

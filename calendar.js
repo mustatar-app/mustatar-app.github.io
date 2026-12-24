@@ -94,7 +94,7 @@ const TYPE_AR = { task: 'مهمة', homework: 'واجب', exam: 'اختبار', 
 const tname = t => ar() ? TYPE_AR[t] || TYPE_AR.task : TYPES[t] || 'Task';
 const DOW_AR = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
 const loc = () => ar() ? 'ar-SA' : 'en-GB';
-const dayName = (s, o = { weekday: 'short', day: 'numeric', month: 'short' }) => parse(s).toLocaleDateString(loc(), o);
+const dayName = (s, o = { weekday: 'short', day: 'numeric', month: 'short' }) => window.JN.dateText(parse(s), loc(), o);
 const whenL = s => { const t = today(); return s === t ? L('Today', 'اليوم') : s === addDays(t, 1) ? L('Tomorrow', 'غدًا') : s === addDays(t, -1) ? L('Yesterday', 'أمس') : dayName(s); };
 const clock = t => { if (!t) return ''; const [h, m] = t.split(':').map(Number); return ar() ? `${(h % 12) || 12}:${pad(m)} ${h < 12 ? 'ص' : 'م'}`.replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]) : hm(t); };
 const HJ_AR = ['محرم', 'صفر', 'ربيع الأول', 'ربيع الآخر', 'جمادى الأولى', 'جمادى الآخرة', 'رجب', 'شعبان', 'رمضان', 'شوال', 'ذو القعدة', 'ذو الحجة'];
@@ -194,7 +194,7 @@ function renderMonth() {
   for (let i = 0; i < 42; i++) {
     if (i === 35 && d.slice(0, 7) !== viewMonth) break;
     const items = on(d);
-    cells += `<button type="button" class="cal-day ${d.slice(0, 7) !== viewMonth ? 'out' : ''} ${d === today() ? 'today' : ''} ${d === selDay ? 'sel' : ''}" data-day="${d}" aria-label="${nice(d)}${items.length ? ', ' + items.length + ' items' : ''}">
+    cells += `<button type="button" class="cal-day ${d.slice(0, 7) !== viewMonth ? 'out' : ''} ${d === today() ? 'today' : ''} ${d === selDay ? 'sel' : ''}" data-day="${d}" aria-label="${ar2(dayName(d, { weekday: 'long', day: 'numeric', month: 'long' }))}${items.length ? ' · ' + L(`${items.length} items`, `${ar2(items.length)} عناصر`) : ''}">
       ${parse(d).getDate()}<span class="dots">${items.slice(0, 4).map(e => `<i style="background:${colorOf(e.type)};opacity:${isDone(e, d) ? .35 : 1}"></i>`).join('')}</span></button>`;
     d = addDays(d, 1);
   }
@@ -209,15 +209,15 @@ function strip() {
   return `<div class="ag-strip">${[...Array(7)].map((_, i) => { const d = addDays(ws, i), n = on(d).filter(e => !isDone(e, d)).length;
     return `<button type="button" class="ag-sd ${d === today() ? 'today' : ''} ${d === agFrom ? 'sel' : ''}" data-sd="${d}"><small>${dayName(d, { weekday: 'narrow' })}</small><b>${ar2(parse(d).getDate())}</b><i>${n ? '•'.repeat(Math.min(3, n)) : ''}</i></button>`; }).join('')}</div>`;
 }
-const agOpen = new Set();
+const agOpen = new Set(); let lateAll = false;
 const ar2 = n => window.ZadLang === 'ar' ? String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]) : String(n);
 function renderAgenda() {
   const v = $('#cal-view'), t = today(), late = agFrom === t ? overdue() : [], nodate = events.filter(e => isTask(e) && !e.date && !e.done);
   let html = `<div class="ag-nav"><button type="button" class="icon-btn" data-ag="-7" aria-label="${L('Previous week', 'الأسبوع السابق')}">‹</button><b>${dayName(startOfWeek(agFrom), { month: 'long', year: 'numeric' })}</b>${agFrom !== t ? `<button type="button" class="ghost small" data-ag="today">${L('Today', 'اليوم')}</button>` : ''}<button type="button" class="icon-btn" data-ag="7" aria-label="${L('Next week', 'الأسبوع التالي')}">›</button></div>${strip()}`;
-  if (late.length) html += `<section class="ag-day late"><h3>${L('Late', 'متأخرة')} <small>${ar2(late.length)}</small><button type="button" class="link small" id="ag-move">${L('Move all to today', 'انقلها كلها لليوم')}</button></h3>${late.map(e => row2(e, e.date)).join('')}</section>`;
+  if (late.length) html += `<section class="ag-day late"><h3 role="heading" aria-level="2">${L('Late', 'متأخرة')} <small>${ar2(late.length)}</small><button type="button" class="link small" id="ag-move">${L('Move all to today', 'انقلها كلها لليوم')}</button></h3>${(lateAll ? late : late.slice(0, 12)).map(e => row2(e, e.date)).join('')}${late.length > 12 && !lateAll ? `<button type="button" class="link small" id="ag-lateall">${L(`Show all ${late.length} late`, `أظهر كل المتأخرة (${ar2(late.length)})`)}</button>` : ''}</section>`;
   // days off: shown on top; lessons on those days are hidden, and come back by themselves afterwards
   const offs = daysOff().filter(o => o.to >= t).sort((a, b) => a.from.localeCompare(b.from));
-  const dm = s => parse(s).toLocaleDateString(ar() ? 'ar-SA-u-ca-gregory' : 'en-GB', { day: 'numeric', month: 'short' });
+  const dm = s => J.dateText(parse(s), ar() ? 'ar-SA-u-ca-gregory' : 'en-GB', { day: 'numeric', month: 'short' });
   html += offs.map(o => `<div class="ag-off">🌴 <span dir="auto"><b>${esc(o.label || L('Days off', 'إجازة'))}</b> · ${dm(o.from)}${o.to !== o.from ? ' – ' + dm(o.to) : ''}<small>${L('lessons hidden', 'الدروس مخفية')}</small></span><button type="button" class="link small" data-unoff="${esc(o.id)}">${L('End it', 'ألغِها')}</button></div>`).join('')
     + `<button type="button" class="link small ag-addoff" id="ag-addoff">🌴 ${L('Add days off (holiday)', 'أضف إجازة')}</button>`;
   for (let i = 0; i < agDays; i++) {
@@ -230,12 +230,13 @@ function renderAgenda() {
     const nLes = items.filter(e => e.type === 'class').length, other = items.filter(e => e.type !== 'class');
     const sum = [nLes ? L(`${nLes} ${nLes === 1 ? 'lesson' : 'lessons'}`, `${ar2(nLes)} ${nLes === 1 ? 'درس' : nLes === 2 ? 'درسان' : nLes <= 10 ? 'دروس' : 'درسًا'}`) + (items[0].time ? ' · ' + L('from ', 'من ') + clock(items.find(e => e.time)?.time) : '') : '',
       other.length ? other.slice(0, 2).map(e => (e.done ? '✓ ' : '') + e.title.slice(0, 28)).join(L(', ', '، ')) + (other.length > 2 ? L(` +${other.length - 2}`, ` +${ar2(other.length - 2)}`) : '') : ''].filter(Boolean).join(' · ');
-    html += `<details class="ag-day ${d === t ? 'is-today' : ''}" data-day="${d}" ${open ? 'open' : ''}><summary><h3><b>${whenL(d)}</b><span class="ag-hj">${d === t || d === addDays(t, 1) ? dayName(d) + ' · ' : ''}${esc(hj)}</span>${sum ? `<span class="ag-sum">${esc(sum)}</span>` : ''}</h3></summary>
+    html += `<details class="ag-day ${d === t ? 'is-today' : ''}" data-day="${d}" ${open ? 'open' : ''}><summary><h3 role="heading" aria-level="2"><b>${whenL(d)}</b><span class="ag-hj">${d === t || d === addDays(t, 1) ? dayName(d) + ' · ' : ''}${esc(hj)}</span>${sum ? `<span class="ag-sum">${esc(sum)}</span>` : ''}</h3></summary>
       ${items.length ? items.map(e => row2(e, d)).join('') : `<div class="ag-free">${L('Nothing planned.', 'لا شيء مخطط.')} <button type="button" class="link" data-add="${d}">${L('Add something', 'أضف شيئًا')}</button></div>`}</details>`;
   }
   html += `<button type="button" class="ghost ag-more" id="ag-more">${L('Show 30 more days', 'اعرض ٣٠ يومًا أخرى')}</button>`;
   if (nodate.length) html += `<button type="button" class="ag-nodate" id="ag-nodate">📌 ${L(`${nodate.length} ${nodate.length === 1 ? 'task has' : 'tasks have'} no date yet — see them in Tasks`, `${nodate.length} من المهام بلا تاريخ — تجدها في «المهام»`)}</button>`;
   v.innerHTML = html; wire2(v);
+  const la = $('#ag-lateall', v); if (la) la.onclick = () => { lateAll = true; render(); };
   $$('[data-ag]', v).forEach(b => b.onclick = () => { agFrom = b.dataset.ag === 'today' ? t : addDays(agFrom, Number(b.dataset.ag)); if (agFrom < t && b.dataset.ag !== 'today') agFrom = startOfWeek(agFrom); render(); });
   $$('[data-sd]', v).forEach(b => b.onclick = () => { agFrom = b.dataset.sd; render(); });
   $$('[data-add]', v).forEach(b => b.onclick = () => openDialog(null, b.dataset.add));
@@ -271,7 +272,7 @@ function renderTasks() {
   const body = $('#tk-body', v);
   if (taskView === 'board') { renderBoardInto(body, all); }
   else {
-    body.innerHTML = groups.filter(g => g[1].length).map(([h, list, cls]) => `<section class="ag-day ${cls}"><h3>${h} <small>${list.length}</small></h3>${list.sort(by).map(e => row2(e, e.date, { time: false })).join('')}</section>`).join('')
+    body.innerHTML = groups.filter(g => g[1].length).map(([h, list, cls]) => `<section class="ag-day ${cls}"><h3 role="heading" aria-level="2">${h} <small>${list.length}</small></h3>${list.sort(by).map(e => row2(e, e.date, { time: false })).join('')}</section>`).join('')
       + (done.length ? `<details class="tk-done"><summary>${L(`Done (${done.length})`, `منجزة (${done.length})`)}</summary>${done.slice(0, 50).map(e => row2(e, e.date, { time: false })).join('')}</details>` : '')
       || `<div class="ag-free">${q ? L('No task matches.', 'لا مهمة مطابقة.') : L('No tasks yet. Add one above — with a deadline, or without.', 'لا مهام بعد. أضف واحدة في الأعلى — بموعد تسليم أو بدونه.')}</div>`;
     wire2(body);

@@ -4,6 +4,9 @@ Newest first. One line each: date, what, why.
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-24 | The opening is light: the first screen's files only, the rest a moment later (`later.js`); letters come from the app itself, Google's sign-in script only when it can be seen, and the place is asked for only when the person taps for it | Measured on the live app: first picture 3.6 s and 1.2 MB on a slow phone, and the page jumped. In the laboratory after: ready in 4.0 s instead of 4.8 (coming back 0.7 s instead of 1.7), no jump. `tests/opening_test.py` keeps it so |
+| 2026-12-24 | Only the app's own code may run (`tools/page_safety.py` writes the rule into index.html and note.html); `_headers` closes the app to being shown inside another site | Words from recordings, files, links and shared notes are other people's words; if a mistake ever let code through, the phone now refuses it |
+| 2026-12-24 | The prayer times say whose they are while no place is chosen ("the times of Makkah. Use my place") | A new person elsewhere saw Makkah's times without knowing it |
 | 2026-12-24 | Groq's free plan was cut on 14 December (100 requests a day for each model, 2 hours of sound for each Whisper): a full model rests, Groq's own limits are read from its answers, the owner's page shows them, and a person who meets the end of the day is told the hour it starts again | Our numbers were for a plan that no longer exists |
 | 2026-12-24 | Pieces of sound stay one minute long | Measured on 7 minutes of real Arabic: wrong words 5.9% with 60 seconds, 6.4% with 75, 6.9% with 90; longer pieces would win only about 40 minutes a day for everybody together |
 | 2026-12-24 | People's recordings never go to Google's free Gemini, though it could hear them (Qwen's idea) | On the free service Google may use what is sent, and its reviewers may read it; the privacy page promises that only YouTube links go there |

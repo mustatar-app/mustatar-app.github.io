@@ -6,7 +6,7 @@ sw, page = open("sw.js", encoding="utf-8").read(), open("index.html", encoding="
 files = re.findall(r"'([^']+)'", re.search(r"const FILES = (\[.*?\]);", sw, re.S).group(1))
 num = lambda t: int(re.search(r"CACHE = 'jn-app-v(\d+)'", t).group(1))
 bad = []
-need = [x for x in re.findall(r'<script src="([^"]+)"', page) + re.findall(r'<link[^>]+rel="stylesheet"[^>]+href="([^"]+)"', page) if not x.startswith("http")]
+need = [x for x in re.findall(r'<script[^>]*\bsrc="([^"]+)"', page) + re.findall(r"'([^']+\.js)'", re.search(r"const FILES = (\[.*?\]);", open("later.js", encoding="utf-8").read(), re.S).group(1)) + re.findall(r'<link[^>]+rel="stylesheet"[^>]+href="([^"]+)"', page) if not x.startswith("http")]
 bad += [f"{x} is in the page but not in FILES of sw.js" for x in need if x.split("?")[0] not in files]
 bad += [f"{x} is in FILES of sw.js but does not exist" for x in files if x != "./" and not os.path.exists(x)]
 if base:

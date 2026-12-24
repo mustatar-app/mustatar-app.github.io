@@ -106,7 +106,9 @@ let recentAttachment;
 function build() {
   built = true;
   const s = $('#screen-assistant');
-  s.innerHTML = `
+  // the nature window keeps its place from the first moment (sky.js fills it, or takes it away), so nothing under it moves
+  const sky = store.get('skyOn', true) !== false && /^mustatar/.test(store.get('theme', 'mustatar') || 'mustatar');
+  s.innerHTML = `${sky ? `<div id="sky-win" data-noi18n${store.get('skyHomeClock', true) !== false ? ' class="timed"' : ''}></div>` : ''}
     <div class="home-head"><div class="hm-mark" id="hm-mark"></div><div class="muted" id="hm-date"></div><h1 class="screen-title" id="hm-hello">Salam</h1></div>
     <div class="intro" id="hm-about" hidden><b>Welcome!</b> Tell the app your name, and whether you use it for study or work, so everything fits you. <button type="button" class="link" data-go="settings">Open Settings → About you</button></div>
     <div class="intro due" id="rec-banner" hidden></div>
@@ -252,8 +254,11 @@ function prayerCard() {
   const pos = m => { const i = at.filter(x => x <= m).length - 1, a = i < 0 ? 0 : at[i], b = i === 4 ? 1440 : at[i + 1], x0 = i < 0 ? 0 : mid(i), x1 = i === 4 ? 100 : mid(i + 1); return x0 + (x1 - x0) * Math.min(1, Math.max(0, (m - a) / Math.max(1, b - a))); };
   const lineHtml = at.every(x => x != null) ? `<div class="pt-line" aria-hidden="true"><i class="pt-done" style="width:${pos(mins).toFixed(1)}%"></i>${at.map((m, i) => `<i class="pt-tick${m <= mins ? ' past' : ''}" style="inset-inline-start:${mid(i)}%"></i>`).join('')}<i class="pt-now" style="inset-inline-start:${pos(mins).toFixed(1)}%"></i></div>` : '';
   return `<div class="pt-card"><div class="pt-top"><span class="pt-next"><b>${NAMES[next]}</b> ${leftTxt}</span><span class="pt-date">${esc(greg)}${hijri ? `<br>${esc(hijri)}` : ''}</span></div>
-    ${lineHtml}<div class="pt-row">${list.map(n => { const m = toM(t[n]), past = m != null && m <= mins && n !== next; return `<span class="pt-p${n === next && toM(t[n]) > mins ? ' next' : ''}${past ? ' past' : ''}"><small>${NAMES[n]}</small><b>${fmt(t[n])}</b></span>`; }).join('')}</div></div>`;
+    ${lineHtml}<div class="pt-row">${list.map(n => { const m = toM(t[n]), past = m != null && m <= mins && n !== next; return `<span class="pt-p${n === next && toM(t[n]) > mins ? ' next' : ''}${past ? ' past' : ''}"><small>${NAMES[n]}</small><b>${fmt(t[n])}</b></span>`; }).join('')}</div>${
+    // nobody is shown the times of another city without being told: until he chooses, they are Makkah's, and one tap changes them
+    window.JundFeatures.placeAsked?.() === false ? `<button type="button" class="pt-where" data-pt-place>${AR ? 'هذه أوقات مكة المكرمة. <u>استخدم موقعي</u>' : 'These are the times of Makkah. <u>Use my place</u>'}</button>` : ''}</div>`;
 }
+document.addEventListener('click', e => { if (e.target.closest?.('[data-pt-place]')) window.JundFeatures?.myPlace?.(); });
 function dayLeft() {
   const now = new Date(), left = 1440 - (now.getHours() * 60 + now.getMinutes());
   return window.ZadLang === 'ar' ? `بقي من اليوم ${Math.floor(left / 60)} س ${left % 60} د` : `${Math.floor(left / 60)}h ${left % 60}m left today`;
@@ -288,8 +293,12 @@ function dayClock(todayItems = []) {
     <div class="dc-foot muted">${nextPrayerText()}<span class="dc-now">${time}</span></div>
   </div>`;
 }
-async function renderHome() {
+let homeTurn = 0;
+async function renderHome(sure) {
   if (!$('#hm-next')) return;
+  // another screen is open (Plan asks for this after every change): Today is drawn a moment later, so that screen answers at once
+  if ($('#screen-assistant').hidden && sure !== true) { const turn = ++homeTurn; return J.whenCalm(() => { if (turn === homeTurn) renderHome(true); }); }
+  homeTurn++;
   const now = new Date(), h = now.getHours();
   const AR0 = window.ZadLang === 'ar';
   $('#hm-date').textContent = now.toLocaleDateString(AR0 ? 'ar-SA-u-ca-gregory' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long' });

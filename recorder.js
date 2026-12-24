@@ -126,6 +126,7 @@ function draw() {
   const pill = $('#rec-pill'); pill.hidden = false; pill.textContent = '● ' + $('#rec-time').textContent;
   requestAnimationFrame(draw);
 }
+$('#rec-pill').onclick = () => $('#rec-dialog').showModal();
 function stopAll() {
   $('#rec-pill').hidden = true;
   clearTimeout(R.tickT);

@@ -134,6 +134,7 @@ const box = () => $('#hm-remind');
 async function render() {
   const el = box(); if (!el) return;
   if (store.get('showReminder', true) === false) { el.hidden = true; return; }
+  if (el.parentElement?.hidden) return;   // this part of Today is off: the Quran's text is not fetched for it
   const q = await loadQuran().catch(() => null); if (!q) { el.hidden = true; return; }
   el.hidden = false;
   const it = pick(q, pos), open = el.dataset.open === '1';

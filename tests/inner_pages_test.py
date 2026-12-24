@@ -23,6 +23,7 @@ LINT = """() => { const out = [], ar = window.ZadLang === 'ar', W = innerWidth, 
     const own = [...e.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim();
     let p = e.parentElement, roll = false; while (p && p !== document.body) { if (/auto|scroll/.test(getComputedStyle(p).overflowX)) { roll = true; break; } p = p.parentElement; }
     if (!roll && (own || e.tagName === 'BUTTON') && (r.right > W + 2 || r.left < -2)) out.push('off the screen: ' + (own || e.id || e.className).slice(0, 40));
+    if (!ar && /^[\\d(]+\\s*[a-z]{2}/i.test(own) && s.direction === 'rtl') out.push('turned around: ' + own.slice(0, 40));   // “4 days late” beside an Arabic title must not read “days late 4”
     if (own && e.scrollWidth > e.clientWidth + 3 && s.overflowX === 'hidden' && s.textOverflow !== 'ellipsis') out.push('cut: ' + own.slice(0, 40));
     if (/🌙|🕌|🕋|📿|🏮|🕯|☪/u.test(own) && !e.closest('.qb-arrow, #qb-big')) out.push('decoration: ' + own.slice(0, 30));
     if (ar && /[A-Za-z]{3,}/.test(own) && !/[\\u0621-\\u064A]/.test(own) && !ok.test(own) && !/\\.(?:com|net|org|sa|chat)/.test(own) && !e.closest('#screen-settings, .sky-by, [dir=ltr]')) out.push('English in Arabic: ' + own.slice(0, 50));

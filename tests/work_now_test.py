@@ -30,7 +30,7 @@ JOBS = """new Promise(r => { const q = indexedDB.open('mustatar-tx', 1); q.onsuc
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(); c = await b.new_context(viewport={"width": 390, "height": 844}, service_workers="block")
-        await c.add_init_script("for (const [k, v] of Object.entries({ welcomed: true, opened: true, autoCorrect: false, autoMake: false })) localStorage.setItem('jn_' + k, JSON.stringify(v));")
+        await c.add_init_script("for (const [k, v] of Object.entries({ welcomed: true, opened: true, autoCorrect: false, autoMake: false, adult18: true })) localStorage.setItem('jn_' + k, JSON.stringify(v));")
         await c.route("**/api.aladhan.com/**", lambda r: r.abort()); await c.route("**/*.workers.dev/**", srv)
         pg = await c.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
         async def go(): await pg.goto(BASE); await pg.wait_for_timeout(1200)

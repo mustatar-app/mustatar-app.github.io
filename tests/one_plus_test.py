@@ -48,7 +48,7 @@ async def main():
         b = await p.chromium.launch(args=["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"])
         async def new(lang="en"):
             c = await b.new_context(viewport={"width": 390, "height": 844}, service_workers="block", has_touch=True, is_mobile=True, permissions=["microphone"])
-            await c.add_init_script("if (!sessionStorage.x) { sessionStorage.x = 1; for (const [k, v] of Object.entries({ welcomed: true, opened: true, designV: 2, uiLang: '%s', autoCorrect: false })) localStorage.setItem('jn_' + k, JSON.stringify(v)); }" % lang)
+            await c.add_init_script("if (!sessionStorage.x) { sessionStorage.x = 1; for (const [k, v] of Object.entries({ welcomed: true, opened: true, designV: 2, uiLang: '%s', autoCorrect: false, adult18: true })) localStorage.setItem('jn_' + k, JSON.stringify(v)); }" % lang)
             await c.route("**/api.aladhan.com/**", lambda r: r.abort()); await c.route("**/*.workers.dev/**", srv)
             pg = await c.new_page(); pg.errs = []; pg.on("pageerror", lambda e: pg.errs.append(str(e))); await pg.goto(BASE); await pg.wait_for_timeout(1200); return c, pg
         async def until(pg, js, ms=9000):

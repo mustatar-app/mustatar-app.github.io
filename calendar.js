@@ -122,7 +122,7 @@ function row2(e, d, { time = true } = {}) {
   return `<div class="ag-row ${done ? 'done' : ''}" data-ev="${esc(e.id)}" data-d="${d || ''}">
     ${time ? `<span class="ag-time">${tm}</span>` : ''}<span class="ag-bar" style="background:${colorOf(e.type)}"></span>
     <button type="button" class="ag-body" dir="auto"><b>${esc(e.title)}</b>
-      <span class="ag-meta"><span class="type-pill" style="background:color-mix(in srgb, ${colorOf(e.type)} 20%, transparent);color:${colorOf(e.type)}">${tname(e.type)}</span>${dd ? ` <span class="due ${dd.cls}">${dd.t}</span>` : ''}${e.repeat === 'weekly' ? ' · ' + L('every week', 'كل أسبوع') : ''}${e.ext ? ' · ' + esc(e.notes || '') : ''}${e.who ? ' · 👤 ' + esc(e.who) : ''}${e.project ? ' · ' + esc(e.project) : ''}</span></button>
+      <span class="ag-meta"><span class="type-pill" style="background:color-mix(in srgb, ${colorOf(e.type)} 20%, transparent);color:${colorOf(e.type)}">${tname(e.type)}</span>${dd ? ` <span class="due ${dd.cls}" dir="auto">${dd.t}</span>` : ''}${e.repeat === 'weekly' ? ' · ' + L('every week', 'كل أسبوع') : ''}${e.ext ? ' · ' + esc(e.notes || '') : ''}${e.who ? ' · 👤 ' + esc(e.who) : ''}${e.project ? ' · ' + esc(e.project) : ''}</span></button>
     ${doable && !e.ext ? `<input type="checkbox" class="ag-ck" ${done ? 'checked' : ''} aria-label="${L('Done', 'منجز')}">` : '<span class="ag-ck"></span>'}</div>`;
 }
 const endOf = e => { const [h, m] = (e.time || '00:00').split(':').map(Number), t = h * 60 + m + (Number(e.mins) || 60); return `${pad(Math.floor(t / 60) % 24)}:${pad(t % 60)}`; };

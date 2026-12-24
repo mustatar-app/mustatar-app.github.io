@@ -4,6 +4,7 @@ Newest first. One line each: date, what, why.
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-24 | The verse on the welcome page waits until the opening's name has gone | For a new person the name stood over the verse for more than a second |
 | 2026-12-24 | Speed, second part (the owner, 17:29: "I want you to increase the speed of the app"). The whole opening film plays once a day; opened again that day, the app is there as soon as it is ready | The film held the screen 2.5 s at every opening, while the app is ready in well under a second |
 | 2026-12-24 | The opening's look is inside `index.html`, `style.css` is asked for after it, and a new person's welcome (`welcome.js`, right after `app.js`) is shown before the rest of the app has arrived | On a slow phone and network: first picture 1.1 → 0.4 s, welcome 4.4 → 3.4 s |
 | 2026-12-24 | The nature picture prepares itself in the phone's spare moments and beside the app (`nature.js` `furnish`, a worker for `softNoise`) | It was 60% of the work at the start, in one block of about 0.2 s (0.6 s and more on a weak phone) |

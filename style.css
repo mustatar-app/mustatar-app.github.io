@@ -1285,6 +1285,9 @@ body.vx-open .tabbar { z-index: 20; }
 .op-mid { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 12px; padding: 24px 4px; }
 .op-h { font-family: var(--head); font-size: clamp(1.7rem, 7.4vw, 2.3rem); line-height: 1.18; font-weight: 600; letter-spacing: -.02em; margin: 0; }
 [dir="rtl"] .op-h { letter-spacing: 0; line-height: 1.4; }
+/* the verse never stands under other words: it waits until the opening's name has gone */
+.op-mid { transition: opacity .35s ease .34s; }
+#intro:not(.out) ~ .wl .op-mid { opacity: 0; transition: none; }
 .op-mid p { font-size: 1rem; line-height: 1.6; margin: 0; }
 .op-btns { display: flex; flex-direction: column; align-items: stretch; gap: 10px; padding-bottom: 8px; }
 .op-google { display: flex; justify-content: center; min-height: 44px; }

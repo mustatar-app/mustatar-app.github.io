@@ -18,6 +18,7 @@
 
 import { DurableObject } from 'cloudflare:workers';
 import * as AI from './engine.js';
+import * as YT from './youtube.js';
 import {
   generateRegistrationOptions, verifyRegistrationResponse,
   generateAuthenticationOptions, verifyAuthenticationResponse,
@@ -104,15 +105,16 @@ export class UserSpace extends DurableObject {
      The phone cuts the sound into one-minute pieces and uploads them (each in parts of at most ~1 MB); the server's
      alarm then hears a few pieces at each wake-up, waits in line when the free AI is full, saves each piece's words as
      soon as they are heard and deletes its sound. When all are heard, the person's phone is told (Web Push). */
-  jobCreate({ id, title, n, meta }) {
+  jobCreate({ id, title, n, meta, run = false }) {
     if (this.closed()) return { closed: true };
     const pending = this.sql.exec('SELECT COALESCE(SUM(LENGTH(bytes)), 0) AS b FROM jpieces').toArray()[0].b;
     if (pending > JOB_PENDING_MAX) return { ok: false, error: 'queue full' };
     this.sql.exec('INSERT INTO jobs (id, created, state, n, title, meta) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING',
-      id, Date.now(), 'upload', n, title, JSON.stringify(meta || {}));
+      id, Date.now(), run ? 'run' : 'upload', n, title, JSON.stringify(meta || {}));
     // old finished jobs and their words go after 3 days; unfinished uploads after 2
     const old = Date.now() - 3 * 86400_000;
     for (const r of this.sql.exec("SELECT id FROM jobs WHERE (state IN ('done', 'error') AND finished < ?) OR (state = 'upload' AND created < ?)", old, Date.now() - 2 * 86400_000).toArray()) this.jobDelete(r.id);
+    if (run) return this.jobStart(id);   // a YouTube video: there is nothing to upload
     return { ok: true, id };
   }
   jobPiece(id, { idx, part, parts, mime, s, e }, bytes) {
@@ -135,14 +137,14 @@ export class UserSpace extends DurableObject {
     if (j.state === 'upload' || j.state === 'error') this.sql.exec("UPDATE jobs SET state = 'run', err = '', wait = 0, tries = 0 WHERE id = ?", id);
     const now = Date.now(), at = await this.ctx.storage.getAlarm();
     if (!at || at > now + 2000) await this.ctx.storage.setAlarm(now + 500);
-    return { ok: true };
+    return { ok: true, id };
   }
   jobGet(id, withText = false) {
     const j = this.sql.exec('SELECT * FROM jobs WHERE id = ?', id).toArray()[0];
     if (!j) return { ok: false, error: 'no job' };
     // a rough time to wait: what is left at about 4 pieces a minute (the free AI's pace), or the line it waits in
-    const left = j.n - j.done, eta = j.state === 'done' ? 0 : Math.max(j.wait - Date.now(), 0) + left * 15_000;
-    const out = { ok: true, id: j.id, state: j.state, n: j.n, done: j.done, title: j.title, err: j.err, eta, created: j.created, finished: j.finished };
+    const yt = !!JSON.parse(j.meta || '{}').yt, left = yt ? Math.max(1, 4 - j.done) : j.n - j.done, eta = j.state === 'done' ? 0 : Math.max(j.wait - Date.now(), 0) + left * (yt ? 75_000 : 15_000);
+    const out = { yt, wait: j.state === 'run' && j.wait > Date.now() ? j.wait : 0, ok: true, id: j.id, state: j.state, n: j.n, done: j.done, title: j.title, err: j.err, eta, created: j.created, finished: j.finished };
     if (withText && j.state === 'done') out.pieces = this.sql.exec('SELECT idx, s, e, t FROM jtext WHERE job = ? ORDER BY idx', id).toArray();
     return out;
   }
@@ -151,10 +153,12 @@ export class UserSpace extends DurableObject {
   // the work itself: a few pieces at each wake-up (the batch size can be turned down without changing anything else)
   async alarm() {
     const t0 = Date.now(), batch = Math.max(1, Math.min(20, Number(this.env.JOB_BATCH) || 4));
-    const j = this.sql.exec("SELECT * FROM jobs WHERE state = 'run' ORDER BY created LIMIT 1").toArray()[0];
+    // the oldest job that is not waiting in line; one that waits (a YouTube video until tomorrow) does not hold the others up
+    const j = this.sql.exec("SELECT * FROM jobs WHERE state = 'run' ORDER BY (wait > ?), CASE WHEN wait > ? THEN wait ELSE created END LIMIT 1", t0, t0).toArray()[0];
     if (!j) return;
     if (j.wait > t0) return this.ctx.storage.setAlarm(j.wait);
     const meta = JSON.parse(j.meta || '{}');
+    if (meta.yt) return this.hearVideo(j, meta);
     let heard = 0;
     while (heard < batch && Date.now() - t0 < 25_000) {
       const p = this.sql.exec('SELECT idx, parts, mime, s, e FROM jpieces WHERE job = ? AND idx NOT IN (SELECT idx FROM jtext WHERE job = ?) ORDER BY idx LIMIT 1', j.id, j.id).toArray()[0];
@@ -170,7 +174,7 @@ export class UserSpace extends DurableObject {
         const tries = why.code === 'rate' || why.code === 'quota' ? j.tries : j.tries + 1;
         if (tries > 8) { this.sql.exec("UPDATE jobs SET state = 'error', err = ?, finished = ? WHERE id = ?", 'The AI could not hear part ' + (p.idx + 1) + '. Try again later.', Date.now(), j.id); return this.next(); }
         this.sql.exec('UPDATE jobs SET wait = ?, tries = ?, err = ? WHERE id = ?', Date.now() + wait, tries, why.code === 'quota' ? 'quota' : why.code === 'rate' ? 'busy' : '', j.id);
-        return this.ctx.storage.setAlarm(Date.now() + wait);
+        return this.next();
       }
       this.sql.exec('INSERT INTO jtext (job, idx, s, e, t) VALUES (?, ?, ?, ?, ?) ON CONFLICT(job, idx) DO UPDATE SET t = excluded.t', j.id, p.idx, p.s, p.e, String(r.text || '').trim());
       this.sql.exec('DELETE FROM jpieces WHERE job = ? AND idx = ?', j.id, p.idx);
@@ -187,7 +191,46 @@ export class UserSpace extends DurableObject {
     // pieces still uploading: look again in a little while; otherwise carry straight on
     return this.ctx.storage.setAlarm(Date.now() + (heard ? 1000 : 20_000));
   }
-  async next() { if (this.sql.exec("SELECT 1 FROM jobs WHERE state = 'run'").toArray().length) await this.ctx.storage.setAlarm(Date.now() + 1000); }
+  // the next wake-up: at once when a job can go on, or when the first of the waiting ones may
+  async next() {
+    const w = this.sql.exec("SELECT MIN(wait) AS w FROM jobs WHERE state = 'run'").toArray()[0]?.w;
+    if (w !== null && w !== undefined) await this.ctx.storage.setAlarm(Math.max(Date.now() + 1000, w));
+  }
+  /* a YouTube video: Google's own service hears the public link, a quarter of an hour at a time (youtube.js), until the
+     video ends. Each part is kept as soon as it is heard; a full day waits for tomorrow by itself. */
+  async hearVideo(j, meta) {
+    const idx = this.sql.exec('SELECT COUNT(*) AS c FROM jtext WHERE job = ?', j.id).toArray()[0].c, start = idx * YT.PART;
+    const finish = async n => {
+      if (!this.sql.exec("SELECT 1 FROM jtext WHERE job = ? AND t <> ''", j.id).toArray().length) this.sql.exec("UPDATE jobs SET state = 'error', err = 'nospeech', finished = ? WHERE id = ?", Date.now(), j.id);
+      else { this.sql.exec("UPDATE jobs SET state = 'done', n = ?, done = ?, err = '', finished = ? WHERE id = ?", n, n, Date.now(), j.id); await this.tell(meta.push, j); }
+      return this.next();
+    };
+    if (idx >= YT.MAX_PARTS) return finish(idx);
+    const later = (ms, err, tries = j.tries) => { this.sql.exec('UPDATE jobs SET wait = ?, tries = ?, err = ? WHERE id = ?', Date.now() + ms, tries, err, j.id); return this.next(); };
+    // each quarter is counted once, however many times it must be asked again
+    if (meta.counted !== idx) {
+      const g = await accounts(this.env).take(new Date().toISOString().slice(0, 10), [{ who: 'u:' + meta.who, kind: 'yt', max: YT.YT_A_DAY.user }, { who: 'g:all', kind: 'yt', max: YT.YT_A_DAY.all }]);
+      if (g.gone) { this.jobDelete(j.id); return this.next(); }
+      if (!g.ok) return later(new Date().setUTCHours(24, 5, 0, 0) - Date.now(), g.who === 'u' ? 'mine' : 'quota');
+      this.sql.exec('UPDATE jobs SET meta = ? WHERE id = ?', JSON.stringify({ ...meta, counted: idx }), j.id);
+    }
+    const r = await YT.hearPart(this.env, { id: meta.yt, start });
+    if (!r.ok) {
+      if (r.code === 'bad' && idx > 0) return finish(idx);   // asked past the end of the video
+      if (r.code === 'bad' || r.code === 'off') { this.sql.exec("UPDATE jobs SET state = 'error', err = 'video', finished = ? WHERE id = ?", Date.now(), j.id); return this.next(); }
+      if (r.code === 'quota') return later(Math.min(r.retryAfter * 1000, 25 * 3600_000), 'quota');
+      if (r.code === 'rate') return later(Math.max(15, r.retryAfter) * 1000, 'busy');
+      if (j.tries >= 8) { this.sql.exec("UPDATE jobs SET state = 'error', err = 'busy', finished = ? WHERE id = ?", Date.now(), j.id); return this.next(); }
+      return later(Math.min(30_000 * 2 ** j.tries, 15 * 60_000), 'busy', j.tries + 1);
+    }
+    const t = r.text.replace(/\[\[NOSPEECH\]\]/g, '').trim();
+    if (t || !r.end) this.sql.exec('INSERT INTO jtext (job, idx, s, e, t) VALUES (?, ?, ?, ?, ?) ON CONFLICT(job, idx) DO UPDATE SET t = excluded.t', j.id, idx, start, start + YT.PART, t);
+    const n = t || !r.end ? idx + 1 : idx;
+    this.sql.exec("UPDATE jobs SET done = ?, tries = 0, wait = 0, err = '' WHERE id = ?", n, j.id);
+    // two quiet quarters in a row are taken as the end, so a video without words does not use up the day
+    const quiet = !t && idx > 0 && !this.sql.exec('SELECT t FROM jtext WHERE job = ? AND idx = ?', j.id, idx - 1).toArray()[0]?.t;
+    return r.end || quiet ? finish(n) : this.next();
+  }
   // "your recording is ready": a reminder due now, which the server's minute check sends as a notification
   async tell(pushId, j) {
     if (!pushId || !/^[a-f0-9]{16,64}$/.test(pushId) || !this.env.PUSH) return;
@@ -195,7 +238,7 @@ export class UserSpace extends DurableObject {
       const rec = await this.env.PUSH.get('s:' + pushId, 'json'); if (!rec) return;
       const meta = JSON.parse(j.meta || '{}'), ar = meta.ui === 'ar';
       rec.reminders = [...(rec.reminders || []).filter(x => x.tag !== 'job-' + j.id),
-        { id: 'job-' + j.id, tag: 'job-' + j.id, at: Date.now(), title: ar ? '✓ فُرّغ تسجيلك' : '✓ Your recording is transcribed',
+        { id: 'job-' + j.id, tag: 'job-' + j.id, at: Date.now(), title: meta.yt ? (ar ? '✓ سُمع الفيديو' : '✓ Your video has been heard') : ar ? '✓ فُرّغ تسجيلك' : '✓ Your recording is transcribed',
           body: (ar ? 'افتح مستطر لتُكتب الملاحظات: ' : 'Open Mustatar to make the notes: ') + j.title, url: '?job=' + j.id }];
       await this.env.PUSH.put('s:' + pushId, JSON.stringify(rec));
     } catch {}
@@ -363,8 +406,8 @@ const accounts = env => env.ACCOUNTS.get(env.ACCOUNTS.idFromName('accounts'));
    Signed in: a person's own allowance (and Claude, within its own small allowance). Not signed in: a smaller allowance
    per phone and per internet address, and never Claude (the free models only). Numbers are uses per day. */
 const ALLOW = {
-  user: { hear: 600, write: 800, talk: 800, read: 300, research: 40, yt: 60, link: 100, claude: 60 },
-  anon: { hear: 240, write: 300, talk: 300, read: 100, research: 6, yt: 20, link: 40, claude: 0 },
+  user: { hear: 600, write: 800, talk: 800, read: 300, research: 40, yt: 24, link: 100, claude: 60 },
+  anon: { hear: 240, write: 300, talk: 300, read: 100, research: 6, yt: 12, link: 40, claude: 0 },
 };
 const ALL_CLAUDE_A_DAY = 400;   // the whole app, so many new accounts cannot run up the Claude bill
 export async function aiGate(req, env, kind) {
@@ -400,6 +443,14 @@ export async function jobRoutes(req, env, h, path, url, json) {
   if (path === '/jobs' && req.method === 'GET') return json({ jobs: await sp.jobList() }, 200, h);
   if (path === '/jobs' && req.method === 'POST') {
     const b = await req.json().catch(() => ({}));
+    if (b.yt) {
+      const v = YT.ytId(String(b.yt)); if (!v) return json({ error: 'bad link', code: 'badlink' }, 400, h);
+      if (YT.closedHere(req)) return json({ error: 'YouTube links are not offered in your country', code: 'region' }, 451, h);
+      if (!env.GEMINI_API_KEY) return json({ error: 'YouTube links are not available on this server', code: 'bad' }, 400, h);
+      const r = await sp.jobCreate({ id: randomId(12), title: String(b.title || 'YouTube').slice(0, 120), n: YT.MAX_PARTS, run: true,
+        meta: { yt: v, who: user, push: /^[a-f0-9]{16,64}$/.test(String(b.push || '')) ? String(b.push) : '', ui: b.ui === 'ar' ? 'ar' : 'en' } });
+      return json(r, r.ok ? 200 : 507, h);
+    }
     const n = Math.floor(Number(b.n) || 0);
     if (!(n >= 1 && n <= 600)) return json({ error: 'bad job', code: 'bad' }, 400, h);
     const meta = { langs: String(b.langs || 'ar,en').split(/[\s,]+/).map(AI.langCode).filter(Boolean).slice(0, 6), words: String(b.words || '').replace(/[\u0000-\u001f]/g, ' ').slice(0, 400),

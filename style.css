@@ -3342,3 +3342,4 @@ details.ag-day:not([open]) { content-visibility: auto; contain-intrinsic-size: a
 .ib-k.ib-exam { color: color-mix(in srgb, var(--t-exam) 74%, var(--ink)); }
 .pl-free { color: color-mix(in srgb, var(--gold) 62%, var(--ink)); }
 .q-num { color: color-mix(in srgb, var(--q-s) 34%, var(--ink)); }
+.pk-more { margin: 0 0 14px; color: var(--ink-2); line-height: 1.7; font-size: .95rem; }

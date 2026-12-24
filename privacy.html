@@ -17,13 +17,13 @@
 <body>
 <div class="top"><img src="icon-192.png" alt=""><b>Mustatar · مستطر</b></div>
 <h1>Privacy</h1>
-<p class="muted">Last updated 20 November 2026. <a href="#ar">العربية ↓</a></p>
+<p class="muted">Last updated 24 December 2026. <a href="#ar">العربية ↓</a></p>
 
 <h2>In short</h2>
 <ul>
   <li>Your notes are yours. They are kept in <b>your own private space</b>, and nobody else can see them.</li>
   <li>Recordings are used only to make your text and notes. The sound stays <b>only on your phone</b> until its notes are saved, then <b>7 more days</b> (so a part that was cut off can be heard again), and is then deleted, unless you tick "Keep the audio". Sound never made into notes is deleted after 30 days. It is never kept on Mustatar's server.</li>
-  <li>Nothing is sold, nothing is shown to advertisers, and <b>Mustatar never uses your content to train AI</b>, and neither do the AI services it sends it to.</li>
+  <li>Nothing is sold, nothing is shown to advertisers, and <b>Mustatar never uses your content to train AI</b>, and neither do the AI services your recordings, files and notes are sent to.</li>
   <li>You can delete everything at any time: Settings → Your account → Delete my data.</li>
 </ul>
 
@@ -40,8 +40,10 @@
 <ul>
   <li><b>Cloudflare Workers AI</b> (Whisper for sound, Gemma for notes and pages). Cloudflare does not use what is sent to train any AI model or to improve its services, and does not keep it.</li>
   <li><b>Groq</b> (Whisper for sound, gpt-oss for quick answers). Groq's agreement does not allow it to train any model on what is sent. Groq does not keep it, except that it may keep a log for up to 30 days to look into faults or abuse.</li>
+  <li><b>Claude, by Anthropic</b> (only when you are signed in: long notes, meeting minutes, the files you attach, and looking something up on the web when you ask). Anthropic does not train its models on what is sent, and deletes it within 30 days, except what the law or its safety rules oblige it to keep longer.</li>
 </ul>
-<p><b>YouTube links only:</b> when you give the app a YouTube link, the link is passed to Google's Gemini, which watches the public video and writes what is said. Only the link is sent, never your own files or notes.</p>
+<p><b>YouTube links only:</b> when you give the app a YouTube link, the link is passed to Google's Gemini, which opens the public video and writes what is said. Only the link is sent, never your own files or notes; Google may keep and use it under its own terms. When you are signed in, the words wait on Mustatar's server until the app has fetched them (3 days at most), so the work goes on with the app closed. Google's rules allow this only from the age of 18, and not in the European Economic Area, Switzerland and the United Kingdom.</p>
+<p><b>Report this answer:</b> if you report an answer of the assistant, that question and that answer are sent to the owner of Mustatar, to correct the mistake. Nothing is sent unless you press it.</p>
 
 <h2>Links you paste</h2>
 <p>When you paste a link (Google Drive, Dropbox, a podcast, a web page), Mustatar's server opens that one public link to get the recording or the words, then makes your notes the same way as a file you add. The link and its content are not kept on the server.</p>
@@ -62,7 +64,7 @@
 
 <div class="ar" id="ar" lang="ar">
 <h1>الخصوصية</h1>
-<p class="muted">آخر تحديث: ٢٠ نوفمبر ٢٠٢٦</p>
+<p class="muted">آخر تحديث: ٢٤ ديسمبر ٢٠٢٦</p>
 <h2>باختصار</h2>
 <ul>
   <li>ملاحظاتك ملكك، وتُحفظ في <b>مساحتك الخاصة</b>، ولا يراها أحد غيرك.</li>
@@ -82,8 +84,10 @@
 <ul>
   <li><b>Cloudflare Workers AI</b> (Whisper للصوت، وGemma للملاحظات والصفحات): لا تستخدم Cloudflare ما يُرسل إليها لتدريب أي نموذج أو لتحسين خدماتها، ولا تحتفظ به.</li>
   <li><b>Groq</b> (Whisper للصوت، وgpt-oss للإجابات السريعة): اتفاقيتها لا تسمح لها بتدريب أي نموذج على ما يُرسل إليها، ولا تحتفظ به، إلا سجلًا قد يبقى حتى ٣٠ يومًا لفحص الأعطال أو إساءة الاستخدام.</li>
+  <li><b>Claude من شركة Anthropic</b> (عند تسجيل الدخول فقط: للملاحظات الطويلة ومحاضر الاجتماعات والملفات التي ترفقها والبحث في الإنترنت حين تطلبه): لا تدرّب Anthropic نماذجها على ما يُرسل إليها، وتحذفه خلال ٣٠ يومًا، إلا ما يُلزمها القانون أو قواعد السلامة لديها بإبقائه مدة أطول.</li>
 </ul>
-<p><b>روابط YouTube فقط:</b> عندما تعطي التطبيق رابط YouTube يُمرَّر الرابط إلى Gemini من Google، فيشاهد المقطع العام ويكتب ما يُقال فيه. يُرسل الرابط وحده، لا ملفاتك ولا ملاحظاتك.</p>
+<p><b>روابط YouTube فقط:</b> عندما تعطي التطبيق رابط YouTube يُمرَّر الرابط إلى Gemini من Google، فيفتح المقطع العام ويكتب ما يُقال فيه. يُرسل الرابط وحده، لا ملفاتك ولا ملاحظاتك، وقد تحتفظ به Google وتستخدمه وفق شروطها. وعند تسجيل الدخول يبقى النص على خادم مستطر حتى يأخذه التطبيق (٣ أيام على الأكثر)، ليستمر العمل والتطبيق مغلق. وشروط Google تجعل ذلك لمن بلغ ١٨ سنة، ولا تتيحه في المنطقة الاقتصادية الأوروبية وسويسرا والمملكة المتحدة.</p>
+<p><b>الإبلاغ عن جواب:</b> إذا أبلغت عن جواب من المساعد يُرسل ذلك السؤال وذلك الجواب إلى صاحب مستطر ليصحّح الخطأ. ولا يُرسل شيء إلا إذا ضغطت الزر.</p>
 <h2>الروابط التي تلصقها</h2>
 <p>عندما تلصق رابطًا (Google Drive أو Dropbox أو بودكاست أو صفحة ويب) يفتح خادم مستطر ذلك الرابط العام وحده ليأخذ التسجيل أو الكلام، ثم تُصنع ملاحظاتك كما تُصنع من الملف. ولا يُحفظ الرابط ولا محتواه على الخادم.</p>
 <h2>تقاويم جوالك وبياناتك الصحية (تطبيق أندرويد)</h2>

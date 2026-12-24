@@ -14,13 +14,13 @@ import { UserSpace, Accounts, accountRoutes, aiGate, claudeAllowed, jobRoutes, o
 import { SharedNote, shareRoutes } from './share.js';
 import { linkRoute } from './link.js';
 import * as AI from './engine.js';
+import { closedHere, HEAR, HEAR_MODELS, parts as ytParts, resting, ytId } from './youtube.js';
 export { UserSpace, Accounts };   // each person's own database, and the sign-in database (see space.js)
 export { SharedNote };            // a note shared with friends: one small database per shared note (see share.js)
 
 const ALLOWED = ['https://mustatar-app.github.io', 'https://dawajund-1.github.io'];
 const CLOUDFLARE_SITE = /^https:\/\/mustatar\.[a-z0-9-]+\.workers\.dev$/;   // the app's own copy on Cloudflare
 let G = 'https://generativelanguage.googleapis.com';  // only for YouTube links (public videos); GEMINI_BASE replaces it in local tests
-const HEAR_MODELS = ['gemini-2.5-flash', 'gemini-flash-latest', 'gemini-2.5-flash-lite', 'gemini-flash-lite-latest'];
 const OWNER_HASH = '8a5e60651062c57c33c620aa1cae7f15b0581db7d824c80a3357fdc74ef88bf1';   // only until the secret OWNER_CODE is added (ownerCheck in space.js); then this line goes
 const MAX_BODY = 900_000;            // characters of text: about 150 pages
 const MAX_AUDIO = 95 * 1024 * 1024;  // bytes per audio piece
@@ -35,14 +35,6 @@ const CLAUDE_NOTE_FORMAT = `Always format generated notes using clean, highly-st
 - Use Markdown tables where comparisons or lists are presented.
 - Ensure proper diacritics and exact terminology are preserved for Islamic studies, Hadith, and Quranic references.`;
 
-const HEAR = `Transcribe this recording word for word, in the language that is spoken.
-- Arabic stays Arabic and English stays English. Keep words from another language exactly as they are said. Never translate.
-- Do not summarize, explain, correct the speaker, or add anything.
-- No timestamps. Start a new paragraph when the topic changes.
-- When the speaker changes, start a new line with "- ".
-- Write Quran verses, hadith and poetry exactly as recited when you recognise them.
-- If there is no speech at all, reply only: [[NOSPEECH]]
-Return only the transcript.`;
 
 const READ = `Read all the text in this photo exactly as it is written, in its own language.
 - Arabic stays Arabic (keep the diacritics that are shown); English stays English. Never translate.
@@ -281,14 +273,6 @@ async function askFile(req, env, h, ctx, direct, mayClaude = async () => false) 
   }
 }
 
-const ytId = u => {
-  try {
-    const x = new URL(u);
-    if (/(^|\.)youtu\.be$/.test(x.hostname)) return x.pathname.slice(1, 12);
-    if (!/(^|\.)youtube\.com$/.test(x.hostname)) return null;
-    return x.searchParams.get('v') || (x.pathname.match(/\/(shorts|live|embed)\/([\w-]{11})/) || [])[2] || null;
-  } catch { return null; }
-};
 const unxml = s => s.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
 
 /* ---------- reminders when the app is closed (Web Push, no message body) ---------- */
@@ -558,7 +542,7 @@ export default {
     const direct = req.headers.get('x-mst-stream') === 'openai';
     if (req.method === 'OPTIONS') return new Response(null, { headers: h });
     if (req.method === 'GET' && path === '/') return json({
-      ok: true, app: 'mustatar', version: 18, link: true, jobs: true, key: AI.ready(env), push: !!env.PUSH, share: !!env.SHARES,
+      ok: true, app: 'mustatar', version: 19, link: true, jobs: true, ytjobs: !!env.GEMINI_API_KEY && !closedHere(req), noyt: closedHere(req), key: AI.ready(env), push: !!env.PUSH, share: !!env.SHARES,
       engine: { hear: [...(AI.groqKey(env) ? AI.MODELS.groqHear.map(m => 'groq/' + m) : []), ...(env.AI ? ['cloudflare/' + AI.MODELS.cfHear] : [])],
         write: [...(env.AI ? ['cloudflare/' + AI.MODELS.cfText] : []), ...(AI.groqKey(env) ? AI.MODELS.groqText.map(m => 'groq/' + m) : [])],
         youtube: !!env.GEMINI_API_KEY },
@@ -773,16 +757,11 @@ export default {
       let body; try { body = await req.json(); } catch { return json({ error: 'bad request' }, 400, h); }
       const id = ytId(body.url || '');
       if (!id) return json({ error: 'bad link', code: 'badlink' }, 400, h);
+      if (closedHere(req)) return json({ error: 'YouTube links are not offered in your country', code: 'region' }, 451, h);
       if (!env.GEMINI_API_KEY) return json({ error: 'YouTube links are not available on this server', code: 'bad' }, 400, h);
       const start = Math.max(0, Math.floor(Number(body.start) || 0)), end = Math.max(start + 60, Math.floor(Number(body.end) || start + 900));
-      const file = { fileData: { fileUri: 'https://www.youtube.com/watch?v=' + id } };
-      const ask = { text: `Transcribe the speech in this part of the video (from second ${start} to second ${end}).
-If the video ends inside this part, write [[END]] on its own line at the very end.
-If this part is after the end of the video, reply only: [[END]]` };
-      return generate(env, h, { models: HEAR_MODELS, system: HEAR, maxTokens: 60000, wantJson: false, variants: [
-        { parts: [{ ...file, videoMetadata: { startOffset: start + 's', endOffset: end + 's', fps: 0.2 } }, ask], temperature: 0, config: { mediaResolution: 'MEDIA_RESOLUTION_LOW' } },
-        { parts: [{ ...file, videoMetadata: { startOffset: start + 's', endOffset: end + 's' } }, ask], temperature: 0 },
-      ] });
+      const free = HEAR_MODELS.filter(m => !resting(m));
+      return generate(env, h, { models: free.length ? free : HEAR_MODELS, system: HEAR, maxTokens: 60000, wantJson: false, variants: ytParts(id, start, end) });
     }
 
     return json({ error: 'not found' }, 404, h);

@@ -19,6 +19,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import * as AI from './engine.js';
 import * as YT from './youtube.js';
+import { phone } from './phone.js';
 import {
   generateRegistrationOptions, verifyRegistrationResponse,
   generateAuthenticationOptions, verifyAuthenticationResponse,
@@ -235,11 +236,11 @@ export class UserSpace extends DurableObject {
   async tell(pushId, j) {
     if (!pushId || !/^[a-f0-9]{16,64}$/.test(pushId) || !this.env.PUSH) return;
     try {
-      const rec = await this.env.PUSH.get('s:' + pushId, 'json'); if (!rec) return;
-      const meta = JSON.parse(j.meta || '{}'), ar = meta.ui === 'ar';
-      rec.reminders = [...(rec.reminders || []).filter(x => x.tag !== 'job-' + j.id),
-        { id: 'job-' + j.id, tag: 'job-' + j.id, at: Date.now(), title: meta.yt ? (ar ? '✓ سُمع الفيديو' : '✓ Your video has been heard') : ar ? '✓ فُرّغ تسجيلك' : '✓ Your recording is transcribed',
-          body: (ar ? 'افتح مستطر لتُكتب الملاحظات: ' : 'Open Mustatar to make the notes: ') + j.title, url: '?job=' + j.id }];
+      const meta = JSON.parse(j.meta || '{}'), ar = meta.ui === 'ar', news = { tag: 'job-' + j.id, title: meta.yt ? (ar ? '✓ سُمع الفيديو' : '✓ Your video has been heard') : ar ? '✓ فُرّغ تسجيلك' : '✓ Your recording is transcribed',
+        body: (ar ? 'افتح مستطر لتُكتب الملاحظات: ' : 'Open Mustatar to make the notes: ') + j.title, url: '?job=' + j.id };
+      if (await phone(this.env, pushId)?.tell(news)) return;
+      const rec = await this.env.PUSH.get('s:' + pushId, 'json'); if (!rec) return;   // a phone that has not moved to its own store yet
+      rec.reminders = [...(rec.reminders || []).filter(x => x.tag !== news.tag), { id: news.tag, at: Date.now(), ...news }];
       await this.env.PUSH.put('s:' + pushId, JSON.stringify(rec));
     } catch {}
   }

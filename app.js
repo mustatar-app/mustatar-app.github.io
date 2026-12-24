@@ -639,7 +639,12 @@ async function serverFetch(path, init = {}) {
   }
   if (!res.ok) {
     let j = {}; try { j = await res.json(); } catch {}
-    if (j.code === 'quota') throw Object.assign(new Error(window.ZadLang === 'ar' ? 'انتهت حصة مستطر المجانية من الذكاء الاصطناعي لهذا اليوم. ما بدأته محفوظ؛ أكمله غدًا.' : 'Mustatar’s free AI is used up for today. What you started is saved; finish it tomorrow.'), { code: 'quota', retryAfter: Number(j.retryAfter) || 0 });
+    if (j.code === 'quota') {
+      // the hour it starts again, by this phone's own clock
+      const AR = window.ZadLang === 'ar', sec = Number(j.retryAfter) || 0, back = new Date(Date.now() + sec * 1000), hour = sec > 0 && sec < 90000 ? back.toLocaleTimeString(AR ? 'ar-SA-u-nu-arab' : 'en-GB', { hour: 'numeric', minute: '2-digit', ...(AR ? { hour12: true } : {}) }) : '';
+      throw Object.assign(new Error(AR ? `امتلأت حصة الذكاء المجانية لليوم، وهي مشتركة بين جميع المستخدمين. ما بدأته محفوظ${hour ? `، وتبدأ الحصة الجديدة الساعة ${hour}` : ''}؛ أكمله حينها.`
+        : `Today’s free AI, which everyone shares, is used up. What you started is saved${hour ? `. It starts again at ${hour}` : ''}; carry on then.`), { code: 'quota', retryAfter: sec });
+    }
     if (j.code === 'smaller') throw Object.assign(new Error(window.ZadLang === 'ar' ? 'هذا الجزء طويل على الذكاء الاحتياطي اليوم؛ سأقسمه أصغر.' : 'This part is too long for today’s backup AI; splitting it smaller.'), { code: 'smaller', maxChars: Number(j.maxChars) || 9000 });
     // today's allowance is used up: stop (what was done is kept), never "wait in line" for it
     if (j.code === 'limit') throw Object.assign(new Error(window.ZadLang === 'ar'

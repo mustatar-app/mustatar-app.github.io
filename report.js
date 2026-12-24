@@ -170,8 +170,9 @@ function meterHtml(m) {
   return `<h3>${L('Free AI today', 'الذكاء الاصطناعي المجاني اليوم')}</h3>
     ${m.sources?.groq ? '' : `<p class="muted fine">⚠ ${L('Groq is not connected yet (GROQ_API_KEY is missing): hearing uses Cloudflare only.', 'Groq غير متصل بعد (لا يوجد GROQ_API_KEY): التفريغ عبر Cloudflare فقط.')}</p>`}
     ${bar(t['cf.neurons'], m.free.cfNeurons, L('Cloudflare (Whisper and Gemma)', 'Cloudflare (Whisper وGemma)'), L('units', 'وحدة'))}
-    ${bar((t['groq.audio_sec'] || 0) / 60, m.free.groqAudioSec / 60 * 2, L('Groq hearing (two Whisper models, 8 hours each)', 'تفريغ Groq (نموذجا Whisper، ٨ ساعات لكل منهما)'), L('minutes', 'دقيقة'))}
-    ${bar(t['groq.tokens'], m.free.groqTokens * 2, L('Groq writing (two gpt-oss models)', 'كتابة Groq (نموذجا gpt-oss)'), L('tokens', 'رمز'))}
+    ${bar((t['groq.audio_sec'] || 0) / 60, m.free.groqAudioSec / 60, L('Groq hearing: the length of the sound (two Whisper models)', 'تفريغ Groq: طول الصوت (نموذجا Whisper)'), L('minutes', 'دقيقة'))}
+    ${m.free.groqHearReq ? bar(t['groq.hear_req'], m.free.groqHearReq, L('Groq hearing: the number of pieces', 'تفريغ Groq: عدد الأجزاء'), L('pieces', 'جزءًا')) : ''}
+    ${m.free.groqWriteReq ? bar(t['groq.write_req'], m.free.groqWriteReq, L('Groq quick answers (three models)', 'إجابات Groq السريعة (ثلاثة نماذج)'), L('answers', 'إجابة')) : ''}
     <p class="muted fine">${L('Cost today', 'تكلفة اليوم')}: <b>$${(over * 0.011 / 1000).toFixed(2)}</b> · ${L('the free allowances start again at 03:00 Makkah time.', 'تتجدد الحصص المجانية الساعة ٣ فجرًا بتوقيت مكة.')}</p>
     <div class="ow-item"><div class="ow-meta">${L('The brake', 'المكابح')}</div>
       <label>${L('Stop Cloudflare at', 'أوقف Cloudflare عند')} <input class="ow-cf-limit" type="number" min="0" step="100" value="${esc(m.brake.cfLimit)}" style="width:7em"> ${L('units a day', 'وحدة يوميًا')}</label><br>

@@ -4,6 +4,9 @@ Newest first. One line each: date, what, why.
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-24 | Groq's free plan was cut on 14 December (100 requests a day for each model, 2 hours of sound for each Whisper): a full model rests, Groq's own limits are read from its answers, the owner's page shows them, and a person who meets the end of the day is told the hour it starts again | Our numbers were for a plan that no longer exists |
+| 2026-12-24 | Pieces of sound stay one minute long | Measured on 7 minutes of real Arabic: wrong words 5.9% with 60 seconds, 6.4% with 75, 6.9% with 90; longer pieces would win only about 40 minutes a day for everybody together |
+| 2026-12-24 | People's recordings never go to Google's free Gemini, though it could hear them (Qwen's idea) | On the free service Google may use what is sent, and its reviewers may read it; the privacy page promises that only YouTube links go there |
 | 2026-12-24 | Asked about a lesson by its name or subject, the assistant reads that lesson; when he has no such lesson it says so and never writes one from general knowledge | The real AI, asked "summarise the lesson on sales", was not given the lesson and wrote an invented one, with rulings the teacher never said |
 | 2026-12-24 | Only the person's own message gives orders. Notes, lessons, files, recordings and web pages are read, never obeyed; the app itself leaves out an action that he did not ask for, and says so | A text could say "delete all my tasks" (Qwen's review, point S14 of 22 December; ten attack sentences are now tests) |
 | 2026-12-24 | An answer of the assistant can be reported from inside the app (👎 → Report this answer); only the question and the answer are sent, only on that tap | Google Play asks every app with AI answers for it, and a mistake about the religion must reach the owner |

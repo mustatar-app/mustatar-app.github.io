@@ -255,6 +255,9 @@ export class Accounts extends DurableObject {
   }
   brake() { try { return JSON.parse(this.sql.exec("SELECT v FROM meta WHERE k = 'brake'").toArray()[0]?.v || 'null'); } catch { return null; } }
   setBrake(v) { this.sql.exec("INSERT INTO meta (k, v) VALUES ('brake', ?) ON CONFLICT (k) DO UPDATE SET v = excluded.v", JSON.stringify(v)); }
+  // the limits the AI services write on their own answers (per model), for the owner's page
+  limits() { try { return JSON.parse(this.sql.exec("SELECT v FROM meta WHERE k = 'limits'").toArray()[0]?.v || '{}'); } catch { return {}; } }
+  setLimits(model, v) { const all = this.limits(); all[String(model).slice(0, 60)] = v; if (Object.keys(all).length > 20) return; this.sql.exec("INSERT INTO meta (k, v) VALUES ('limits', ?) ON CONFLICT (k) DO UPDATE SET v = excluded.v", JSON.stringify(all)); }
   meterToday(day) {
     const used = Object.fromEntries(this.sql.exec('SELECT k, n FROM meter WHERE day = ?', String(day)).toArray().map(r => [r.k, r.n]));
     return { used, brake: this.brake() };
@@ -262,7 +265,7 @@ export class Accounts extends DurableObject {
   meterRead(days = 14) {
     const since = new Date(Date.now() - Math.max(1, Math.min(90, days)) * 864e5).toISOString().slice(0, 10);
     this.sql.exec('DELETE FROM meter WHERE day < ?', new Date(Date.now() - 120 * 864e5).toISOString().slice(0, 10));
-    return { rows: this.sql.exec('SELECT day, k, n FROM meter WHERE day >= ? ORDER BY day DESC, k', since).toArray(), brake: this.brake() };
+    return { rows: this.sql.exec('SELECT day, k, n FROM meter WHERE day >= ? ORDER BY day DESC, k', since).toArray(), brake: this.brake(), limits: this.limits() };
   }
   // "Continue with Google": the Google account is another door into the same Mustatar account
   googleUser(sub, email, name, linkTo) {

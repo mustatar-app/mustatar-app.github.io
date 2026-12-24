@@ -98,8 +98,9 @@ function stars() {   // we look to the south (to the north from the southern hal
 const WIDE = 2.3;   // the night sky is seen a little wider than the land, as in a wide photograph
 let cv, dead = false, cur = null, from = null, to = null, tt = 1, view = { hor: .235, zoom: .62, veil: 1, fa: .12, fb: .33 }, goal = { ...view }, T0 = Math.random() * 400, last = 0, acc = 0, raf = 0, flash = 0, flashes = [], seed = 1, bx = 0, scale = Math.min(1, (store.get('skyScale', 1) || 1) * 1.25), slow = 0, inside = false, umb = 0, shown = 0, meIn = 1;
 const VK = ['hor', 'zoom', 'veil', 'fa', 'fb'];
+let broken = false;   // this phone cannot draw the place: not tried again until the app is opened anew
 function make() {
-  if (cv) return true;
+  if (cv) return true; if (broken) return false;
   cv = document.createElement('canvas'); cv.id = 'sky'; cv.setAttribute('aria-hidden', 'true'); document.body.prepend(cv);
   try { if (!N?.start(cv, fromPhone)) { dead = true; return false; } } catch (e) { console.warn(e.message); N.stop(); dead = true; return false; }
   cv.addEventListener('webglcontextlost', e => { e.preventDefault(); stop(); dead = true; cv.style.opacity = 0; });
@@ -107,7 +108,7 @@ function make() {
   bring(); return true;
 }
 // the pictures of the place: once from the internet, then from the phone. Without them the soft colour stays
-let again = 0; function bring() { if (!cv || dead || testing) return; N.load().then(() => { if (stillOnly()) shown = 1; go(); }).catch(() => { clearTimeout(again); again = setTimeout(bring, 30000); }); }
+let again = 0; function bring() { if (!cv || dead || testing) return; N.load().then(() => { if (stillOnly()) shown = 1; go(); }).catch(e => { if (/^nature:/.test(e?.message)) { console.warn(e.message); broken = true; stop(); N.stop(); cv?.remove(); cv = null; root.removeAttribute('data-sky'); delete root.dataset.hero; return; } if (e?.message === 'gone') return; clearTimeout(again); again = setTimeout(bring, 30000); }); }
 addEventListener('online', () => bring());
 function size() {
   const w = innerWidth, h = H(), wet = cur && (cur.rain > .02 || cur.snow > .02 || flash > .01), d = devicePixelRatio || 1, k = (view.veil > .98 && goal.veil > .98) || !N.ready ? (wet ? .6 : .16) : Math.max(.5, Math.min(d, inside || arriving ? 1.75 : 1.5) * scale);   // only the soft colour: a tiny picture is enough
@@ -138,7 +139,7 @@ let lowBattery = false, hold = false; try { navigator.getBattery?.().then(b => {
 const testing = navigator.webdriver && !/[?&]sky=1/.test(location.search);   // the automatic tests get still pictures, so they stay quick
 const stillOnly = () => calm.matches || lowBattery || testing || store.get('skyStill', false) === true;
 const stop = () => { cancelAnimationFrame(raf); raf = 0; };
-function go() { if (dead || !cv || !on() || document.hidden) return stop(); if (stillOnly()) { stop(); view = { ...goal }; if (to) cur = to; tt = 1; umb = cur.rain > .2 ? 1 : 0; seen = who(); meIn = someone() ? 1 : 0; if (N.ready) shown = 1; paint(40); return; } if (!raf) { last = 0; raf = requestAnimationFrame(step); } }
+function go() { if (dead || !cv || !on() || document.hidden || document.querySelector('.wl')) return stop(); /* the welcome of a new person covers it: nothing moves behind */ if (stillOnly()) { stop(); view = { ...goal }; if (to) cur = to; tt = 1; umb = cur.rain > .2 ? 1 : 0; seen = who(); meIn = someone() ? 1 : 0; if (N.ready) shown = 1; paint(40); return; } if (!raf) { last = 0; raf = requestAnimationFrame(step); } }
 let nextFlash = 0;
 function step(ts) {
   raf = requestAnimationFrame(step);
@@ -160,7 +161,7 @@ let moving = 0, wId = '', arriving = false;
 /* opening the app: the first picture (the mark, the name, the verse) clears, and the real sky of this hour is behind it;
    then the camera comes down to Today and the app rises into its place */
 function arrive() {
-  const intro = document.getElementById('intro'); if (!intro || intro.classList.contains('out') || !on() || testing) return;
+  const intro = document.getElementById('intro'); if (!intro || /\b(out|quick)\b/.test(intro.className) || !on() || testing) return;
   arriving = true; document.body.classList.add('sky-arrive'); intro.classList.add('sky'); requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => intro.classList.add('clear'))));
   const land = () => { if (!arriving) return; arriving = false; document.body.classList.remove('sky-arrive'); document.body.classList.add('sky-landed'); setTimeout(() => document.body.classList.remove('sky-landed'), 1500); if (cv) { aim(true); go(); } };
   addEventListener('mustatar-open', land, { once: true }); setTimeout(land, 5200);

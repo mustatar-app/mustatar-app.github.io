@@ -121,8 +121,12 @@ function heavens(d, lat, lon) {
 
 /* ---------- the engine ---------- */
 let gl = null, two = false, P = {}, X = {}, V = {}, ready = 0, loading = null, lut = null, skyPix = new Uint8Array(64 * 64 * 4), skySig = '', fb = null, cv = null, avg = [0, 0, 0], horizon = [0, 0, 0], boltSeed = 0, starN = 0, fetcher = u => fetch(u);
-const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error('nature: ' + gl.getShaderInfoLog(o)); return o; };
-function prog(vs, fs, attrs = ['a']) { const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); attrs.forEach((a, i) => gl.bindAttribLocation(p, i, a)); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error('nature: ' + gl.getProgramInfoLog(p)); const u = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); for (let i = 0; i < n; i++) { const x = gl.getActiveUniform(p, i); u[x.name] = [gl.getUniformLocation(p, x.name), x.type]; } return { p, u }; }
+/* a program for the drawing chip, in two steps: "begin" only hands it over (the chip works on it by itself), "end" asks for
+   the result. Asking at once would make the whole phone wait for the chip. */
+const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); return o; };
+function begin(vs, fs, attrs = ['a']) { const p = gl.createProgram(), s = [sh(gl.VERTEX_SHADER, vs), sh(gl.FRAGMENT_SHADER, fs)]; s.forEach(o => gl.attachShader(p, o)); attrs.forEach((a, i) => gl.bindAttribLocation(p, i, a)); gl.linkProgram(p); return { p, s }; }
+function end({ p, s }) { if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error('nature: ' + (s.map(o => gl.getShaderInfoLog(o)).join(' ').trim() || gl.getProgramInfoLog(p))); const u = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); for (let i = 0; i < n; i++) { const x = gl.getActiveUniform(p, i); u[x.name] = [gl.getUniformLocation(p, x.name), x.type]; } return { p, u }; }
+const prog = (...a) => end(begin(...a));
 let now_ = null, unit = 0;
 function use(o) { now_ = o; unit = 0; gl.useProgram(o.p); }
 function set(k, v) { const u = now_.u[k]; if (!u || v == null) return; const [l, t] = u; if (t === gl.FLOAT) gl.uniform1f(l, v); else if (t === gl.FLOAT_VEC2) gl.uniform2fv(l, v); else if (t === gl.FLOAT_VEC3) gl.uniform3fv(l, v); else if (t === gl.FLOAT_VEC4) gl.uniform4fv(l, v); else if (t === gl.FLOAT_MAT3) gl.uniformMatrix3fv(l, false, v); else if (t === gl.SAMPLER_2D) { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, v); gl.uniform1i(l, unit++); } }
@@ -135,12 +139,34 @@ function start(canvas, getter) {
   cv = canvas; if (getter) fetcher = getter; const o = { antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'low-power', preserveDrawingBuffer: !!navigator.webdriver };
   gl = canvas.getContext('webgl2', o); two = !!gl; if (!gl) gl = canvas.getContext('webgl', o); if (!gl) return false; return build();
 }
+// what the soft colour needs is made at once; the rest of the place while the phone has nothing else to do, so that the app
+// answers a finger from its first moment (24 December 2026: this was a block of half a second on a slow phone)
 function build() {
-  X = {}; P = {}; V = {}; skySig = ''; fb = null; ready = 0; loading = null;
-  P.over = prog('attribute vec2 a; void main(){ gl_Position=vec4(a*2.-1.,0.,1.); }', OVER); P.sky = prog(VERT, SKY); P.cloud = prog(VERT, CLOUD); P.land = prog(VERT, LAND); P.person = prog(VERT, PERSON); P.water = prog(VERT, WATER); P.mist = prog(VERT, MIST); P.star = prog(STAR_V, STAR_F, ['p', 'm']); P.bird = prog(BIRD_V, BIRD_F, ['a', 's']);
+  X = {}; P = {}; V = {}; skySig = ''; fb = null; ready = 0; loading = null; rest = null;
+  P.over = prog('attribute vec2 a; void main(){ gl_Position=vec4(a*2.-1.,0.,1.); }', OVER);
   V.quad = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, V.quad); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);
-  X.noise = tex({ px: softNoise(), w: 256, h: 256, repeat: true, mip: true, pot: true }); const r = rng(99), rp = new Uint8Array(64 * 64 * 4).map(() => r() * 256); X.rnd = tex({ px: rp, w: 64, h: 64, repeat: true, near: true, pot: true }); X.sky = tex({ px: skyPix, w: 64, h: 64 }); X.black = tex({ px: new Uint8Array(4), w: 1, h: 1 });
+  X.noise = tex({ px: new Uint8Array([128, 128, 128, 128]), w: 1, h: 1, repeat: true, pot: true }); X.black = tex({ px: new Uint8Array(4), w: 1, h: 1 });
   gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); return true;
+}
+let rest = null;
+const breath = () => new Promise(r => window.requestIdleCallback ? requestIdleCallback(r, { timeout: 300 }) : setTimeout(r, 24));
+// the soft randomness is worked out beside the app (a worker), not in its way
+const cloth = () => new Promise(done => {
+  const here = () => breath().then(() => done(softNoise()));
+  try {
+    const u = URL.createObjectURL(new Blob([`const rng = ${rng}; ${softNoise}; const o = softNoise(); postMessage(o, [o.buffer]);`], { type: 'text/javascript' })), w = new Worker(u), end = f => { clearTimeout(late); w.terminate(); URL.revokeObjectURL(u); f(); };
+    const late = setTimeout(() => end(here), 6000); w.onmessage = e => end(() => done(e.data)); w.onerror = e => { e.preventDefault?.(); end(here); };
+  } catch { here(); }
+});
+async function furnish() {
+  const g = gl, gone = () => { if (gl !== g) throw new Error('gone'); }, soft = cloth(); await breath(); gone();
+  const all = { sky: [VERT, SKY], cloud: [VERT, CLOUD], land: [VERT, LAND], person: [VERT, PERSON], water: [VERT, WATER], mist: [VERT, MIST], star: [STAR_V, STAR_F, ['p', 'm']], bird: [BIRD_V, BIRD_F, ['a', 's']] }, started = {}, par = g.getExtension('KHR_parallel_shader_compile');
+  for (const k in all) { started[k] = begin(...all[k]); if (!par) { await breath(); gone(); } }
+  for (const k in all) {
+    for (let i = 0; par && i < 200 && !g.getProgramParameter(started[k].p, par.COMPLETION_STATUS_KHR) && !g.isContextLost(); i++) { await new Promise(r => setTimeout(r, 25)); gone(); }
+    await breath(); gone(); P[k] = end(started[k]);
+  }
+  const px = await soft; await breath(); gone(); g.deleteTexture(X.noise); X.noise = tex({ px, w: 256, h: 256, repeat: true, mip: true, pot: true }); const r = rng(99), rp = new Uint8Array(64 * 64 * 4).map(() => r() * 256); X.rnd = tex({ px: rp, w: 64, h: 64, repeat: true, near: true, pot: true }); X.sky = tex({ px: skyPix, w: 64, h: 64 });
 }
 /* the pictures come once and stay on the phone; until they are here only the soft colour is shown */
 async function picture(name) { const r = await fetcher(FILES[name] + EDITION); if (name === 'stars') return new Uint8Array(await r.arrayBuffer()); const b = await r.blob(); try { return await createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); } catch { const i = new Image(); i.src = URL.createObjectURL(b); await i.decode(); URL.revokeObjectURL(i.src); return i; } }
@@ -154,7 +180,7 @@ function put(name, img) {
 }
 const waiting = {};
 const want = name => waiting[name] ||= picture(name).then(i => { if (gl) { put(name, i); } }).catch(e => { delete waiting[name]; throw e; });
-function load() { return loading ||= Promise.all(NOW().map(want)).then(() => { ready = 1; }).catch(e => { loading = null; throw e; }); }
+function load() { return loading ||= Promise.all([rest ||= furnish(), ...NOW().map(want)]).then(() => { ready = 1; }).catch(e => { loading = null; throw e; }); }
 
 /* ---------- the light of this moment ---------- */
 function readSky(el, az, h, out) {   // az: degrees from the sun, h: degrees above the horizon → the light there (log scale)
@@ -244,5 +270,5 @@ function paint(s) {
   gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); if (!land) gl.disable(gl.BLEND); use(P.over); sets({ R: [W, H], T: s.T, hor: s.hor, zoom: z, veil: land ? veil : 1, rain: s.rain, snow: s.snow, wind: s.wind, light: s.light, flash: s.flash, base: s.base, t1: s.tint, t2: s.tint2, glowP: [s.sx - s.cam[0] * .01, s.sy], glowC: land && s.disc > .01 ? mul(LIGHT.sun.map(disp), .62 * s.disc * (1 - s.over) * (s.bloom ?? 1)) : [0, 0, 0], wetC: land ? mix3(LIGHT.hz.map(disp), [1, 1, 1], .30) : [.7, .76, .82], uNoise: X.noise, uRnd: X.rnd, uBolt: X.bolt || X.black, bolt: [s.boltX * z + W / H / 2, .62 * s.hor, .03 * z, land && s.flash > .01 ? Math.min(1, s.flash * 1.5) : 0], fadeA: s.fadeA, fadeB: s.fadeB }); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   return !!ready;
 }
-window.JundNature = { PEOPLE, start, build, load, paint, heavens, F, BOX, FILES, get ready() { return !!ready; }, get gl() { return gl; }, light: LIGHT, stop() { gl = null; cv = null; ready = 0; loading = null; for (const k in waiting) delete waiting[k]; } };
+window.JundNature = { PEOPLE, start, build, load, paint, heavens, F, BOX, FILES, get ready() { return !!ready; }, get gl() { return gl; }, light: LIGHT, stop() { gl = null; cv = null; ready = 0; loading = null; rest = null; for (const k in waiting) delete waiting[k]; } };
 })();

@@ -67,11 +67,13 @@ reports page is stored only as a hash in `server/worker.js`.
 | `server/worker.js` | The server: AI routes, transcription, YouTube, reminders (Web Push), reports |
 | `server/engine.js` | The free AI engine: which source does each job (Groq or Cloudflare), the fallback, "wait in line", the meter and the brake. Tested by `tests/engine_test.mjs` |
 | `server/phone.js` | Reminders with the app closed for the browser version: one small store with its own alarm for each phone; the knock on the phone (Web Push). A phone from before moves over at its first visit. Checks: tests/reminders_test.py |
-| `server/youtube.js` | YouTube links: Google's service hears the public video, 15 minutes at a time; the countries where it may not be offered; models that are used up today rest. The jobs themselves are in `space.js` (`hearVideo`), the phone's side in `app.js` (`hearVideo`, `ytOnServer`, `ytMay`). Checks: tests/youtube_test.py |
+| `server/youtube.js` | YouTube links: Google's service hears the public video, 15 minutes at a time; the countries where it may not be offered; models that are used up, hang or fail rest (`askPart`, `hearPart`; the header `x-tried` of /youtube says what each answered). The jobs themselves are in `space.js` (`hearVideo`), the phone's side in `app.js` (`hearVideo`, `ytOnServer`, `ytMay`). Checks: tests/youtube_test.py |
 | `server/space.js` | Accounts (passkeys, "Continue with Google") and each person's own private database (one Durable Object per person); sync, usage, delete my data |
 | `android/` | The Android wrapper: the app in a web view, plus four home-screen widgets and reminders |
 
 ## Speed and safety of the page
+The order of the opening: `#intro` and its styles (inside `index.html`) → `style.css` → `app.js` → `welcome.js` (a new person can read it now) → the
+rest → `later.js`. `?intro=1` shows the whole opening, `?intro=2` the real rule (whole once a day, then short: `jn_introDay`).
 `tests/opening_test.py` holds the opening to its limits (nothing from other companies, no question about the place, no jump, weight).
 After changing a `<script>` written inside `index.html` or `note.html`, run `python3 tools/page_safety.py`: it writes the page's rule of
 which code may run. `_headers` is read by Cloudflare. Long lists: `JN.dateText` (one formatter for each kind of date), `JN.whenCalm`

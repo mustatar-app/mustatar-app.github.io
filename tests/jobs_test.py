@@ -9,7 +9,7 @@ from playwright.async_api import async_playwright
 
 BASE = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8765/"
 API = sys.argv[2] if len(sys.argv) > 2 else "http://127.0.0.1:8788"
-STATE = {"n": 0, "busy": 2, "sizes": [], "busy_at": 0, "ok_at": 0}
+STATE = {"n": 0, "refused": 0, "sizes": [], "busy_at": 0, "ok_at": 0}
 
 class FakeGroq(BaseHTTPRequestHandler):
     def log_message(self, *a): pass
@@ -17,8 +17,9 @@ class FakeGroq(BaseHTTPRequestHandler):
         n = int(self.headers.get("content-length") or 0); body = self.rfile.read(n)
         if not self.path.endswith("/audio/transcriptions"):
             self.send_response(404); self.end_headers(); return
-        if STATE["busy"] > 0:   # both Groq models busy once: the job must wait in line, then carry on
-            STATE["busy"] -= 1; STATE["busy_at"] = time.time()
+        STATE["busy_at"] = STATE["busy_at"] or time.time()
+        if time.time() - STATE["busy_at"] < 2:   # for two seconds every model refuses every piece (three come at the same time): the job must wait in line, then carry on
+            STATE["refused"] += 1
             self.send_response(429); self.send_header("retry-after", "2"); self.send_header("content-type", "application/json"); self.end_headers()
             self.wfile.write(b'{"error":{"message":"Rate limit reached. Please try again in 2s."}}'); return
         STATE["n"] += 1; STATE["sizes"].append(n); STATE["ok_at"] = STATE["ok_at"] or time.time()
@@ -88,7 +89,7 @@ def main():
         time.sleep(2)
     print("job:", st, "groq calls:", STATE["n"], STATE["sizes"])
     check(st.get("state") == "done" and st.get("done") == 3, f"the server heard every piece by itself ({st.get('state')}, {st.get('done')}/3)")
-    check(STATE["busy"] == 0 and STATE["ok_at"] - STATE["busy_at"] >= 1.5, f"when the AI was full it waited in line (about {STATE['ok_at'] - STATE['busy_at']:.1f} s), then carried on by itself")
+    check(STATE["refused"] >= 2 and STATE["ok_at"] - STATE["busy_at"] >= 1.9, f"when the AI was full it waited in line (about {STATE['ok_at'] - STATE['busy_at']:.1f} s), then carried on by itself")
     check(STATE["sizes"] and STATE["sizes"][1] > STATE["sizes"][0], "the piece uploaded in two parts reached the AI whole")
     code, full = call("GET", f"/jobs/{jid}?text=1", tok)
     texts = [x["t"] for x in full.get("pieces", [])]

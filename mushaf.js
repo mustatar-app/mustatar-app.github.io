@@ -61,7 +61,7 @@ const set = () => {
 const tone = () => document.documentElement.dataset.ink === 'night' ? 'night' : 'day';   // the share picture follows the app's look
 const STAR = '<svg class="q-star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.6 4.2L19 4.9l-1.3 4.5L22 12l-4.3 2.6L19 19.1l-4.4-1.3L12 22l-2.6-4.2L5 19.1l1.3-4.5L2 12l4.3-2.6L5 4.9l4.4 1.3z"/><circle cx="12" cy="12" r="3.2"/></svg>';
 const MODES = () => [['mushaf', L('Mushaf', 'المصحف')], ['tr', L('Translation', 'الترجمة')], ['tafsir', L('Tafsir', 'التفسير')]];
-const modeBar = st => `<div class="q-modes" role="tablist">${MODES().map(([k, t]) => `<button type="button" role="tab" data-mode="${k}" class="${st.mode === k ? 'on' : ''}">${t}</button>`).join('')}
+const modeBar = st => `<div class="q-modes" role="group">${MODES().map(([k, t]) => `<button type="button" data-mode="${k}" aria-pressed="${st.mode === k}" class="${st.mode === k ? 'on' : ''}">${t}</button>`).join('')}
   ${st.mode === 'tr' ? `<button type="button" class="q-lang" id="q-lang">${esc((TR.find(t => t[0] === st.tr) || TR[0])[1])} ▾</button>` : ''}</div>`;
 const saveSet = p => store.set('quranSet', { ...set(), ...p });
 const marks = () => store.get('quranMarks', {}) || {};

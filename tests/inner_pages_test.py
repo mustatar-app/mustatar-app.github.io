@@ -27,6 +27,8 @@ LINT = """() => { const out = [], ar = window.ZadLang === 'ar', W = innerWidth, 
     if (/🌙|🕌|🕋|📿|🏮|🕯|☪/u.test(own) && !e.closest('.qb-arrow, #qb-big')) out.push('decoration: ' + own.slice(0, 30));
     if (ar && /[A-Za-z]{3,}/.test(own) && !/[\\u0621-\\u064A]/.test(own) && !ok.test(own) && !/\\.(?:com|net|org|sa|chat)/.test(own) && !e.closest('#screen-settings, .sky-by, [dir=ltr]')) out.push('English in Arabic: ' + own.slice(0, 50));
     if (e.tagName === 'BUTTON' && r.width < 26 && !e.classList.contains('link')) out.push('squeezed button: ' + (e.getAttribute('aria-label') || own || e.id)); }
+  for (const e of top.querySelectorAll('input:not([type=hidden]):not([type=file]), select, textarea, button, [role=button]')) { if (!e.getClientRects().length || e.closest('[hidden], [aria-hidden=true]')) continue;   // a person who cannot see hears a name for each thing he can press or fill
+    const name = (e.getAttribute('aria-label') || e.title || e.placeholder || (e.labels ? [...e.labels].map(l => l.textContent).join('') : '') || (e.matches('button, [role=button]') ? e.textContent : '') || '').trim(); if (!name && !e.getAttribute('aria-labelledby')) out.push('no name: ' + (e.id || e.className || e.outerHTML.slice(0, 60))); }
   return [...new Set(out)].slice(0, 8); }"""
 async def main():
     async with async_playwright() as p:

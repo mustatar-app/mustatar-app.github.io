@@ -24,7 +24,7 @@ function setSeg(s) {
   store.set('notesTab', s);
   if (lib.hidden && document.body.dataset.screen === 'recordings') { J.show('library'); return; }
   for (const [k] of TABS) lib.classList.toggle('seg-' + k, k === s);
-  light(s); window.JundKeep?.tab?.(s); if (s === 'all') paint();
+  light(s); window.JundKeep?.tab?.(s); if (s === 'all') paint(); else if (s === 'files') J.renderLibrary?.(true);
 }
 $$('[data-seg]', head).forEach(b => b.onclick = () => setSeg(b.dataset.seg));
 $('#lib-search').addEventListener('input', () => { window.JundKeep?.find?.(words()); window.JundRecs?.paint?.(); paint(); });
@@ -55,8 +55,8 @@ async function items() {
     out.push({ k: 'rec', id: r.id, at: r.created || 0, title: r.name, tag: window.JundRecs.state(r), left: r.status !== 'done', pre: clean(r.text).slice(0, 160), all: r.name + ' ' + (r.text || '') }); }
   return out.sort((a, b) => b.at - a.at);
 }
-const fmt = (d, o) => new Date(d).toLocaleDateString(A ? 'ar-SA-u-ca-gregory-nu-arab' : 'en-GB', o);
-let more = 150, turn = 0;
+const fmt = (d, o) => J.dateText(d, A ? 'ar-SA-u-ca-gregory-nu-arab' : 'en-GB', o);
+let more = 80, turn = 0;
 async function paint() {
   if (lib.hidden || seg() !== 'all') return;
   const me = ++turn, q = words().toLowerCase(), every = await items().catch(() => []); if (me !== turn) return;
@@ -64,7 +64,7 @@ async function paint() {
   const d0 = new Date(); d0.setHours(0, 0, 0, 0); const today = +d0, y = +new Date(d0.getFullYear(), d0.getMonth(), d0.getDate() - 1), wk = +new Date(d0.getFullYear(), d0.getMonth(), d0.getDate() - 6);
   const group = x => x.pin ? L('Pinned', 'مثبّتة') : x.at >= today ? L('Today', 'اليوم') : x.at >= y ? L('Yesterday', 'أمس') : x.at >= wk ? L('Last 7 days', 'آخر ٧ أيام')
     : fmt(x.at, { month: 'long', ...(new Date(x.at).getFullYear() === d0.getFullYear() ? {} : { year: 'numeric' }) });
-  const when = x => x.at >= today ? new Date(x.at).toLocaleTimeString(A ? 'ar-SA-u-nu-arab' : 'en-US', { hour: 'numeric', minute: '2-digit' }) : fmt(x.at, { day: 'numeric', month: 'short' });
+  const when = x => x.at >= today ? J.dateText(x.at, A ? 'ar-SA-u-nu-arab' : 'en-US', { hour: 'numeric', minute: '2-digit' }) : fmt(x.at, { day: 'numeric', month: 'short' });
   const row = x => `<button type="button" class="nt-row" data-k="${x.k}" data-id="${esc(x.id)}"><span class="nt-ic" data-c="${esc(x.color || '')}">${svg(IC[x.k])}</span>
       <span class="nt-tx"><b dir="auto">${esc(x.title)}</b>${x.tag || x.pre ? `<span class="nt-sub">${x.tag ? `<i class="${x.left ? 'left' : ''}" dir="auto">${esc(x.tag)}</i>` : ''}${x.pre ? `<small dir="auto">${esc(x.pre)}</small>` : ''}</span>` : ''}</span><time>${when(x)}</time></button>`;
   const show = [...l.filter(x => x.pin), ...l.filter(x => !x.pin)]; let at = null, h = '';
@@ -72,7 +72,7 @@ async function paint() {
   box.innerHTML = show.length ? h + '</div>' + (show.length > more ? `<button type="button" class="ghost nt-more">${L('Show older', 'أظهر الأقدم')}</button>` : '')
     : `<div class="kp-empty"><b>${q ? L('Nothing has those words.', 'لا شيء فيه هذه الكلمات.') : L('Everything you write, record or add will be here', 'كل ما تكتبه أو تسجّله أو تضيفه سيظهر هنا')}</b>${q ? '' : `<span>${L('Tap ＋ to write a note, record a lesson or add a file.', 'اضغط ＋ لتكتب ملاحظة أو تسجّل درسًا أو تضيف ملفًا.')}</span><button type="button" class="ghost small" id="nt-bring">${L('Bring notes from Google Keep, Evernote or Notion', 'انقل ملاحظاتك من Google Keep أو Evernote أو Notion')}</button>`}</div>`;
   const br = $('#nt-bring', box); if (br) br.onclick = () => window.JundImport?.open();
-  const mr = $('.nt-more', box); if (mr) mr.onclick = () => { more += 150; paint(); };
+  const mr = $('.nt-more', box); if (mr) mr.onclick = () => { more += 120; paint(); };
   $$('.nt-row', box).forEach(b => b.onclick = async () => {
     const { k, id } = b.dataset;
     if (k === 'rec') window.JundRecs?.show(id);

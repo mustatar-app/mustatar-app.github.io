@@ -46,7 +46,7 @@ function opening() {
       <p class="op-ref" dir="rtl" lang="ar">القمر: ٥٣</p>
     </div>
     <div class="op-btns">
-      <div id="op-google" class="op-google" hidden></div>
+      <div class="op-gw"><div id="op-google" class="op-google" hidden></div></div>
       ${A?.canPasskey ? `<button type="button" class="ghost op-pk" id="op-pk"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="8" cy="15" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M11 12l8-8M16 7l2 2M14 9l2 2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg> ${L('Sign in with a passkey', 'الدخول بمفتاح المرور')}</button>` : ''}
       <button type="button" class="link op-skip" id="op-skip">${L('Continue without an account', 'المتابعة بدون حساب')}</button>
       <p class="muted op-st" id="op-st" aria-live="polite"></p>
@@ -54,7 +54,10 @@ function opening() {
     </div></div>`;
   const say = t => { const e = box.querySelector('#op-st'); if (e) e.textContent = t; };
   A?.say(say);
-  A?.mountGoogle(box.querySelector('#op-google')).catch(() => {});
+  // Google's button comes when the opening has cleared; its place is kept for it, so nothing moves when it arrives
+  const gw = box.querySelector('.op-gw'), gb = box.querySelector('#op-google');
+  const google = () => (A?.mountGoogle(gb) || Promise.resolve(false)).catch(() => false).then(ok => { if (!ok) gw.classList.add('none'); });
+  const intro = document.getElementById('intro'); if (intro && !intro.classList.contains('out')) addEventListener('mustatar-open', google, { once: true }); else google();
   const pk = box.querySelector('#op-pk'); if (pk) pk.onclick = () => A.passkeySignIn();
   const next = () => {
     A?.say(null); store.set('opened', true); window.removeEventListener('mustatar-signed-in', onIn);

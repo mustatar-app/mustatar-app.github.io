@@ -15,9 +15,10 @@ const toast = (t, ms) => window.JundCal?.toast(t, ms);
 // Some phones know the Umm al-Qura numbers but not the month names (they showed "May 28, 1448 BC"),
 // so only the numbers are taken from the phone and the names and "AH" are added here.
 const HIJRI_MONTHS = ['Muharram', 'Safar', 'Rabiʻ I', 'Rabiʻ II', 'Jumada I', 'Jumada II', 'Rajab', 'Shaʻban', 'Ramadan', 'Shawwal', 'Dhuʻl-Qiʻdah', 'Dhuʻl-Hijjah'];
+const hijriFmt = {};   // made once for each time zone: making it again for each of the 400 days of a countdown was slow
 function hijriParts(d) {
   try {
-    const p = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura-nu-latn', { day: 'numeric', month: 'numeric', year: 'numeric' }).formatToParts(d);
+    const p = (hijriFmt[d.getTimezoneOffset()] ||= new Intl.DateTimeFormat('en-u-ca-islamic-umalqura-nu-latn', { day: 'numeric', month: 'numeric', year: 'numeric' })).formatToParts(d);
     const g = t => parseInt(p.find(x => x.type === t)?.value, 10);
     const y = g('year') || g('relatedYear'), m = g('month'), dd = g('day');
     if (y > 1300 && y < 1700 && m >= 1 && m <= 12 && dd >= 1 && dd <= 30) return { y, m, d: dd };
@@ -138,12 +139,15 @@ function prayerCard(np) {
     ${open ? `<div class="pc-row">${PRAYERS.filter(n => n !== 'Sunrise').map(n => `<div class="${np?.name === n ? 'on' : ''}"><small>${n}</small><b>${hm12(t[n]).replace(/ (am|pm)/, '')}</b></div>`).join('')}</div>` : ''}`;
   $('#pbar-t').onclick = () => { store.set('pbarOpen', !open); prayerCard(nextPrayer()); };
 }
-// first open: ask where the person is, so the times fit anyone, anywhere; travellers get updated times
-function askLocation(force) {
+// The phone's question about the place comes only when he taps "Use my place" (24 December 2026: a question before the first
+// screen is seen is refused by most people, and by the stores). Who said yes before, and travels, gets new times by himself.
+async function askLocation(force) {
   const p = store.get('prayerPlace');
   if (!navigator.geolocation) return;
-  if (!force && p && p.key !== 'here') return;
-  if (!force && !p && store.get('locAsked')) return;
+  if (!force) {
+    if (p?.key !== 'here') return;
+    if ((await navigator.permissions?.query?.({ name: 'geolocation' }).catch(() => null))?.state !== 'granted') return;
+  }
   store.set('locAsked', true);
   navigator.geolocation.getCurrentPosition(pos => {
     const { latitude: lat, longitude: lon } = pos.coords, old = store.get('prayerPlace');
@@ -151,7 +155,7 @@ function askLocation(force) {
     if (!moved) return;
     store.set('prayerPlace', { key: 'here', name: placeName(lat, lon), named: true, lat, lon });
     loadMonth(new Date()).then(() => { home(); window.JundCal?.render(); const s = $('#prayer-place'); if (s) s.value = 'here'; });
-  }, () => {}, { timeout: 15000, maximumAge: 6 * 3600e3 });
+  }, () => { if (force) { J.show('settings'); setTimeout(() => { const s = $('#prayer-place'); s?.closest('details')?.setAttribute('open', ''); s?.scrollIntoView({ block: 'center' }); s?.focus(); window.JundCal?.toast(window.ZadLang === 'ar' ? 'لم يُسمح بالموقع. اختر مدينتك هنا.' : 'The place was not allowed. Choose your city here.', 6000); }, 250); } }, { timeout: 15000, maximumAge: 6 * 3600e3 });
 }
 setTimeout(() => askLocation(false), 2500);
 
@@ -418,7 +422,7 @@ setInterval(() => { const r = store.get('focusRun'); if (r && Date.now() >= r.en
 
 /* ---------- start ---------- */
 function addHabit() { if (window.JundHabits) { window.JundHabits.open(); setTimeout(() => document.getElementById('hb-add')?.click(), 120); return; } document.body.classList.add('habit-adding'); window.JN.show('assistant'); renderHabits(); setTimeout(() => { const i = $('#habit-new'); i?.focus(); i?.scrollIntoView({ block: 'center' }); }, 150); }
-window.JundFeatures = { fromHijri, hijriTable, hijriParts, renderHabits, addHabit, createHabit, habitReminders, write, lessonText, home, onLesson, review, decorateCalendar, cleanCalendarExtras, openFocus, record: () => window.JundRecorder?.start(), hijri, hijriParts, timesFor, nextPrayer, prayerLine };
+window.JundFeatures = { myPlace: () => askLocation(true), placeAsked: () => !!store.get('prayerPlace'), placeIs: () => place().name, fromHijri, hijriTable, hijriParts, renderHabits, addHabit, createHabit, habitReminders, write, lessonText, home, onLesson, review, decorateCalendar, cleanCalendarExtras, openFocus, record: () => window.JundRecorder?.start(), hijri, hijriParts, timesFor, nextPrayer, prayerLine };
 // prayer place setting
 function placeSetting() {
   const sel = $('#prayer-place'); if (!sel) return;

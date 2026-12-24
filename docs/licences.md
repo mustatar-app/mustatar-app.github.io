@@ -43,3 +43,7 @@ All rights reserved.
 ## The writings of the clock (`vendor/fonts/clock-*.woff2`)
 Small parts of Playfair Display, Comfortaa, Caveat, Bebas Neue, Amiri, Aref Ruqaa, Baloo Bhaijaan 2 and Reem Kufi, all under
 the SIL Open Font License; renamed as it asks. The full text and the names: `vendor/fonts/CLOCK-OFL.txt`.
+
+## The letters (`vendor/fonts/`)
+All are free to use and to carry in an app (SIL Open Font Licence 1.1): Inter, Vazirmatn, Amiri and Amiri Quran, and
+Scheherazade New (its licence: `vendor/fonts/SCHEHERAZADE-OFL.txt`). Taken from the Fontsource packages.

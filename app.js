@@ -531,7 +531,9 @@ function initSettings() {
     } catch {}
     return ok;
   }
-  mountGoogle($('#acct-google'));
+  // Google's own script is fetched only when its button is really going to be seen: here, when Settings opens
+  const googleHere = () => { const b = $('#acct-google'); if (b && !b.dataset.asked && !space.on() && !$('#screen-settings').hidden) { b.dataset.asked = '1'; mountGoogle(b); } };
+  window.addEventListener('mustatar-screen', googleHere); window.addEventListener('mustatar-account', googleHere); googleHere();
   window.addEventListener('mustatar-account', acctRender);
   // back from "Continue with Google" in the browser (google.html): the sign-in arrives in the address, which is cleaned at once
   const fromLink = () => {
@@ -3014,7 +3016,15 @@ ${history ? 'ما سبق في المحادثة:\n' + history + '\n\n' : ''}طل�
 async function allLessons() { try { return await idb.all(); } catch { return []; } }
 
 let lastPull = 0;
-async function renderLibrary() {
+// a date in words. The phone's formatter is made once for each kind: making it again for each card of a long list was slow
+const dateFmt = {};
+const dateText = (d, loc, o) => { const x = new Date(d); return (dateFmt[loc + JSON.stringify(o) + x.getTimezoneOffset()] ||= new Intl.DateTimeFormat(loc, o)).format(x); };
+// work for a part that is not on the screen now: a moment later, so that the tap answers at once
+const whenCalm = fn => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 1200 }) : setTimeout(fn, 200));
+let libMore = 120, libTurn = 0;
+async function renderLibrary(now) {
+  const seen = store.get('notesTab', 'all') === 'files' && !$('#screen-library').hidden, turn = ++libTurn;
+  if (!seen && now !== true) return whenCalm(() => { if (turn === libTurn) renderLibrary(true); });
   const list = $('#library-list');
   if (cloud.on() && Date.now() - lastPull > 60000) {
     lastPull = Date.now();
@@ -3038,15 +3048,16 @@ async function renderLibrary() {
   if (libSub && !subs[libSub]) libSub = '';
   const shown = libSub ? all.filter(l => l.subject.id === libSub) : all;
   const preview = l => { const n = l.notes || {}; const sec = (n.sections || [])[0]; const b = (sec?.blocks || []).map(x => x.text || (x.items || []).join(' · ')).join(' '); return String(n.subtitle || n.summary || b || '').replace(/[*#_>`]/g, '').slice(0, 220); };
-  const when = d => new Date(d).toLocaleDateString(A ? 'ar-SA-u-ca-gregory' : 'en-GB', { day: 'numeric', month: 'short', ...(new Date(d).getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }) });
+  const thisYear = new Date().getFullYear(), when = d => dateText(d, A ? 'ar-SA-u-ca-gregory' : 'en-GB', { day: 'numeric', month: 'short', ...(new Date(d).getFullYear() === thisYear ? {} : { year: 'numeric' }) });
   const unitName = u => A ? String(u || '').replace(/^Recording (\d+ \w+) (\d+:\d+)$/, (m, d, t) => `تسجيل ${d} ${t}`) : u;
   list.innerHTML = `${Object.keys(subs).length > 1 ? `<div class="lb-subs" data-noi18n><button type="button" class="chip${libSub ? '' : ' on'}" data-sub="">${LL('All', 'الكل')} <small>${ar(all.length)}</small></button>${Object.entries(subs).map(([id, x]) => `<button type="button" class="chip${libSub === id ? ' on' : ''}" data-sub="${esc(id)}" dir="auto">${esc(subName(x.name))} <small>${ar(x.n)}</small></button>`).join('')}</div>` : ''}
     ${libSub && shown.length > 1 ? `<button type="button" class="ghost small book-btn" data-book="${esc(libSub)}">${LL(`Make the subject book (${shown.length} lessons)`, `اصنع كتاب المادة (${ar(shown.length)} دروس)`)}</button>` : ''}
-    <div class="lb-grid" data-noi18n>${shown.map(l => `<article class="kp-card lb-card" data-c="${esc(l.color || '')}"${l.bg && window.JundBg ? ` style="${window.JundBg.style(l.bg)}"` : ''}>
+    <div class="lb-grid" data-noi18n>${shown.slice(0, libMore).map(l => `<article class="kp-card lb-card" data-c="${esc(l.color || '')}"${l.bg && window.JundBg ? ` style="${window.JundBg.style(l.bg)}"` : ''}>
       <button type="button" class="lb-open" data-open="${l.id}">${l.draft ? `<span class="tag">${LL('Draft', 'مسودة')}</span> ` : ''}<b dir="auto">${esc(l.notes?.title || unitName(l.unit))}</b>${preview(l) ? `<span class="lb-pre" dir="auto">${esc(preview(l))}</span>` : ''}</button>
       <div class="lb-foot"><span class="lb-meta"><b class="lb-sub" dir="auto">${esc(subName(l.subject.name))}</b><small>${when(l.date)}</small></span>
         <button type="button" class="icon-btn lb-more" data-more="${l.id}" aria-label="${LL('More', 'المزيد')}"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5.5" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="12" cy="18.5" r="1.7"/></svg></button></div></article>`).join('')}</div>`;
-  $$('[data-sub]', list).forEach(b => b.onclick = () => { libSub = b.dataset.sub; renderLibrary(); });
+  if (shown.length > libMore) { list.insertAdjacentHTML('beforeend', `<button type="button" class="ghost nt-more" data-noi18n>${LL('Show older', 'أظهر الأقدم')}</button>`); list.lastElementChild.onclick = () => { libMore += 120; renderLibrary(true); }; }
+  $$('[data-sub]', list).forEach(b => b.onclick = () => { libSub = b.dataset.sub; libMore = 120; renderLibrary(true); });
   $$('[data-open]', list).forEach(b => b.onclick = async () => openLesson(await idb.get(b.dataset.open)));
   $$('[data-book]', list).forEach(b => b.onclick = () => makeBook(b.dataset.book));
   $$('[data-more]', list).forEach(b => b.onclick = () => lessonMenu(b, b.dataset.more));
@@ -3579,21 +3590,21 @@ async function receiveShared() {
         const r = await c.match(key); if (!r) continue;
         files.push(new File([await r.blob()], decodeURIComponent(r.headers.get('x-name') || 'file'), {type:r.headers.get('content-type') || ''}));
       }
-      if (document.readyState === 'loading') await new Promise(resolve => document.addEventListener('DOMContentLoaded', resolve, {once:true}));
+      if (!window.pageRead) await new Promise(resolve => document.addEventListener('DOMContentLoaded', resolve, {once:true}));
       show('assistant'); window.JundAttach.homeSetup();
       if (files.length === 1) { sharedChoice(text, files[0]); text = ''; } else window.JundAttach.addHome(files);
       for (const key of [...keys, ...(prefix ? [prefix + '-meta'] : ['shared-text','shared-title'])]) await c.delete(key);
     } catch { window.JundCal?.toast('Could not open the shared files. Please add them using +.'); }
   }
   if (text) {
-    if (document.readyState === 'loading') await new Promise(resolve => document.addEventListener('DOMContentLoaded', resolve, {once:true}));
+    if (!window.pageRead) await new Promise(resolve => document.addEventListener('DOMContentLoaded', resolve, {once:true}));
     show('assistant');
     if (text.trim().length > 160) sharedChoice(text, null);
     else { $('#as-text').value = text; $('#as-text').dispatchEvent(new Event('input')); $('#as-text').focus(); }
   }
   const view = u.searchParams.get('view');
   // wait until every script of the page has run (Studio, the calendar…), then open the screen asked for
-  const afterLoad = fn => document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', () => setTimeout(fn, 0), { once: true }) : setTimeout(fn, 0);
+  const afterLoad = fn => (window.pageRead ? Promise.resolve() : new Promise(r => document.addEventListener('DOMContentLoaded', () => setTimeout(r, 0), { once: true }))).then(() => window.JundLater?.ready).then(fn);
   if (view === 'calendar' || view === 'studio' || view === 'assistant') afterLoad(() => show(view));
   if (view === 'record') setTimeout(() => window.JundFeatures?.record(), 300);
   if (view === 'task') setTimeout(() => window.JundCal?.open(), 300);
@@ -3632,7 +3643,9 @@ receiveShared();
 const APP_VERSION = '8.14';
 renderQueue(); setTimeout(processQueue, 2500);
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => { r.update(); document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); }); }).catch(() => {});
+  // the very first time, the copy for offline use is fetched after the opening, so it does not slow it down
+  const calm = () => new Promise(ok => navigator.serviceWorker.controller || navigator.webdriver ? ok() : setTimeout(ok, 6000));
+  calm().then(() => navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' })).then(r => { r.update(); document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); }); }).catch(() => {});
   // a new version updates by itself: at once if nothing is going on, otherwise as soon as the person leaves the app
   // (switches app or locks the phone) with nothing going on; the bar stays for anyone who wants it now
   let reloaded = false, waiting = false;
@@ -3676,7 +3689,7 @@ $('#lib-ask').onclick = () => {
 // start transcribing a YouTube link from anywhere (the Assistant, a share)
 const startYouTube = url => window.JundWork?.link(url);
 // shared with calendar.js, studio.js and offline.js
-window.JN = { openSubject, speechLangs, applyTools, saveProfile, TOOLS, HARD, store, cloud, esc, ar, show, callServer, serverFetch, readStream, shrinkImage, callBig, parseJSON, getJSON, langOf, errText, allLessons, openLesson,
+window.JN = { dateText, whenCalm, renderLibrary, openSubject, speechLangs, applyTools, saveProfile, TOOLS, HARD, store, cloud, esc, ar, show, callServer, serverFetch, readStream, shrinkImage, callBig, parseJSON, getJSON, langOf, errText, allLessons, openLesson,
   noteRetry: value => pdfProgress('attachment', 'latest', value),
   saveLesson, download, safeName, addFiles, makeAttachmentNotes, makeWork, filesOk: validateAndQueueFiles, fullPage, ytList, fromLink, isPdfFile, pdfPages, startYouTube, me, keepAwake, engineKind, splitText, cleanHeator: cleanHeard, current: () => current };
 // for testing only

@@ -36,6 +36,7 @@ reports page is stored only as a hash in `server/worker.js`.
 | `index.html`, `style.css` | The page and its look |
 | `privacy.html` | The privacy page (English and Arabic) |
 | `app.js` | The core: making notes from recordings, files and text; the library; settings; backup and restore |
+| `later.js` | The files the first screen does not need, fetched in order right after it is drawn. A new file goes here unless Today needs it; code that uses these at start waits for `JundLater.ready` |
 | `prompt.js` | How notes are written ("the Jund way"); edit this to change the note style |
 | `subjects.js` | Subjects or projects and their colours |
 | `media.js`, `recorder.js`, `rec-worker.js` | Cutting audio and video into pieces; long recordings saved every 15 seconds; small MP3s |
@@ -67,6 +68,12 @@ reports page is stored only as a hash in `server/worker.js`.
 | `server/engine.js` | The free AI engine: which source does each job (Groq or Cloudflare), the fallback, "wait in line", the meter and the brake. Tested by `tests/engine_test.mjs` |
 | `server/space.js` | Accounts (passkeys, "Continue with Google") and each person's own private database (one Durable Object per person); sync, usage, delete my data |
 | `android/` | The Android wrapper: the app in a web view, plus four home-screen widgets and reminders |
+
+## Speed and safety of the page
+`tests/opening_test.py` holds the opening to its limits (nothing from other companies, no question about the place, no jump, weight).
+After changing a `<script>` written inside `index.html` or `note.html`, run `python3 tools/page_safety.py`: it writes the page's rule of
+which code may run. `_headers` is read by Cloudflare. Long lists: `JN.dateText` (one formatter for each kind of date), `JN.whenCalm`
+(work for a part that is not on the screen), and `content-visibility` at the end of `style.css`.
 
 ## Data
 

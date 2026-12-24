@@ -219,6 +219,7 @@ function walk(root) {
 const NODIG = 'input, textarea, code, pre, kbd, svg, script, style, .ltr, [data-latin], .page, #measure, .as-log, .kp-text, .kp-title, .kp-it, .lib-item .open, .ev-title, .tk-title, #rec-list b, .st-lt, .cap-t';
 const arDigits = s => /\d/.test(s) && !/[A-Za-z@_]/.test(s) ? s.replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]) : s;
 function fix(n) {
+  if (!/[A-Za-z0-9]/.test(n.nodeValue)) return;   // nothing to translate and no digits: most of an Arabic list
   const p = n.parentElement; if (!p || p.closest(NODIG)) return;
   let v = p.closest(SKIP) ? n.nodeValue : (tr(n.nodeValue) ?? n.nodeValue);
   v = arDigits(v);

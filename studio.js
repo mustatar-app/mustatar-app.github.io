@@ -38,6 +38,7 @@ const LOOKS = {
 };
 const COLORS = ['#ffffff', '#111111', '#4f8cff', '#ff5a5f', '#ffcc00', '#22c55e', '#a855f7', '#f97316', '#ec4899', '#14b8a6'];
 const BGS = {
+  black: ['#000000', '#000000'],
   navy: ['#0b1324', '#1f3b73'], night: ['#0f0f12', '#2b2b33'], ocean: ['#0ea5e9', '#1e3a8a'], sunset: ['#f97316', '#be185d'],
   mint: ['#34d399', '#065f46'], paper: ['#f6efe0', '#e6d9be'], rose: ['#fda4af', '#9f1239'], gold: ['#facc15', '#a16207'],
 };
@@ -45,7 +46,8 @@ const SIZES = { story: [1080, 1920, 'Story 9:16'], post: [1080, 1350, 'Post 4:5'
 
 /* ---------- state ---------- */
 let size = store.get('studioSize', 'story');
-let bg = { kind: 'color', key: 'navy' };   // or { kind: 'image', img } / { kind: 'video', video }
+// or { kind: 'image', img } / { kind: 'video', video, file }, with at (its place on the page) and around (the colour of the page beside it)
+let bg = { kind: 'color', key: 'navy' };
 let layers = [], sel = null, built = false, fontsLoaded = false;
 let trim = { start: 0, end: 0 };
 const newId = () => 'T' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
@@ -87,6 +89,7 @@ const IC = {
   tr: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.7 5.6 3.7 9s-1.2 6.4-3.7 9c-2.5-2.6-3.7-5.6-3.7-9S9.5 5.6 12 3z"/>',
   ideas: '<path d="M12 3c.6 3.9 2.1 5.4 6 6-3.9.6-5.4 2.1-6 6-.6-3.9-2.1-5.4-6-6 3.9-.6 5.4-2.1 6-6z"/>', more: '<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>',
   alS: '<path d="M4 6h16M4 10h10M4 14h16M4 18h10"/>', alC: '<path d="M4 6h16M7 10h10M4 14h16M7 18h10"/>', alE: '<path d="M4 6h16M10 10h10M4 14h16M10 18h10"/>',
+  film: '<rect x="3" y="6" width="12" height="12" rx="2.5"/><path d="M15 10.8l6-3.3v9l-6-3.3z"/>',
   trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
   cc: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10.5 10.2a2.4 2.4 0 1 0 0 3.6M17 10.2a2.4 2.4 0 1 0 0 3.6"/>',
 };
@@ -111,12 +114,14 @@ function build() {
           <span class="sx-h sx-w" data-h="w" title="${L('Drag to make the box wider or narrower', 'اسحب لتوسيع الصندوق أو تضييقه')}">↔</span>
           <span class="sx-h sx-s" data-h="s" title="${L('Drag to make the text bigger or smaller', 'اسحب لتكبير النص أو تصغيره')}">⤡</span>
         </div>
+        <i class="sx-guide" id="st-gx" hidden></i><i class="sx-guide" id="st-gy" hidden></i>
         <div class="sx-hint" id="st-hint">${L('Tap Aa to write · drag to move · pinch to resize', 'اضغط Aa للكتابة · اسحب للتحريك · قرّب الإصبعين للتكبير')}</div>
         <div class="sx-trash" id="st-trash" hidden>${ic(IC.trash)}</div>
       </div>
       <div class="sx-rail">
         <button type="button" class="sx-r" id="st-add"><b class="sx-aa">Aa</b><small>${L('Text', 'نص')}</small></button>
-        <label class="sx-r"><input type="file" id="st-media" accept="image/*,video/*" hidden>${ic(IC.photo)}<small>${L('Photo', 'صورة')}</small></label>
+        <label class="sx-r" id="st-pick"><input type="file" id="st-media" accept="image/*,video/*" hidden>${ic(IC.photo)}<small>${L('Photo', 'صورة')}</small></label>
+        <button type="button" class="sx-r" id="st-mb" hidden><span id="st-mb-ic"></span><small id="st-mb-t"></small></button>
         <button type="button" class="sx-r" id="st-bg-btn">${ic(IC.bg)}<small>${L('Colour', 'خلفية')}</small></button>
         <button type="button" class="sx-r sx-saved-btn" id="st-saved-btn">${ic(IC.star)}<small>${L('Saved', 'المحفوظة')}</small><i class="sx-n" id="st-saved-n"></i></button>
         <button type="button" class="sx-r" id="st-tr">${ic(IC.tr)}<small>${L('Translate', 'ترجمة')}</small></button>
@@ -173,8 +178,13 @@ function build() {
 
   <div hidden id="st-holders">
     <div id="sh-saved"><div class="row-between"><b class="sx-sh-h">${L('Saved texts', 'النصوص المحفوظة')}</b><small class="muted">${L('Tap to put on the picture', 'اضغط لوضعه على الصورة')}</small></div><div class="sx-saved" id="st-saved"></div></div>
-    <div id="sh-bg"><b class="sx-sh-h">${L('Background colour', 'لون الخلفية')}</b><div class="st-bgs" id="st-bgs">${Object.entries(BGS).map(([k, c]) => `<button type="button" class="sw" data-bg="${k}" aria-label="${k} background" style="background:linear-gradient(135deg,${c[0]},${c[1]})"></button>`).join('')}</div>
-      <button type="button" class="ghost small danger" id="st-rmbg" hidden>${L('Remove photo', 'إزالة الصورة')}</button></div>
+    <div id="sh-bg"><b class="sx-sh-h" id="st-bg-h"></b><div class="st-bgs" id="st-bgs">${Object.entries(BGS).map(([k, c]) => `<button type="button" class="sw" data-bg="${k}" aria-label="${k} background" style="background:linear-gradient(135deg,${c[0]},${c[1]})"></button>`).join('')}</div></div>
+    <div id="sh-media"><b class="sx-sh-h" id="st-m-h"></b>
+      <div class="sx-two"><button type="button" class="ghost" id="st-fit">${L('Show all of it', 'أظهره كاملًا')}</button><button type="button" class="ghost" id="st-fill">${L('Fill the page', 'املأ الصفحة')}</button></div>
+      <p class="muted fine">${L('On the page: one finger moves it, two fingers make it bigger or smaller. You can write beside it too.', 'على الصفحة: إصبع واحد يحرّكه، وإصبعان يكبّرانه أو يصغّرانه. ويمكنك الكتابة بجانبه أيضًا.')}</p>
+      <div class="sx-two"><label class="ghost sx-lb" for="st-media">${L('Choose another', 'اختر غيره')}</label><button type="button" class="ghost danger" id="st-rmbg"></button></div></div>
+    <div id="sh-close"><b class="sx-sh-h">${L('Leave Studio?', 'هل تخرج من الاستوديو؟')}</b><p class="muted fine">${L('Your work on this page is not in the drafts yet.', 'عملك في هذه الصفحة ليس في المسودات بعد.')}</p>
+      <div class="sx-col"><button type="button" class="primary" id="st-c-save">${L('Save as a draft', 'احفظه مسودة')}</button><button type="button" class="ghost danger" id="st-c-no">${L('Discard it', 'تخلّص منه')}</button><button type="button" class="ghost" id="st-c-stay">${L('Keep editing', 'أكمل التعديل')}</button></div></div>
     <div id="sh-ideas"><b class="sx-sh-h">${L('Design ideas', 'أفكار تصميم')}</b><div id="st-design-list"></div></div>
     <div id="sh-more">
       <div class="row-gap"><button type="button" class="ghost small" id="st-new">${L('New design', 'تصميم جديد')}</button></div>
@@ -197,9 +207,17 @@ function build() {
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
   $$('#st-sel [data-h]').forEach(h => { h.addEventListener('pointerdown', handleDown); h.addEventListener('pointermove', handleMove); h.addEventListener('pointerup', handleUp); h.addEventListener('pointercancel', handleUp); });
   $('#st-sel-del').onclick = e => { e.stopPropagation(); if (!sel) return; snap(); removeLayer(sel); };
-  $('#st-back').onclick = () => { if (!closeLayer()) window.JundBack?.(); };
-  $$('#st-size button').forEach(b => b.onclick = () => { size = b.dataset.k; store.set('studioSize', size); sync(); draw(); });
-  $$('#st-bgs [data-bg]').forEach(b => b.onclick = () => { snap(); stopVideo(); bg = { kind: 'color', key: b.dataset.bg }; sync(); draw(); });
+  $('#st-back').onclick = () => {
+    if (editing) { closeEditor(); return; } if (closeSheet()) return;
+    if (dirty()) openSheet('close'); else leave();
+  };
+  $('#st-c-stay').onclick = closeSheet;
+  $('#st-c-no').onclick = () => { closeSheet(); discard(); leave(); };
+  $('#st-c-save').onclick = async () => { const b = $('#st-c-save'); b.disabled = true; const all = await saveDraft(); b.disabled = false; closeSheet(); if (all) { discard(); leave(); window.JundCal?.toast(L('✓ Draft saved: Studio → More → Drafts', '✓ حُفظت المسودة: الاستوديو ← المزيد ← المسودات')); } };
+  $('#st-mb').onclick = () => openSheet('media');
+  $('#st-fit').onclick = () => { snap(); setPlace('fit'); }; $('#st-fill').onclick = () => { snap(); setPlace('fill'); };
+  $$('#st-size button').forEach(b => b.onclick = () => { if (size === b.dataset.k) return; snap(); size = b.dataset.k; store.set('studioSize', size); sync(); draw(); });
+  $$('#st-bgs [data-bg]').forEach(b => b.onclick = () => { snap(); if (bg.kind === 'color') bg = { kind: 'color', key: b.dataset.bg }; else bg.around = b.dataset.bg; sync(); draw(); });   // beside a photo or video the colour is the page around it; it never throws the video away
   $('#st-media').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) { try { loadMedia(f); } catch (err) { status('✗ ' + err.message); window.JundReport?.problem('studio media: ' + err.message); } } };
   $('#st-add').onclick = () => { const l = addLayer({ text: '' }); openEditor(l); };
   $('#st-text').onfocus = snap;
@@ -218,9 +236,12 @@ function build() {
   $('#st-undo').onclick = undo;
   const cmp = on => { comparing = on; draw(); };
   $('#st-cmp').onpointerdown = () => cmp(true); $('#st-cmp').onpointerup = $('#st-cmp').onpointerleave = $('#st-cmp').onpointercancel = () => cmp(false);
-  $('#st-rmbg').onclick = () => { snap(); stopVideo(); bg = { kind: 'color', key: 'navy' }; sync(); draw(); };
+  $('#st-rmbg').onclick = () => {
+    const film = bg.kind === 'video'; snap(); stopVideo(); bg = { kind: 'color', key: 'navy' }; closeSheet(); sync(); draw();
+    window.JundCal?.toast(film ? L('Video removed', 'أُزيل الفيديو') : L('Photo removed', 'أُزيلت الصورة'), 6000, { label: L('Undo', 'تراجع'), fn: undo });
+  };
   $('#st-draft').onclick = saveDraft;
-  $('#st-new').onclick = () => { snap(); stopVideo(); bg = { kind: 'color', key: 'navy' }; layers = []; sel = null; draftId = null; closeSheet(); sync(); draw(); };
+  $('#st-new').onclick = () => { snap(); stopVideo(); bg = { kind: 'color', key: 'navy' }; layers = []; sel = null; draftId = null; subs = null; closeSheet(); sync(); draw(); };
   $('#st-saved-btn').onclick = () => openSheet('saved');
   $('#st-bg-btn').onclick = () => openSheet('bg');
   $('#st-more').onclick = () => openSheet('more');
@@ -315,7 +336,7 @@ function syncEditor() {
 function fit() {
   const wrap = $('#st-wrap'), stage = $('#st-stage'); if (!wrap || !stage) return;
   const [W, H] = SIZES[size];
-  const railW = 64, availW = Math.max(160, stage.clientWidth - railW - 8), availH = Math.max(200, stage.clientHeight);
+  const railW = 76, availW = Math.max(160, stage.clientWidth - railW), availH = Math.max(200, stage.clientHeight);
   const k = Math.min(availW / W, availH / H);
   wrap.style.width = Math.floor(W * k) + 'px'; wrap.style.height = Math.floor(H * k) + 'px';
 }
@@ -325,8 +346,12 @@ function sync() {
   const cv = $('#st-canvas'); if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
   fit();
   $$('#st-size button').forEach(b => b.classList.toggle('on', b.dataset.k === size));
-  $$('#st-bgs [data-bg]').forEach(b => b.classList.toggle('on', bg.kind === 'color' && bg.key === b.dataset.bg));
-  $('#st-rmbg').hidden = bg.kind === 'color';
+  const m = mediaOf(), film = bg.kind === 'video';
+  $$('#st-bgs [data-bg]').forEach(b => b.classList.toggle('on', (m ? bg.around || 'black' : bg.key) === b.dataset.bg));
+  $('#st-bg-h').textContent = !m ? L('Background colour', 'لون الخلفية') : film ? L('Colour around the video', 'اللون حول الفيديو') : L('Colour around the photo', 'اللون حول الصورة');
+  $('#st-pick').hidden = !!m; $('#st-mb').hidden = !m; $('#st-mb-ic').innerHTML = ic(film ? IC.film : IC.photo);
+  $('#st-mb-t').textContent = $('#st-m-h').textContent = film ? L('Video', 'الفيديو') : L('Photo', 'الصورة'); $('#st-rmbg').textContent = film ? L('Remove the video', 'أزل الفيديو') : L('Remove the photo', 'أزل الصورة');
+  if (m) { const at = placeOf(m, W, H); $('#st-fit').classList.toggle('on', at.mode === 'fit'); $('#st-fill').classList.toggle('on', at.mode === 'fill'); }
   $('#st-undo').disabled = !history.length;
   $('#st-export').textContent = bg.kind === 'video' ? 'Save video' : 'Save image';
   $('#st-trim').hidden = bg.kind !== 'video';
@@ -340,12 +365,20 @@ const ar = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
 /* ---------- the list of texts, undo, compare, drafts ---------- */
 let history = [], comparing = false, draftId = null;
 const state = () => ({ layers: JSON.parse(JSON.stringify(layers)), sel: sel?.id || null, bgKind: bg.kind, bgKey: bg.key });
-function snap() { history.push({ ...state(), bg }); if (history.length > 40) history.shift(); const u = $('#st-undo'); if (u) u.disabled = false; }
+function snap() { history.push({ ...state(), bg: { ...bg, at: bg.at && { ...bg.at } }, size, trim: { ...trim }, subs }); if (history.length > 40) history.shift(); const u = $('#st-undo'); if (u) u.disabled = false; }
 function undo() {
   const s = history.pop(); if (!s) return;
-  layers = s.layers; sel = layers.find(l => l.id === s.sel) || null; bg = s.bg;
-  sync(); draw();
+  layers = s.layers; sel = layers.find(l => l.id === s.sel) || null;
+  if (bg.video && bg.video !== s.bg.video) bg.video.pause();
+  const other = s.bg.video && s.bg.video !== bg.video; bg = s.bg; size = s.size; trim = s.trim; subs = s.subs;
+  sync(); if (bg.video) { showTrim(); if (other) thumbs(bg.video); } draw();
 }
+// is there work on the page that is not in the drafts?
+let keptAs = '';
+const mark = () => JSON.stringify([layers.map(l => ({ ...l, free: 0 })), size, bg.kind, bg.key, bg.around, bg.at, bg.kind === 'color' ? 0 : [bg.file?.name, bg.file?.size, bg.id], trim]);
+const dirty = () => (layers.some(l => l.text.trim()) || bg.kind !== 'color') && mark() !== keptAs;
+function discard() { stopVideo(); bg = { kind: 'color', key: 'navy' }; layers = []; sel = null; draftId = null; subs = null; history = []; keptAs = ''; status(''); sync(); draw(); }
+function leave() { sel = null; sync(); draw(); stopVideo(); playIcon(); window.JundBack?.(); }
 function renderLayers() {
   const box = $('#st-layers'); if (!box) return;
   box.innerHTML = layers.length ? layers.map((l, i) => `<div class="st-layer ${l === sel ? 'on' : ''}"><button type="button" class="st-lt" data-li="${i}" dir="auto">${esc((l.text || '').split('\n')[0].slice(0, 40) || '(empty)')}</button><button type="button" class="x ghost small" data-lx="${i}" aria-label="Delete this text">×</button></div>`).join('')
@@ -356,6 +389,7 @@ function renderLayers() {
 // drafts live in the phone's own storage (photos are kept smaller)
 const DB = () => new Promise((res, rej) => { const r = indexedDB.open('daftar-studio', 1); r.onupgradeneeded = () => r.result.createObjectStore('drafts', { keyPath: 'id' }); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
 const tx = async (mode, fn) => { const db = await DB(); return new Promise((res, rej) => { const t = db.transaction('drafts', mode); const r = fn(t.objectStore('drafts')); t.oncomplete = () => res(r?.result); t.onerror = () => rej(t.error); }); };
+// a draft keeps the video itself too (the phone's own storage), when there is room; the answer says whether everything was kept
 async function saveDraft() {
   let img = null;
   if (bg.kind === 'image') {
@@ -366,9 +400,23 @@ async function saveDraft() {
   const [W, H] = SIZES[size], t = document.createElement('canvas'); t.width = 216; t.height = Math.round(216 * H / W);
   paint(t.getContext('2d'), t.width, t.height, false);
   draftId ||= 'D' + Date.now().toString(36);
-  await tx('readwrite', s => s.put({ id: draftId, date: new Date().toISOString(), size, bgKey: bg.kind === 'color' ? bg.key : 'navy', img, video: bg.kind === 'video', layers: JSON.parse(JSON.stringify(layers)), thumb: t.toDataURL('image/jpeg', 0.7) }));
-  status(bg.kind === 'video' ? '✓ Draft saved. Videos are not kept in drafts; pick the video again when you open it.' : '✓ Draft saved.');
+  const d = { v: 2, id: draftId, date: new Date().toISOString(), size, bgKey: bg.kind === 'color' ? bg.key : 'navy', around: bg.around || '', at: bg.at || null, img, video: bg.kind === 'video', trim: { ...trim }, subs, layers: JSON.parse(JSON.stringify(layers)), thumb: t.toDataURL('image/jpeg', 0.7) };
+  let all = true;
+  try {
+    if (bg.file) {
+      const room = await navigator.storage?.estimate?.().then(e => e.quota - e.usage, () => Infinity) ?? Infinity;
+      if (room < bg.file.size * 1.2) throw new Error('no room');
+      if (bg.file.size > 2e7) status('Saving the draft with its video…');
+    }
+    await tx('readwrite', s => s.put({ ...d, file: bg.file || null }));
+  } catch (e) {
+    if (!bg.file) { status('✗ The draft could not be saved: ' + (e?.message || e)); return false; }
+    all = false; await tx('readwrite', s => s.put(d));
+  }
+  keptAs = mark();
+  status(all ? '✓ Draft saved.' : '✓ Draft saved without its video: the phone has no room for it. Pick the video again when you open the draft.');
   renderDrafts();
+  return all;
 }
 async function renderDrafts() {
   const box = $('#st-drafts'); if (!box) return;
@@ -378,10 +426,15 @@ async function renderDrafts() {
     : '<span class="muted" style="font-size:.88rem">Tap “Save draft” to keep your work and finish it later.</span>';
   $$('[data-do]', box).forEach(b => b.onclick = async () => {
     const d = list.find(x => x.id === b.dataset.do); snap(); stopVideo();
-    size = d.size; layers = d.layers; sel = layers.at(-1) || null; draftId = d.id;
-    if (d.img) { const im = new Image(); im.onload = () => { bg = { kind: 'image', img: im }; sync(); draw(); }; im.src = d.img; } else bg = { kind: 'color', key: d.bgKey };
-    closeSheet(); sync(); draw();
-    if (d.video) status('This draft had a video: pick it again with “Photo or video”.');
+    size = d.size; layers = JSON.parse(JSON.stringify(d.layers)); sel = null; draftId = d.id; subs = d.subs || null;
+    const kept = () => { sync(); draw(); keptAs = mark(); };
+    // drafts from before (no version) had their photo filling the page: they stay as they were
+    const at = d.at || (d.v ? null : { mode: 'fill', auto: false, z: 1, x: 0.5, y: 0.5 });
+    bg = { kind: 'color', key: d.bgKey };
+    if (d.img) { const im = new Image(); im.onload = () => { bg = { kind: 'image', img: im, id: d.id, around: d.around, at }; kept(); }; im.src = d.img; }
+    else if (d.file) openVideo(d.file, { size: d.size, at, around: d.around, trim: d.trim, subs: d.subs, done: kept });
+    closeSheet(); kept();
+    if (d.video && !d.file) status('This draft had a video: pick it again with “Photo or video”.');
   });
   $$('[data-dx]', box).forEach(b => b.onclick = async () => { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = trAr('Delete?'); return; } await tx('readwrite', s => s.delete(b.dataset.dx)); if (draftId === b.dataset.dx) draftId = null; renderDrafts(); });
 }
@@ -408,32 +461,16 @@ function fitText(base) {
 }
 
 /* ---------- media ---------- */
-function stopVideo() { if (bg.video) { bg.video.pause(); URL.revokeObjectURL(bg.video.src); } }
+function stopVideo() { if (bg.video) bg.video.pause(); }   // its address is kept, so Undo can bring the video back
 function loadMedia(f) {
-  snap(); stopVideo();
-  const url = URL.createObjectURL(f);
-  if ((f.type || '').startsWith('video/') || /\.(mp4|mov|webm|3gp)$/i.test(f.name)) {
-    const v = document.createElement('video');
-    v.src = url; v.playsInline = true; v.preload = 'auto'; v.muted = true; v.crossOrigin = 'anonymous';
-    v.onloadedmetadata = async () => {
-      // some videos say "unknown length" at first: ask the player for the real end before setting the part to keep
-      if (!Number.isFinite(v.duration) || !v.duration) { v.currentTime = 1e7; await new Promise(r => { v.ondurationchange = r; setTimeout(r, 3000); }); v.currentTime = 0; }
-      trim = { start: 0, end: v.duration };
-      for (const id of ['st-t0', 'st-t1']) $('#' + id).max = String(v.duration);
-      $('#st-t0').value = '0'; $('#st-t1').value = String(v.duration);
-      // pick the canvas shape from the video
-      const r = v.videoWidth / v.videoHeight; size = r < 0.7 ? 'story' : r < 0.9 ? 'post' : 'square';
-      bg = { kind: 'video', video: v, file: f }; subs = null; sync(); showTrim(); v.currentTime = 0.05;
-      requestAnimationFrame(() => thumbs(v));
-    };
-    v.onseeked = () => { draw(); head(); };
-    v.onpause = v.onplay = playIcon;
-    v.onerror = () => status('✗ This video cannot be opened here. Try an MP4 file.');
-  } else {
+  closeSheet();
+  if ((f.type || '').startsWith('video/') || /\.(mp4|mov|webm|3gp)$/i.test(f.name)) { snap(); stopVideo(); openVideo(f); }
+  else {
+    snap(); stopVideo(); const url = URL.createObjectURL(f);
     // photos from phone cameras can be very big: make a copy of at most 2400 px, so every phone can draw it
     status('Opening the picture…');
     openPicture(f, url).then(img => {
-      bg = { kind: 'image', img }; sync(); draw(); status('');
+      bg = { kind: 'image', img, id: newId(), around: bg.around }; sync(); draw(); status('');
       $('#st-canvas')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
     }).catch(() => {
       const heic = /heic|heif/i.test(f.type + f.name);
@@ -441,6 +478,25 @@ function loadMedia(f) {
       status(msg); window.JundCal?.toast(msg, 6000); window.JundReport?.problem('studio photo failed: ' + (f.type || 'no type') + ' ' + Math.round(f.size / 1024) + 'KB');
     });
   }
+}
+// was: what a draft kept about its video (shape of the page, place, colour around it, the chosen part, subtitles)
+function openVideo(f, was = null) {
+    const url = URL.createObjectURL(f), v = document.createElement('video');
+    v.src = url; v.playsInline = true; v.preload = 'auto'; v.muted = true; v.crossOrigin = 'anonymous';
+    v.onloadedmetadata = async () => {
+      // some videos say "unknown length" at first: ask the player for the real end before setting the part to keep
+      if (!Number.isFinite(v.duration) || !v.duration) { v.currentTime = 1e7; await new Promise(r => { v.ondurationchange = r; setTimeout(r, 3000); }); v.currentTime = 0; }
+      trim = was?.trim?.end ? { start: was.trim.start, end: Math.min(v.duration, was.trim.end) } : { start: 0, end: v.duration };
+      for (const id of ['st-t0', 'st-t1']) $('#' + id).max = String(v.duration);
+      $('#st-t0').value = String(trim.start); $('#st-t1').value = String(trim.end);
+      // the page: a 4:5 video gets a 4:5 page, every other one a whole phone screen. A wide video is seen whole, with room above and below to write
+      const r = v.videoWidth / v.videoHeight; size = was?.size || (r >= 0.7 && r < 0.9 ? 'post' : 'story');
+      bg = { kind: 'video', video: v, file: f, around: was ? was.around : bg.around, at: was?.at || null }; subs = was?.subs || null; sync(); showTrim(); v.currentTime = trim.start + 0.05; was?.done?.();
+      requestAnimationFrame(() => thumbs(v));
+    };
+    v.onseeked = () => { draw(); head(); };
+    v.onpause = v.onplay = playIcon;
+    v.onerror = () => status('✗ This video cannot be opened here. Try an MP4 file.');
 }
 // iPhone and some Android cameras save photos as HEIC, which browsers cannot open: turn them into JPG here, on the phone
 const isHeic = f => /hei[cf]/i.test(f.type || '') || /\.hei[cf]$/i.test(f.name || '');
@@ -547,10 +603,20 @@ function trimmer() {
 
 /* ---------- drawing ---------- */
 const boxes = new Map();
-function cover(ctx, src, sw, sh, W, H) {
-  const k = Math.max(W / sw, H / sh), w = sw * k, h = sh * k;
-  ctx.drawImage(src, (W - w) / 2, (H - h) / 2, w, h);
+// the photo or video on the page. at = { mode, z, x, y, auto }: 'fit' shows all of it, 'fill' covers the page, 'hand' is where his
+// fingers put it (z: how much bigger than "all of it"; x, y: its middle, as parts of the page). auto: chosen by the app, so it
+// is worked out again when the page changes its shape: filled when little is lost, otherwise all of it is shown
+const mediaOf = () => bg.kind === 'image' ? { el: bg.img, w: bg.img.naturalWidth, h: bg.img.naturalHeight } : bg.kind === 'video' ? { el: bg.video, w: bg.video.videoWidth, h: bg.video.videoHeight } : null;
+const zFill = (m, W, H) => Math.max(W / m.w, H / m.h) / Math.min(W / m.w, H / m.h);
+function placeOf(m, W, H) {
+  const at = bg.at ||= { mode: 'fit', z: 1, x: 0.5, y: 0.5, auto: true }, z = zFill(m, W, H);
+  if (at.auto) at.mode = 1 - 1 / z > 0.12 ? 'fit' : 'fill';
+  if (at.mode !== 'hand') { at.z = at.mode === 'fill' ? z : 1; at.x = at.y = 0.5; }
+  return at;
 }
+function setPlace(mode) { const m = mediaOf(); if (!m) return; bg.at = { mode, z: 1, x: 0.5, y: 0.5, auto: false }; sync(); draw(); }
+function mediaBox(m, W, H) { const at = placeOf(m, W, H), k = Math.min(W / m.w, H / m.h) * at.z, w = m.w * k, h = m.h * k; return { x: at.x * W - w / 2, y: at.y * H - h / 2, w, h }; }
+function backdrop(ctx, key, W, H) { const c = BGS[key] || BGS.navy, g = ctx.createLinearGradient(0, 0, W, H); g.addColorStop(0, c[0]); g.addColorStop(1, c[1]); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
 function lum(hex) { const n = parseInt(hex.slice(1), 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255; }
 function rr(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, r) : ctx.rect(x, y, w, h); ctx.fill(); }
 function wrap(ctx, text, maxW) {
@@ -609,9 +675,9 @@ function drawLayer(ctx, l, W, H, showSel) {
 }
 function paint(ctx, W, H, showSel) {
   ctx.clearRect(0, 0, W, H);
-  if (bg.kind === 'image') cover(ctx, bg.img, bg.img.naturalWidth, bg.img.naturalHeight, W, H);
-  else if (bg.kind === 'video' && bg.video.readyState >= 2) { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); cover(ctx, bg.video, bg.video.videoWidth, bg.video.videoHeight, W, H); }
-  else { const c = BGS[bg.key] || BGS.navy, g = ctx.createLinearGradient(0, 0, W, H); g.addColorStop(0, c[0]); g.addColorStop(1, c[1]); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
+  const m = mediaOf();
+  backdrop(ctx, m ? bg.around || 'black' : bg.key, W, H);
+  if (m && (bg.kind === 'image' || bg.video.readyState >= 2)) { const b = mediaBox(m, W, H); ctx.drawImage(m.el, b.x, b.y, b.w, b.h); }
   if (comparing && showSel) return;
   // the text being written is shown in the writing box instead, like Instagram
   for (const l of layers) { if (showSel && l === editing) continue; boxes.set(l.id, drawLayer(ctx, l, W, H, showSel && l === sel)); }
@@ -633,7 +699,31 @@ function draw(withFrame = true) {
 }
 
 /* ---------- touching the picture: move, pinch to resize and turn, handles for the box, drop on the bin to remove ---------- */
-let drag = null, pinch = null, handle = null;
+let drag = null, pinch = null, handle = null, mdrag = null;
+// the blue lines, as in Instagram: what is being moved holds lightly to the middle of the page, to its margins, to the middle and
+// the edges of the other texts, and to the middle of the empty room above and below the video; the line shows what it holds to
+const HOLD = 7;   // points on the screen
+let guides = { x: null, y: null };
+function guide(x, y) {
+  const news = (x !== null && x !== guides.x) || (y !== null && y !== guides.y); guides = { x, y };
+  const gx = $('#st-gx'), gy = $('#st-gy'); gx.hidden = x === null; gy.hidden = y === null;
+  if (x !== null) gx.style.left = x * 100 + '%'; if (y !== null) gy.style.top = y * 100 + '%';
+  if (news) try { navigator.vibrate?.(8); } catch {}
+}
+// lines: [where the line is, how far from the middle of the thing its touching edge is, how much it is preferred]
+function hold(v, lines, near) {
+  let best = null; for (const [at, off = 0, first = 0] of lines) { const d = Math.abs(v + off - at) - first * near; if (Math.abs(v + off - at) <= near && (!best || d < best.d)) best = { d, at, v: at - off }; }
+  return best ? [best.v, best.at] : [v, null];
+}
+// half the width of the words themselves (the room that boxes() leaves around them is not counted)
+const half = (l, W) => { const b = boxes.get(l.id); return b ? (b.w / 2 - ((LOOKS[l.look] || LOOKS.classic).box ? 0 : l.size * W * 0.38)) / W : 0; };
+function linesFor(l, W, H) {
+  const xs = [[0.5, 0, 1]], ys = [[0.5, 0, 1]], w = l.rot ? 0 : half(l, W);
+  if (w) xs.push([0.06, -w], [0.94, w]);
+  for (const o of layers) { if (o === l) continue; xs.push([o.x]); ys.push([o.y]); const u = o.rot || !w ? 0 : half(o, W); if (u) xs.push([o.x - u, -w], [o.x + u, w]); }
+  const m = mediaOf(); if (m) { const b = mediaBox(m, W, H), top = b.y / H, foot = (b.y + b.h) / H; ys.push([(top + foot) / 2]); if (top > 0.08) ys.push([top / 2]); if (foot < 0.92) ys.push([(1 + foot) / 2]); }
+  return { xs, ys };
+}
 const ptrs = new Map();
 function pt(e) { const cv = $('#st-canvas'), r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * cv.width, y: (e.clientY - r.top) / r.height * cv.height }; }
 // a point in the text's own frame (the text may be turned)
@@ -649,7 +739,13 @@ function overTrash(e) { const t = $('#st-trash'); if (!t || t.hidden) return fal
 function down(e) {
   ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
   try { e.target.setPointerCapture?.(e.pointerId); } catch {}
+  if (ptrs.size === 2 && !sel && mediaOf()) {   // no text is chosen: two fingers are for the photo or video
+    const [a, b] = [...ptrs.values()], cv = $('#st-canvas'), at = placeOf(mediaOf(), cv.width, cv.height); if (!mdrag?.moved) snap();
+    pinch = { media: true, d: Math.max(20, Math.hypot(b.x - a.x, b.y - a.y)), mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2, z: at.z, x: at.x, y: at.y };
+    mdrag = null; e.preventDefault(); return;
+  }
   if (ptrs.size === 2 && sel) {
+    mdrag = null;
     const [a, b] = [...ptrs.values()];
     pinch = { l: sel, d: Math.hypot(b.x - a.x, b.y - a.y), ang: Math.atan2(b.y - a.y, b.x - a.x), size: sel.size, rot: sel.rot || 0 };
     drag = null; $('#st-trash').hidden = true; e.preventDefault(); return;
@@ -660,10 +756,29 @@ function down(e) {
     sel = hit; snap();
     drag = { l: hit, dx: p.x - hit.x * $('#st-canvas').width, dy: p.y - hit.y * $('#st-canvas').height, moved: false, again, sx: e.clientX, sy: e.clientY };
     sync(); draw(); e.preventDefault();
-  } else if (sel) { sel = null; sync(); draw(); }
+  } else {   // beside the texts: a tap lets go of the chosen text, a drag moves the photo or video
+    const m = mediaOf(), at = m && placeOf(m, $('#st-canvas').width, $('#st-canvas').height);
+    mdrag = { m, x: at?.x, y: at?.y, sx: e.clientX, sy: e.clientY, moved: false }; if (m) e.preventDefault();
+  }
 }
 function move(e) {
   if (ptrs.has(e.pointerId)) ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pinch?.media && ptrs.size >= 2) {
+    const [a, b] = [...ptrs.values()], cv = $('#st-canvas'), r = cv.getBoundingClientRect(), m = mediaOf(); if (!m) return;
+    const full = zFill(m, cv.width, cv.height); let k = Math.hypot(b.x - a.x, b.y - a.y) / pinch.d, z = Math.min(8, Math.max(0.3, pinch.z * k));
+    for (const s of [1, full]) if (Math.abs(z / s - 1) < 0.04) z = s;   // holds at "all of it" and at "fills the page"
+    k = z / pinch.z;
+    const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, px = (pinch.mx - r.left) / r.width, py = (pinch.my - r.top) / r.height;
+    const [x, gx] = hold(px + (pinch.x - px) * k + (mx - pinch.mx) / r.width, [[0.5]], HOLD / r.width), [y, gy] = hold(py + (pinch.y - py) * k + (my - pinch.my) / r.height, [[0.5]], HOLD / r.height);
+    putMedia(z, x, y); guide(gx, gy); draw(); return;
+  }
+  if (mdrag) {
+    if (!mdrag.m || (!mdrag.moved && Math.hypot(e.clientX - mdrag.sx, e.clientY - mdrag.sy) < 10)) return;
+    if (!mdrag.moved) { snap(); mdrag.moved = true; }
+    const r = $('#st-canvas').getBoundingClientRect();
+    const [x, gx] = hold(mdrag.x + (e.clientX - mdrag.sx) / r.width, [[0.5]], HOLD / r.width), [y, gy] = hold(mdrag.y + (e.clientY - mdrag.sy) / r.height, [[0.5]], HOLD / r.height);
+    putMedia(bg.at.z, x, y); guide(gx, gy); draw(false); return;
+  }
   if (pinch && ptrs.size >= 2) {
     const [a, b] = [...ptrs.values()], d = Math.hypot(b.x - a.x, b.y - a.y), ang = Math.atan2(b.y - a.y, b.x - a.x);
     pinch.l.size = Math.min(0.24, Math.max(0.02, pinch.size * d / pinch.d));
@@ -673,18 +788,21 @@ function move(e) {
   if (!drag) return;
   if (!drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 6) return;
   drag.moved = true;
-  const p = pt(e), cv = $('#st-canvas'), ox = drag.l.x, oy = drag.l.y;
-  drag.l.y = Math.min(0.98, Math.max(0.02, (p.y - drag.dy) / cv.height));
-  drag.l.x = Math.min(0.98, Math.max(0.02, (p.x - drag.dx) / cv.width));
+  const p = pt(e), cv = $('#st-canvas'), r = cv.getBoundingClientRect(), to = linesFor(drag.l, cv.width, cv.height), bin = overTrash(e);
+  const [x, gx] = hold((p.x - drag.dx) / cv.width, bin ? [] : to.xs, HOLD / r.width), [y, gy] = hold((p.y - drag.dy) / cv.height, bin ? [] : to.ys, HOLD / r.height);
+  drag.l.y = Math.min(0.98, Math.max(0.02, y));
+  drag.l.x = Math.min(0.98, Math.max(0.02, x));
+  guide(gx, gy);
   // each text moves on its own: dragging the Arabic leaves its translation where it is, and the other way round.
   // Once either has been moved by hand, the translation keeps its own place (it is no longer put back under the text).
   drag.l.free = true; for (const t of layers) if (t.of === drag.l.id) t.free = true;
-  const tr = $('#st-trash'); tr.hidden = false; tr.classList.toggle('hot', overTrash(e));
+  const tr = $('#st-trash'); tr.hidden = false; tr.classList.toggle('hot', overTrash(e) || bin);
   $('#st-sel').hidden = true;
   draw(false);
 }
 function up(e) {
-  ptrs.delete(e.pointerId);
+  ptrs.delete(e.pointerId); guide(null, null);
+  if (mdrag) { const d = mdrag; mdrag = null; if (!d.moved) sel = null; sync(); draw(); return; }
   if (pinch) { if (ptrs.size < 2) pinch = null; sync(); draw(); return; }
   if (!drag) return;
   const d = drag; drag = null;
@@ -693,6 +811,11 @@ function up(e) {
   // a tap on a text that was already chosen opens it for writing, like Instagram
   if (!d.moved && d.again) { openEditor(d.l); return; }
   sync(); draw();
+}
+// the photo or video where the fingers put it; exactly in the middle and exactly "all of it" or "full" is that choice again
+function putMedia(z, x, y) {
+  const cv = $('#st-canvas'), m = mediaOf(), full = zFill(m, cv.width, cv.height), mid = Math.abs(x - 0.5) < 1e-6 && Math.abs(y - 0.5) < 1e-6;
+  bg.at = { mode: mid && Math.abs(z - 1) < 1e-6 ? 'fit' : mid && Math.abs(z - full) < 1e-6 ? 'fill' : 'hand', auto: false, z, x: Math.min(1.2, Math.max(-0.2, x)), y: Math.min(1.2, Math.max(-0.2, y)) };
 }
 function removeLayer(l) {
   layers = layers.filter(x => x !== l && x.of !== l.id);
@@ -728,7 +851,9 @@ function placeSel() {
   if (!l || !b || editing || comparing) { box.hidden = true; return; }
   const cv = $('#st-canvas'), k = cv.getBoundingClientRect().width / cv.width;
   box.hidden = false;
-  Object.assign(box.style, { left: b.x * k + 'px', top: b.y * k + 'px', width: b.w * k + 'px', height: b.h * k + 'px', transform: `rotate(${l.rot || 0}rad)` });
+  // the frame stands a little away from the words, and is never lower than its three round handles need, so they do not cover the words or each other
+  const px = 12, py = Math.max(8, (68 - b.h * k) / 2);
+  Object.assign(box.style, { left: b.x * k - px + 'px', top: b.y * k - py + 'px', width: b.w * k + 2 * px + 'px', height: b.h * k + 2 * py + 'px', transform: `rotate(${l.rot || 0}rad)` });
 }
 
 /* ---------- saved texts ---------- */
@@ -809,6 +934,10 @@ function renderCaps() {
 const TX = [
   [/^This draft had a video/, 'كانت في هذه المسودة فيديو: اختره مرة أخرى من «صورة أو فيديو».'],
   [/^Delete\?$/, 'أحذف؟'],
+  [/^✓ Draft saved without its video/, '✓ حُفظت المسودة دون الفيديو: لا مساحة له في الهاتف. اختر الفيديو مرة أخرى حين تفتح المسودة.'],
+  [/^✓ Draft saved\./, '✓ حُفظت المسودة.'],
+  [/^Saving the draft with its video…/, 'تُحفظ المسودة مع الفيديو…'],
+  [/^✗ The draft could not be saved/, '✗ تعذّر حفظ المسودة.'],
   [/^✗ This video cannot be opened here/, '✗ لا يمكن فتح هذا الفيديو هنا. جرّب ملف MP4.'],
   [/^Opening the picture…/, 'تُفتح الصورة…'],
   [/^Converting the HEIC photo…/, 'تُحوَّل صورة HEIC…'],
@@ -868,7 +997,7 @@ async function exportIt(share) {
     window.JundReport?.problem('studio video: ' + (e.message || e));
   } finally { const p = $('#st-progress'); if (p) p.hidden = true; const b = $('#st-export'); if (b) b.disabled = false; }
 }
-let audioCtx = null, audioSrc = null;
+let audioCtx = null; const audioOf = new WeakMap();   // each video has its own sound (a second video was saved without sound before)
 async function exportVideo(share) {
   const v = bg.video;
   if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) { status('✗ This phone cannot make videos in the app. Save the image instead.'); return; }
@@ -878,7 +1007,7 @@ async function exportVideo(share) {
   const stream = c.captureStream(30);
   try {
     audioCtx ||= new AudioContext();
-    audioSrc ||= audioCtx.createMediaElementSource(v);
+    const audioSrc = audioOf.get(v) || audioCtx.createMediaElementSource(v); audioOf.set(v, audioSrc);
     const dest = audioCtx.createMediaStreamDestination();
     audioSrc.disconnect(); audioSrc.connect(dest); audioSrc.connect(audioCtx.destination);
     dest.stream.getAudioTracks().forEach(t => stream.addTrack(t));

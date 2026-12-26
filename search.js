@@ -9,7 +9,7 @@ const AR = () => window.ZadLang === 'ar';
 const L = (en, ar) => AR() ? ar : en;
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-const norm = s => String(s || '').toLowerCase().normalize('NFKD').replace(/[ً-ٰٟـ]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي').replace(/[̀-ͯ]/g, '');
+const norm = s => String(s || '').toLowerCase().normalize('NFKD').replace(/[ً-ٰٟـ\u06D6-\u06ED\u08F0-\u08F2]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي').replace(/[̀-ͯ]/g, '');
 const meRow = k => () => { J.show('me'); setTimeout(() => $(`#screen-me [data-k="${k}"]`)?.click(), 80); };
 const calMode = m => () => { J.show('calendar'); setTimeout(() => $(`#cal-mode [data-m="${m}"], #cal-mode [data-mode="${m}"]`)?.click(), 60); };
 

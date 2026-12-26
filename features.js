@@ -269,9 +269,9 @@ function morningNotice(today, late) {
   const now = new Date(), t = iso(now);
   if (now.getHours() < 4 || store.get('briefShown') === t) return;
   store.set('briefShown', t);
-  const A = window.ZadLang === 'ar', tm = s => A ? String(s).replace(/\s?am\b/i, ' ص').replace(/\s?pm\b/i, ' م') : s;
-  const top = today.slice(0, 3).map(x => (x.time ? tm(x.time) + ' ' : '') + x.e.title).join(A ? '، ' : ', ');
-  const body = (today.length ? (A ? `اليوم: ${top}` : `Today: ${top}`) + (today.length > 3 ? '…' : '') : (A ? 'لا شيء مخطط اليوم.' : 'Nothing planned today.')) + (late.length ? (A ? ` · ${late.length} متأخرة` : ` · ${late.length} overdue`) : '');
+  const A = window.ZadLang === 'ar', dg = s => A ? String(s).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]) : s, tm = s => A ? dg(s).replace(/\s?am\b/i, ' ص').replace(/\s?pm\b/i, ' م') : s;
+  const top = today.slice(0, 3).map(x => (x.time ? tm(x.time) + ' ' : '') + J.bidi(x.e.title)).join(A ? '، ' : ', ');
+  const body = (today.length ? (A ? `اليوم: ${top}` : `Today: ${top}`) + (today.length > 3 ? '…' : '') : (A ? 'لا شيء مخطط اليوم.' : 'Nothing planned today.')) + (late.length ? (A ? ` · ${dg(late.length)} متأخرة` : ` · ${late.length} overdue`) : '');
   if (!today.length && !late.length) return;   // nothing to say: no message
   toast('☀ ' + body, 5000);
   try { if (Notification.permission === 'granted') navigator.serviceWorker?.ready.then(r => r.showNotification(window.ZadLang === 'ar' ? 'صباح الخير' : 'Good morning', { body, tag: 'brief-' + t, icon: 'icon-192.png' })); } catch {}
@@ -403,7 +403,7 @@ function finishFocus(full) {
   store.set('focusRun', null); clearInterval(focusTick);
   if (min >= 1) store.set('sessions', [...sessions(), { date: iso(new Date()), subject: run.subject, min }].slice(-500));
   if (full) {
-    toast(`✓ ${run.min} minutes of ${run.subject} done. Take a short break.`, 7000);
+    toast(window.ZadLang === 'ar' ? `✓ انتهت ${String(run.min).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d])} دقيقة من ${J.bidi(run.subject)}. خذ راحة قصيرة.` : `✓ ${run.min} minutes of ${J.bidi(run.subject)} done. Take a short break.`, 7000);
     try { if (Notification.permission === 'granted') navigator.serviceWorker?.ready.then(r => r.showNotification('Focus time done', { body: `${run.min} min of ${run.subject}. Take a short break.`, icon: 'icon-192.png' })); } catch {}
     try { navigator.vibrate?.([300, 150, 300]); } catch {}
   }

@@ -51,15 +51,15 @@ async function run(id) {
       heard => R.patch(id, heard));                    // the words are kept as soon as they are there: they are never heard twice
     mark(id, false);
     await R.patch(id, { status: 'done', at: Date.now(), noteId: lesson.id, noted: Date.now(), files: null, src: '', ...(it.kind === 'text' && lesson.notes?.title ? { name: lesson.notes.title } : {}) });
-    toast(L(`✓ Ready: ${lesson.notes?.title || it.name}`, `✓ جاهز: ${lesson.notes?.title || it.name}`), 6000, { label: L('Open', 'افتح'), fn: () => J.openLesson(lesson) });
+    toast(L(`✓ Ready: ${J.bidi(lesson.notes?.title || it.name)}`, `✓ جاهز: ${J.bidi(lesson.notes?.title || it.name)}`), 6000, { label: L('Open', 'افتح'), fn: () => J.openLesson(lesson) });
     dispatchEvent(new Event('mustatar-work-done'));
   } catch (e) {
     if (ctl?.signal.aborted) { await R.patch(id, { status: 'stopped', err: '' }); mark(id, false); }
-    else if (e.code === 'later') { await R.patch(id, { status: 'waiting', err: J.errText(e) }); mark(id, false); toast(`⏳ ${it.name}: ${J.errText(e)}`, 8000, { label: L('See', 'عرض'), fn: list }); }   // the server goes on by itself (app.js resumeServerJobs)
+    else if (e.code === 'later') { await R.patch(id, { status: 'waiting', err: J.errText(e) }); mark(id, false); toast(`⏳ ${J.bidi(it.name)}: ${J.errText(e)}`, 8000, { label: L('See', 'عرض'), fn: list }); }   // the server goes on by itself (app.js resumeServerJobs)
     else if (e.code === 'offline' || navigator.onLine === false) { await R.patch(id, { status: 'waiting' }); line.unshift(id); }
     else {
       await R.patch(id, { status: 'failed', err: J.errText(e) }); mark(id, false);
-      toast(`✗ ${it.name}: ${J.errText(e)}`, 6000, { label: L('See', 'عرض'), fn: list });
+      toast(`✗ ${J.bidi(it.name)}: ${J.errText(e)}`, 6000, { label: L('See', 'عرض'), fn: list });
     }
   } finally { R.release(id); }
 }

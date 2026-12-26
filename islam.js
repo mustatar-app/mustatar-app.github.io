@@ -50,7 +50,7 @@ function paint() {
   s.dir = A() ? 'rtl' : 'ltr'; s.lang = lang;
   if (cur) return paintTopic(s);
   s.innerHTML = `<div class="is-top"><h2 class="screen-title" style="margin:0">${L('Discover Islam', 'تعرّف على الإسلام')}</h2>
-      <button type="button" class="ghost small" id="is-lang">🌐 ${A() ? 'English' : 'العربية'}</button></div>
+      <button type="button" class="ghost small" id="is-lang">🌐 <bdi>${A() ? 'English' : 'العربية'}</bdi></button></div>
     <p class="muted fine">${L('Short answers from the Quran and the authentic Sunnah, with their sources.', 'إجابات قصيرة من القرآن والسنة الصحيحة، مع مصادرها.')}</p>
     <div class="is-ask"><textarea id="is-q" rows="2" dir="auto" placeholder="${L('Ask about Islam…', 'اسأل عن الإسلام…')}"></textarea><button type="button" class="as-go" id="is-go" aria-label="${L('Ask', 'اسأل')}">↑</button></div>
     <div class="is-chips">${ASK[lang].map(q => `<button type="button" class="chip-b" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>

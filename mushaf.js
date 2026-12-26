@@ -42,9 +42,7 @@ let T = null, M = null, START = null;                 // START[s] = index of the
 async function ready() {
   if (T && M) return;
   const [t, m] = await Promise.all([text(), meta()]);
-  // the source writes open tanween with the King Fahd font's private choice of marks; standard Unicode shows them in any font
-  const fix = v => v.replace(/\u0657/g, '\u08F0').replace(/\u065E/g, '\u08F1').replace(/\u0656/g, '\u08F2');
-  T = t.map(([n, vs]) => [n, vs.map(fix)]); M = m;
+  T = t.map(([n, vs]) => [n, vs.map(J.mushafMarks)]); M = m;
   START = [0]; for (let i = 0; i < 114; i++) START.push(START[i] + T[i][1].length);
 }
 const gi = (s, a) => START[s - 1] + a - 1;              // 0-based index of a verse in the whole Quran

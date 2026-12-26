@@ -99,7 +99,7 @@ const HADITH = [
 ];
 
 let quran = null;
-async function loadQuran() { if (!quran) quran = await (await fetch('data/quran.json')).json(); return quran; }
+async function loadQuran() { if (!quran) quran = (await (await fetch('data/quran.json')).json()).map(([n, vs]) => [n, vs.map(J.mushafMarks)]); return quran; }
 async function meaning(s, a) {
   const k = `qen:${s}:${a}`, have = store.get(k);
   if (have) return have;

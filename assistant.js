@@ -354,24 +354,31 @@ async function renderHome(sure) {
   $$('[data-open]', $('#hm-recent')).forEach(b => b.onclick = async () => { const l = (await J.allLessons()).find(x => x.id === b.dataset.open); if (l) J.openLesson(l); });
 }
 /* the assistant's replies written like Claude's: bold, headings, lists, quotes, tables and links
-   (the text is escaped first, so nothing in a reply can run as code) */
+   (the text is escaped first, so nothing in a reply can run as code).
+   Each paragraph, heading, quotation, item and cell faces its own way: an answer is often in two languages */
+// “Say, “Never…”: a quotation inside a quotation gets the inner marks (“ ‘ ’ ”)
+const nestQuotes = l => { let d = 0, deep = 0; const out = l.replace(/"/g, (q, i) => { const before = l[i - 1], open = !before || /[\s(\[*_—–-]/.test(before) || (before === '"' && !d); if (open) { d++; deep = Math.max(deep, d); return d > 1 ? '‘' : '“'; } d--; return d > 0 ? '’' : '”'; }); return deep === 2 && !d ? out : l; };
 function md(src) {
-  const inl = s => s
+  const D = s => J.dirOf(s.replace(/&(?:#\d+|[a-z]+);/gi, m => m === '&quot;' ? '"' : ' ').replace(/https?:\S+/g, ' ')), at = s => { const d = D(s); return d ? ` dir="${d}"` : ''; };
+  const inl = s => s.replace(/﴿[^﴾\n]*﴾/g, '<span class="md-v" lang="ar">$&</span>')
     .replace(/`([^`\n]+)`/g, '<code>$1</code>')
     .replace(/\*\*([^*\n]+?)\*\*/g, '<b>$1</b>').replace(/__([^_\n]+?)__/g, '<b>$1</b>')
     .replace(/(^|[\s(«])\*([^*\s][^*\n]*?)\*(?=[\s.,،:;!?)»]|$)/g, '$1<i>$2</i>')
     .replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
     .replace(/(^|[\s(])(https?:\/\/[^\s<)]+[^\s<).,،])/g, '$1<a href="$2" target="_blank" rel="noopener" dir="ltr">$2</a>');
-  const lines = esc(String(src || '')).replace(/\r/g, '').split('\n');
+  const lines = esc(J.oldMarks(String(src || '')).replace(/\r/g, '').split('\n').map(l => l.includes('`') ? l : nestQuotes(l)).join('\n')).split('\n');
   const out = []; let list = null, para = [];
-  const flushP = () => { if (para.length) { out.push(`<p>${para.map(inl).join('<br>')}</p>`); para = []; } };
-  const flushL = () => { if (list) { out.push(`<${list.t}>${list.items.map(x => `<li>${inl(x)}</li>`).join('')}</${list.t}>`); list = null; } };
+  // lines that follow each other and face the same way stay together; where the side changes, a new paragraph (or list) begins
+  const runs = (l, words) => l.reduce((r, x) => { const d = D(words(x)), last = r.at(-1); if (last && (!d || !last.d || d === last.d)) { last.x.push(x); last.d ||= d; } else r.push({ d, x: [x] }); return r; }, []);
+  const ps = l => runs(l, x => x).map((r, i, all) => `<p${r.d ? ` dir="${r.d}"` : ''}${i < all.length - 1 ? ' class="md-on"' : ''}>${r.x.map(inl).join('<br>')}</p>`).join('');
+  const flushP = () => { if (para.length) { out.push(ps(para)); para = []; } };
+  const flushL = () => { if (list) { for (const r of runs(list.items, x => x.s)) out.push(`<${list.t}${r.d ? ` dir="${r.d}"` : ''}${list.t === 'ol' && r.x[0].n !== 1 ? ` start="${r.x[0].n}"` : ''}>${r.x.map(x => `<li>${inl(x.s)}</li>`).join('')}</${list.t}>`); list = null; } };
   for (let i = 0; i < lines.length; i++) {
     const l = lines[i], t = l.trim();
     if (/^```/.test(t)) { flushP(); flushL(); const code = []; while (++i < lines.length && !/^```/.test(lines[i].trim())) code.push(lines[i]); out.push(`<pre><code>${code.join('\n')}</code></pre>`); continue; }
     if (!t) { flushP(); flushL(); continue; }
     let m;
-    if ((m = t.match(/^(#{1,4})\s+(.+)$/))) { flushP(); flushL(); out.push(`<h${Math.min(6, m[1].length + 2)} class="md-h">${inl(m[2].replace(/\s*#+$/, ''))}</h${Math.min(6, m[1].length + 2)}>`); continue; }
+    if ((m = t.match(/^(#{1,4})\s+(.+)$/))) { flushP(); flushL(); out.push(`<h${Math.min(6, m[1].length + 2)} class="md-h"${at(m[2])}>${inl(m[2].replace(/\s*#+$/, ''))}</h${Math.min(6, m[1].length + 2)}>`); continue; }
     if (/^(-{3,}|\*{3,}|_{3,})$/.test(t)) { flushP(); flushL(); out.push('<hr>'); continue; }
     if (/^\|.*\|$/.test(t)) {   // a table: | a | b |, with a |---| line under the head
       flushP(); flushL(); const rows = [];
@@ -379,13 +386,16 @@ function md(src) {
       i--;
       const body = rows.filter(r => !r.every(c => /^:?-{2,}:?$/.test(c)));
       const head = rows.length > 1 && rows[1].every(c => /^:?-{2,}:?$/.test(c)) ? body.shift() : null;
-      out.push(`<div class="md-tw"><table>${head ? `<thead><tr>${head.map(c => `<th>${inl(c)}</th>`).join('')}</tr></thead>` : ''}<tbody>${body.map(r => `<tr>${r.map(c => `<td>${inl(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`);
+      out.push(`<div class="md-tw"><table${at((head || body[0] || []).join(' '))}>${head ? `<thead><tr>${head.map(c => `<th${at(c)}>${inl(c)}</th>`).join('')}</tr></thead>` : ''}<tbody>${body.map(r => `<tr>${r.map(c => `<td${at(c)}>${inl(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`);
       continue;
     }
-    if ((m = t.match(/^&gt;\s?(.*)$/))) { flushP(); flushL(); out.push(`<blockquote>${inl(m[1])}</blockquote>`); continue; }
-    if ((m = t.match(/^[-*•]\s+(.+)$/))) { flushP(); if (list?.t !== 'ul') { flushL(); list = { t: 'ul', items: [] }; } list.items.push(m[1]); continue; }
-    if ((m = t.match(/^[\d٠-٩]+[.)]\s+(.+)$/))) { flushP(); if (list?.t !== 'ol') { flushL(); list = { t: 'ol', items: [] }; } list.items.push(m[1]); continue; }
-    if (list && /^\s{2,}/.test(l)) { list.items[list.items.length - 1] += '<br>' + t; continue; }
+    if ((m = t.match(/^&gt;\s?(.*)$/))) {   // the lines of one quotation (the words, their meaning, the book) stay in one box
+      flushP(); flushL(); const q = []; for (; i < lines.length && (m = lines[i].trim().match(/^&gt;\s?(.*)$/)); i++) if (m[1].trim()) q.push(m[1]); i--;
+      if (q.length) out.push(`<blockquote${at(q[0])}>${ps(q)}</blockquote>`); continue;
+    }
+    if ((m = t.match(/^[-*•]\s+(.+)$/))) { flushP(); if (list?.t !== 'ul') { flushL(); list = { t: 'ul', items: [] }; } list.items.push({ s: m[1] }); continue; }
+    if ((m = t.match(/^([\d٠-٩]+)[.)]\s+(.+)$/))) { flushP(); if (list?.t !== 'ol') { flushL(); list = { t: 'ol', items: [] }; } list.items.push({ s: m[2], n: list.items.length ? list.items.at(-1).n + 1 : Number(m[1].replace(/[٠-٩]/g, d => d.charCodeAt(0) - 0x660)) }); continue; }
+    if (list && /^\s{2,}/.test(l)) { list.items.at(-1).s += '<br>' + t; continue; }
     flushL(); para.push(t);
   }
   flushP(); flushL();
@@ -445,7 +455,7 @@ function render() {
   renderHome();
   const box = $('#as-log'); if (!box) return;
   box.innerHTML = log.length ? log.map((m, i) => m.who !== 'me' && m.working && busy ? `<div class="msg ai working" data-i="${i}"><details class="ws"><summary>${window.MustatarMark?.(22, true) || ''}<span class="ws-now"></span><span class="ws-chev">›</span></summary><div class="ws-body">${m.steps ? stepsHtml(m) : ''}</div></details><div class="ws-live" dir="auto">${esc(m.live || '')}</div></div>`
-    : `<div class="msg ${m.who === 'me' ? 'me' : 'ai'}" dir="auto" data-i="${i}">${m.quote ? `<div class="as-quote" dir="auto">${esc(m.quote)}</div>` : ''}${m.who !== 'me' && m.steps?.length ? `<details class="ws ws-done"><summary><span class="ws-now">${m.steps.length} ${AR_() ? 'خطوات' : m.steps.length > 1 ? 'steps' : 'step'} · ${((m.ms || 0) / 1000).toFixed(1)}s${m.steps.some(x => x.state === 'fail') ? ' · ✗' : ''}</span><span class="ws-chev">›</span></summary><div class="ws-body">${stepsHtml(m)}</div></details>` : ''}${m.who === 'me' ? esc(m.text) : md(m.text)}${m.done?.length ? `<div class="as-done">${m.done.map(d => `<div dir="auto">✓ ${esc(d)}</div>`).join('')}</div>` : ''}${lessonLinks(m)}${m.retryNotes && i === log.length - 1 ? `<div><button type="button" class="link as-notes-retry">${AR_() ? 'أعد المحاولة' : 'Retry notes'}</button></div>` : ''}${m.interrupted && i === log.length - 1 ? `<div><button type="button" class="primary small as-carry">${AR_() ? 'أكمِل من حيث توقّف' : 'Carry on'}</button></div>` : ''}</div>${msgTools(m, i)}`).join('')
+    : `<div class="msg ${m.who === 'me' ? 'me' : 'ai'}" dir="${J.dirOf(m.text) || 'auto'}" data-i="${i}">${m.quote ? `<div class="as-quote" dir="auto">${esc(m.quote)}</div>` : ''}${m.who !== 'me' && m.steps?.length ? `<details class="ws ws-done"><summary><span class="ws-now">${m.steps.length} ${AR_() ? 'خطوات' : m.steps.length > 1 ? 'steps' : 'step'} · ${((m.ms || 0) / 1000).toFixed(1)}s${m.steps.some(x => x.state === 'fail') ? ' · ✗' : ''}</span><span class="ws-chev">›</span></summary><div class="ws-body">${stepsHtml(m)}</div></details>` : ''}${m.who === 'me' ? esc(m.text) : md(m.text)}${m.done?.length ? `<div class="as-done">${m.done.map(d => `<div dir="auto">✓ ${esc(d)}</div>`).join('')}</div>` : ''}${lessonLinks(m)}${m.retryNotes && i === log.length - 1 ? `<div><button type="button" class="link as-notes-retry">${AR_() ? 'أعد المحاولة' : 'Retry notes'}</button></div>` : ''}${m.interrupted && i === log.length - 1 ? `<div><button type="button" class="primary small as-carry">${AR_() ? 'أكمِل من حيث توقّف' : 'Carry on'}</button></div>` : ''}</div>${msgTools(m, i)}`).join('')
     : '';
   $$('[data-open]', box).forEach(b => b.onclick = async () => { const l = (await J.allLessons()).find(x => x.id === b.dataset.open); if (l) J.openLesson(l); });
   wireTools(box);
@@ -529,7 +539,7 @@ function wireTools(box) {
     const A = AR_();
     if (b.dataset.t === 'copy') {
       // copied as clean text: no ** or # marks
-      const plain = m.who === 'me' ? m.text : String(m.text).replace(/\*\*([^*]+)\*\*/g, '$1').replace(/^#{1,4}\s+/gm, '').replace(/^\s*[-*]\s+/gm, '• ');
+      const plain = m.who === 'me' ? m.text : J.oldMarks(m.text).replace(/^>\s?/gm, '').replace(/\*\*([^*]+)\*\*/g, '$1').replace(/^#{1,4}\s+/gm, '').replace(/^\s*[-*]\s+/gm, '• ');
       try { await navigator.clipboard.writeText(plain); } catch { const ta = document.createElement('textarea'); ta.value = plain; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); }
       window.JundCal?.toast(A ? '✓ نُسخ' : '✓ Copied', 1500);
     } else if (b.dataset.t === 'reply') { replyTo = { who: m.who, text: m.text }; paintReplyTo(); $('#as-text')?.focus(); }

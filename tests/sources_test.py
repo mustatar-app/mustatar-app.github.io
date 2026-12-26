@@ -82,7 +82,7 @@ async def main():
         ok(g == [True, False, True, False, 1, 0, True, False, False, True, False], "what was said and not done, a wrong time and a wrong language are noticed", g)
         case = await pg.evaluate("JundSources.CASE.ar"); r = await go(case, "قلت لزوجتي أنت طالق"); ok("﴿" not in r["out"], "ordinary words that happen to stand in a verse are left alone", r["out"][:300])
         r = await go("وتذكر أن الله لا يكلف نفسا إلا وسعها، فخذ الأمر خطوة خطوة."); ok("يرضعن" not in r["out"].replace("ً", "") and len(r["out"]) < 420, "a well-known piece of a verse never brings a long verse about something else", r["out"])
-        r = await pg.evaluate("JundSources.complete('أكمل الآية: ومن يتق الله يجعل له')"); ok("مَخۡرَجٗا" in r and "[الطلاق: ٢]" in r, "“complete the verse” is answered from the Mushaf by the app itself", r)
+        r = await pg.evaluate("JundSources.complete('أكمل الآية: ومن يتق الله يجعل له')"); ok("مَخۡرَجࣰا" in r and "ٗ" not in r and "[الطلاق: ٢]" in r, "“complete the verse” is answered from the Mushaf by the app itself", r)
         ok(await pg.evaluate("JundSources.complete('أكمل المهمة اليوم')") == "", "and nothing else is taken for it")
         # his own case is answered in our own words, with no AI called
         await pg.evaluate("() => { window.__n = 0; JN.callServer = async () => { window.__n++; return { stop: 'STOP', text: JSON.stringify({ reply: 'وقع الطلاق', actions: [] }) }; }; JN.show('assistant'); }")

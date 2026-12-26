@@ -60,8 +60,8 @@ def main():
         # a busy notification service (waits a minute, so this is last), and many quiet phones
         FAIL[pid(6)] = "once"; sync(6, [{"at": at(1), "title": "z", "tag": "z"}]); t0 = time.time()
         for i in range(100, 220): sync(i, [{"at": at(7200), "title": "t", "tag": "t"}])
-        ok(time.time() - t0 < 40, f"120 more phones are taken in {time.time() - t0:.0f} s"); n = len(KNOCKS); time.sleep(max(0, 68 - (time.time() - t0)))
-        ok(len(knocks(6)) == 2, "a busy notification service is asked again after a minute", knocks(6)); ok(len(KNOCKS) - n <= 1, "and 120 phones with nothing due are left asleep")
+        ok(time.time() - t0 < 40, f"120 more phones are taken in {time.time() - t0:.0f} s"); time.sleep(max(0, 68 - (time.time() - t0)))
+        ok(len(knocks(6)) == 2, "a busy notification service is asked again after a minute", knocks(6)); quiet = {pid(i) for i in range(100, 220)}; ok(not [k for k in KNOCKS if k[0] in quiet], "and 120 phones with nothing due are left asleep", [k for k in KNOCKS if k[0] in quiet][:3])
     finally:
         os.killpg(w.pid, signal.SIGTERM); srv.shutdown()
     print("ALL PASSED" if not bad else f"FAILED: {len(bad)}"); sys.exit(1 if bad else 0)

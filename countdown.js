@@ -96,7 +96,7 @@ function paint() {
   line.hidden = !c;
   if (!c) return;
   line.classList.toggle('now', !!(c.inside || c.days === 0));
-  line.innerHTML = `<span class="cd-lic" aria-hidden="true">${ico(c.ic) || c.ic}</span><span dir="auto"><b>${esc(c.title)}</b> · ${esc(when(c))}</span><span class="cd-more" aria-hidden="true">›</span>`;
+  line.innerHTML = `<span class="cd-lic" aria-hidden="true">${ico(c.ic) || c.ic}</span><span><b><bdi>${esc(c.title)}</bdi></b> · ${esc(when(c))}</span><span class="cd-more" aria-hidden="true">›</span>`;
 }
 
 /* ---------- timers and the stopwatch ---------- */
@@ -118,7 +118,7 @@ const addMin = id => edit(id, x => { if (x.end) x.end += 60000; else x.left = (x
 const stop = id => setTimers(timers().filter(x => x.id !== id));
 function ring(x) {
   const label = x.label || t('Timer', 'المؤقت');
-  window.JundCal?.toast(t(`⏰ ${label} — time is up`, `⏰ ${label} — انتهى الوقت`), 8000);
+  window.JundCal?.toast(t(`⏰ ${J.bidi(label)} — time is up`, `⏰ ${J.bidi(label)} — انتهى الوقت`), 8000);
   try { navigator.vibrate?.([400, 200, 400, 200, 400]); } catch {}
   try {   // three short beeps
     const a = new (window.AudioContext || window.webkitAudioContext)();
@@ -257,7 +257,7 @@ function addCountdown(title, date, yearly = false) {
   store.set('countdowns', [...mine(), { id: 'cd' + Date.now().toString(36), title: String(title).slice(0, 60), date, yearly: !!yearly }]);
   paint();
   const d = $('#cd-dialog'); if (d?.open && tab === 'count') draw(d);
-  window.JundCal?.toast(t(`✓ Countdown added: ${title}`, `✓ أُضيف العدّ التنازلي: ${title}`));
+  window.JundCal?.toast(t(`✓ Countdown added: ${J.bidi(title)}`, `✓ أُضيف العدّ التنازلي: ${J.bidi(title)}`));
   return true;
 }
 // for the assistant: the next dates, so "how many days to Ramadan?" is answered right

@@ -278,7 +278,7 @@ function settingsCard() {
   const show = () => {
     $('#vw-words').value = (J.store.get('voiceWordsMine', []) || []).join('\n');
     const f = fixes();
-    $('#vw-learned').innerHTML = f.length ? L('Learned so far: ', 'ما تعلّمه حتى الآن: ') + f.slice(0, 12).map(x => `<span dir="auto">${J.esc(x.wrong)} → <b>${J.esc(x.right)}</b></span>`).join(' · ') + ` <button type="button" class="link" id="vw-clear">${L('Forget these', 'انسَ هذه')}</button>` : '';
+    $('#vw-learned').innerHTML = f.length ? L('Learned so far: ', 'ما تعلّمه حتى الآن: ') + f.slice(0, 12).map(x => `<span><bdi>${J.esc(x.wrong)}</bdi> ${window.ZadLang === 'ar' ? '←' : '→'} <b><bdi>${J.esc(x.right)}</bdi></b></span>`).join(' · ') + ` <button type="button" class="link" id="vw-clear">${L('Forget these', 'انسَ هذه')}</button>` : '';
     const cl = $('#vw-clear'); if (cl) cl.onclick = () => { J.store.set('voiceFixes', []); show(); };
   };
   $('#vw-save').onclick = () => { J.store.set('voiceWordsMine', $('#vw-words').value.split('\n').map(x => x.trim()).filter(Boolean).slice(0, 80)); $('#vw-st').textContent = L('✓ Saved', '✓ حُفظ'); };

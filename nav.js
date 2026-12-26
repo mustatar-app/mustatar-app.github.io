@@ -257,7 +257,7 @@ window.addEventListener('mustatar-tabs', applyTabs);
 // the Today screen: the ＋ button replaces the four quick buttons above the message box
 document.body.classList.add('nav2');
 // the floating menu shrinks a little while you scroll down, and comes back when you scroll up (Calm look)
-{ let y0 = scrollY; addEventListener('scroll', () => { const t = document.querySelector('.tabbar'); if (!t) return; const y = scrollY; if (Math.abs(y - y0) > 6) { t.classList.toggle('small', y > y0 && y > 80); y0 = y; } }, { passive: true }); }
+{ let y0 = scrollY; addEventListener('scroll', () => { const t = document.querySelector('.tabbar'); if (!t) return; const y = scrollY; document.body.classList.toggle('scrolled', y > 8); document.body.classList.toggle('scrolled-far', y > 200); if (Math.abs(y - y0) > 6) { t.classList.toggle('small', y > y0 && y > 80); y0 = y; } }, { passive: true }); }
 // the round ＋ on Notes and Plan (on Today it is inside the message box). Held down, it starts recording at once
 { const p = document.createElement('button'); p.type = 'button'; p.id = 'one-plus'; p.className = 'one-plus'; p.setAttribute('data-noi18n', ''); p.setAttribute('aria-label', L('Add. Hold to record', 'أضف. اضغط مطولًا للتسجيل'));
   p.innerHTML = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';

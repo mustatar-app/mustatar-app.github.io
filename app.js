@@ -315,6 +315,8 @@ window.addEventListener('popstate', e => {
   leaveArmed = Date.now(); history.pushState({ mst: 'app' }, '');
   window.JundCal?.toast?.(window.ZadLang === 'ar' ? 'اضغط رجوع مرة أخرى للخروج' : 'Press back again to leave');
 });
+// a long press must not pull a tab, a picture or a piece of an answer out of the app
+addEventListener('dragstart', e => { if (!e.target.closest?.('input, textarea, [contenteditable="true"]')) e.preventDefault(); });
 window.JundBack = () => { const prev = backStack.pop() || 'assistant'; fromBack = true; show(prev); fromBack = false; };
 // the Android app's back button asks here: 'done' (handled) or 'exit' (leave the app); old pages are never walked back to
 // "are you sure?" in Mustatar's own look and language (instead of the browser's grey box)
@@ -1168,6 +1170,23 @@ const langOf = text => {
   const a = (String(text).match(/[؀-ۿ]/g) || []).length, l = (String(text).match(/[A-Za-z]/g) || []).length;
   return l > a ? 'en' : 'ar';
 };
+/* the side a line starts from: its first letters decide. One name of up to three words before a longer Arabic sentence
+   («Riyad as-Salihin هو كتاب جمعه النووي») does not turn it round, but words before a colon, a bracket or a quotation do
+   («The dua is: اللهم…»). '' when there are no letters. Every page that shows words in two languages asks this */
+const dirOf = text => {
+  const t = String(text ?? ''), R = /[\u05D0-\u05EA\u0620-\u065F\u066E-\u06D3\u06D5-\u06EF\u06FA-\u08FF\uFB1D-\uFD3D\uFD50-\uFDFF\uFE70-\uFEFC]/, l = /[A-Za-z\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u024F\u0370-\u052F\u0900-\u0DFF\u0E00-\u0E7F\u1200-\u137F\u3040-\u30FF\u4E00-\u9FFF\uAC00-\uD7AF]/;
+  const r = t.search(R), a = t.search(l); if (r < 0) return a < 0 ? '' : 'ltr'; if (a < 0 || r < a) return 'rtl';
+  const lead = t.slice(a, r), n = lead.trim().split(/\s+/).length, words = t.split(/\s+/);
+  return n <= 3 && !/[:："“«‘(\[{﴿\n]/.test(lead) && words.filter(w => R.test(w)).length >= 2 * words.filter(w => l.test(w) && !R.test(w)).length ? 'rtl' : 'ltr';
+};
+// a title inside a sentence of the app («Task today: …») keeps to itself, so the words around it stay in their order
+const bidi = x => `\u2068${x ?? ''}\u2069`;
+const dirA = (text, base = '') => { const d = dirOf(text); return d && d !== base ? ` dir="${d}"` : ''; };
+/* data/quran.json writes the open tanween with the private choice of marks of the King Fahd font; in ordinary letters they
+   come out as other signs. Standard Unicode shows them rightly everywhere. (U+06E1, that text's sukun, tells it from Urdu
+   and Indo-Pak writing, where U+0656 and U+0657 are vowels of their own.) */
+const mushafMarks = v => String(v).replace(/\u0657/g, '\u08F0').replace(/\u065E/g, '\u08F1').replace(/\u0656/g, '\u08F2');
+const oldMarks = s => /\u06E1/.test(s) ? String(s).replace(/[^\n﴾]*\u06E1[^\n﴾]*/g, mushafMarks) : s;
 const pickLang = text => { const v = $('#lang')?.value || 'auto'; return v === 'auto' ? langOf(text) : v; };
 
 /* ---------- progress bar and readable errors ---------- */
@@ -2645,7 +2664,7 @@ $('#make').onclick = async () => {
 
 /* ---------- rendering helpers ---------- */
 function inline(s) {
-  let h = esc(s);
+  let h = esc(oldMarks(s ?? ''));
   h = h.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
   h = h.replace(/\[انظر:?\s*([^\]]+)\]/g, (m, t) => `<span class="xref" data-ref="${esc(t.trim())}">[انظر: ${t.trim()}]</span>`);
   h = h.replace(/\[See:?\s*([^\]]+)\]/g, (m, t) => `<span class="xref" data-ref="${esc(t.trim())}">[See: ${t.trim()}]</span>`);
@@ -2664,6 +2683,9 @@ function blockEl(b, cont = false) {
   const el = document.createElement('div');
   const tail = cont ? ` <small>${tr('(تابع)', '(cont.)')}</small>` : '';
   const t = b.t;
+  // a line in the other language faces its own way (an English hadith inside an Arabic lesson, and the other way round)
+  const base = EN() ? 'ltr' : 'rtl', own = x => dirA(x, base), face = x => { const d = dirOf(x); if (d && d !== base) el.dir = d; };
+  if (typeof b.text === 'string' && ['heading', 'dua', 'appx-h', 'verse', 'poem', 'quote'].includes(t)) face(b.text);
   if (t === 'heading') { el.className = 'b-h'; el.innerHTML = inline(b.text) + tail; el.dataset.sec = b.text; return el; }
   if (t === 'dua') { el.className = 'b-dua'; el.innerHTML = inline(b.text); return el; }
   if (t === 'appx-h') { el.className = 'b-appx-h'; el.innerHTML = inline(b.text); return el; }
@@ -2674,39 +2696,39 @@ function blockEl(b, cont = false) {
       if (b.verdict === 'correct') lbl = '✓ ' + lbl; else if (b.verdict === 'wrong') lbl = '✗ ' + lbl;
       if (b.illustrative) lbl += tr(' (توضيحي)', ' (illustrative)');
     }
-    el.innerHTML = `<span class="lbl">${inline(lbl)}${tail}</span><p>${inline(b.text)}</p>`;
+    el.innerHTML = `<span class="lbl"${own(lbl)}>${inline(lbl)}${tail}</span><p${own(b.text)}>${inline(b.text)}</p>`;
     return el;
   }
-  if (t === 'exam') { el.className = 'box b-exam'; el.innerHTML = '<p>' + inline(/★/.test(b.text) ? b.text : '★★ ' + b.text) + '</p>'; return el; }
+  if (t === 'exam') { el.className = 'box b-exam'; el.innerHTML = `<p${own(b.text)}>` + inline(/★/.test(b.text) ? b.text : '★★ ' + b.text) + '</p>'; return el; }
   if (t === 'list') {
     el.className = 'b-list';
     const start = b._start || 0;
     const marks = '①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳';
-    el.innerHTML = (b.title ? `<span class="lbl">${inline(b.title)}${tail}</span>` : '') +
-      '<ul>' + (b.items || []).map((it, i) => `<li><span class="m">${b.ordered !== false ? (marks[start + i] || num(start + i + 1) + '.') : '•'}</span><span>${inline(it)}</span></li>`).join('') + '</ul>';
+    el.innerHTML = (b.title ? `<span class="lbl"${own(b.title)}>${inline(b.title)}${tail}</span>` : '') +
+      '<ul>' + (b.items || []).map((it, i) => `<li${own(it)}><span class="m">${b.ordered !== false ? (marks[start + i] || num(start + i + 1) + '.') : '•'}</span><span>${inline(it)}</span></li>`).join('') + '</ul>';
     return el;
   }
   if (t === 'table') {
     el.className = 'b-table';
-    el.innerHTML = (b.title ? `<span class="lbl">${inline(b.title)}${tail}</span>` : '') +
-      `<table><thead><tr>${(b.headers || []).map(h => `<th>${inline(h)}</th>`).join('')}</tr></thead><tbody>${(b.rows || []).map(r => `<tr>${r.map(c => `<td>${inline(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+    el.innerHTML = (b.title ? `<span class="lbl"${own(b.title)}>${inline(b.title)}${tail}</span>` : '') +
+      `<table><thead><tr>${(b.headers || []).map(h => `<th${own(h)}>${inline(h)}</th>`).join('')}</tr></thead><tbody>${(b.rows || []).map(r => `<tr>${r.map(c => `<td${own(c)}>${inline(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
     return el;
   }
   if (t === 'flow') {
     el.className = 'b-flow';
     const steps = b.steps || [];
-    el.innerHTML = (b.title ? `<span class="lbl">${inline(b.title)}${tail}</span>` : '') +
-      '<ol>' + steps.map((s, i) => `<li>${inline(s)}</li>` + (i < steps.length - 1 ? '<li class="arrow">↓</li>' : '')).join('') + '</ol>';
+    el.innerHTML = (b.title ? `<span class="lbl"${own(b.title)}>${inline(b.title)}${tail}</span>` : '') +
+      '<ol>' + steps.map((s, i) => `<li${own(s)}>${inline(s)}</li>` + (i < steps.length - 1 ? '<li class="arrow">↓</li>' : '')).join('') + '</ol>';
     return el;
   }
   if (t === 'verse' || t === 'poem') {
     el.className = 'b-verse';
     // a poem's two halves (separated by …) each get their own line
-    el.innerHTML = inline(String(b.text || '').replace(/\s*(\.\.\.|…)\s*/g, '\n')) + (b.ref || b.source ? `<span class="ref">${inline(b.ref || b.source)}</span>` : '');
+    el.innerHTML = inline(String(b.text || '').replace(/\s*(\.\.\.|…)\s*/g, '\n')) + (b.ref || b.source ? `<span class="ref"${dirA(b.ref || b.source)}>${inline(b.ref || b.source)}</span>` : '');
     return el;
   }
-  if (t === 'quote') { el.className = 'b-quote'; el.innerHTML = tr('«', '“') + inline(String(b.text).replace(/^[«“"]|[»”"]$/g, '')) + tr('»', '”') + (b.by ? ` <span class="by">— ${inline(b.by)}</span>` : ''); return el; }
-  el.className = 'b-text'; el.innerHTML = '<p>' + inline(b.text || '') + '</p>';
+  if (t === 'quote') { el.className = 'b-quote'; const q = (dirOf(b.text) || base) === 'rtl' ? '«»' : '“”'; el.innerHTML = q[0] + inline(String(b.text).replace(/^[«“"]|[»”"]$/g, '')) + q[1] + (b.by ? ` <span class="by">— <bdi>${inline(b.by)}</bdi></span>` : ''); return el; }
+  el.className = 'b-text'; el.innerHTML = `<p${own(b.text)}>` + inline(b.text || '') + '</p>';
   return el;
 }
 
@@ -2730,11 +2752,11 @@ function makePage(meta, kind) {
   Object.entries(meta.palette).forEach(([k, v]) => p.style.setProperty(k, v));
   p.innerHTML = `
     <div class="pg-head">
-      <div><div class="t">${inline(meta.title)}</div>${meta.subtitle ? `<div class="s">${inline(meta.subtitle)}</div>` : ''}</div>
+      <div><div class="t"${dirA(meta.title, p.dir)}>${inline(meta.title)}</div>${meta.subtitle ? `<div class="s"${dirA(meta.subtitle, p.dir)}>${inline(meta.subtitle)}</div>` : ''}</div>
       <div class="n"></div>
     </div>
     ${kind === 'map' ? '<div class="pg-single"></div>' : '<div class="pg-body"><div class="col"></div><div class="col"></div></div>'}
-    <div class="pg-foot"><span>${esc(meta.subject)}${meta.place ? ' — ' + esc(meta.place) : ''}</span><span>${esc(meta.unit)}${meta.footLabel ?? (kind === 'map' ? tr(' — الخريطة الذهنية', ' — Mind map') : '')}</span></div>`;
+    <div class="pg-foot"><span><bdi>${esc(meta.subject)}</bdi>${meta.place ? ` — <bdi>${esc(meta.place)}</bdi>` : ''}</span><span><bdi>${esc(meta.unit)}</bdi>${meta.footLabel ?? (kind === 'map' ? tr(' — الخريطة الذهنية', ' — Mind map') : '')}</span></div>`;
   return p;
 }
 const overflows = el => el.scrollHeight > el.clientHeight + 1;
@@ -2839,7 +2861,7 @@ const norm = s => String(s || '').replace(/[ً-ْـ]/g, '').replace(/[أإآ]/g,
 /* ---------- mind map pages ---------- */
 function treeHTML(children) {
   if (!children?.length) return '';
-  return '<ul>' + children.map(c => `<li><span class="mm-node">${c.mark ? `<span class="m">${esc(c.mark)}</span>` : ''}${inline(c.label)}</span>${treeHTML(c.children)}</li>`).join('') + '</ul>';
+  return '<ul>' + children.map(c => `<li><span class="mm-node"${dirA(c.label, EN() ? 'ltr' : 'rtl')}>${c.mark ? `<span class="m">${esc(c.mark)}</span>` : ''}${inline(c.label)}</span>${treeHTML(c.children)}</li>`).join('') + '</ul>';
 }
 function mapEl(m, cont) {
   const wrap = document.createElement('div');
@@ -2848,11 +2870,11 @@ function mapEl(m, cont) {
   // branches go on both sides of the centre: right side first, then left
   const half = Math.ceil(br.length / 2);
   const side = list => list.map(b => `
-      <div class="mm-branch"><div class="mm-cloud">${inline(b.label)}</div>
+      <div class="mm-branch"><div class="mm-cloud"${dirA(b.label)}>${inline(b.label)}</div>
       ${b.children?.length ? `<div class="mm-tree">${treeHTML(b.children)}</div>` : ''}</div>`).join('');
   wrap.innerHTML = `<svg class="links" aria-hidden="true"></svg>
     <div class="mm-side mm-right">${side(br.slice(0, half))}</div>
-    <div class="mm-center">${inline(m.center)}${cont ? `<br><small>${tr('(تابع)', '(cont.)')}</small>` : ''}</div>
+    <div class="mm-center"${dirA(m.center)}>${inline(m.center)}${cont ? `<br><small>${tr('(تابع)', '(cont.)')}</small>` : ''}</div>
     <div class="mm-side mm-left">${side(br.slice(half))}</div>`;
   return wrap;
 }
@@ -2938,7 +2960,7 @@ async function openLesson(lesson) {
   const n = lesson.notes;
   const meta = metaFor(lesson);
   $('#result-title').textContent = meta.title;
-  $('#result-meta').textContent = `${lesson.subject.name}${lesson.subject.place ? ' — ' + lesson.subject.place : ''} · ${lesson.unit}`;
+  $('#result-meta').innerHTML = `<bdi>${esc(lesson.subject.name)}</bdi>${lesson.subject.place ? ` — <bdi>${esc(lesson.subject.place)}</bdi>` : ''} · <bdi>${esc(lesson.unit)}</bdi>`;
   show('result');
   await fontsReady();
   const notesPages = paginateNotes(lesson, meta);
@@ -2959,7 +2981,7 @@ async function openLesson(lesson) {
 
 function renderReport(r) {
   curLang = current?.lang || 'ar';
-  const sec = (t, arr) => arr?.length ? `<h3>${t}</h3><ul>${arr.map(x => `<li>${inline(x)}</li>`).join('')}</ul>` : '';
+  const sec = (t, arr) => arr?.length ? `<h3>${t}</h3><ul>${arr.map(x => `<li${dirA(x, EN() ? 'ltr' : 'rtl')}>${inline(x)}</li>`).join('')}</ul>` : '';
   const box = $('#frame-report');
   box.dir = EN() ? 'ltr' : 'rtl';
   box.innerHTML =
@@ -3761,7 +3783,7 @@ $('#lib-ask').onclick = () => {
 // start transcribing a YouTube link from anywhere (the Assistant, a share)
 const startYouTube = url => window.JundWork?.link(url);
 // shared with calendar.js, studio.js and offline.js
-window.JN = { dateText, whenCalm, renderLibrary, openSubject, speechLangs, applyTools, saveProfile, TOOLS, HARD, store, cloud, esc, ar, show, callServer, serverFetch, readStream, shrinkImage, callBig, parseJSON, getJSON, langOf, errText, allLessons, openLesson,
+window.JN = { dirOf, dirA, bidi, mushafMarks, oldMarks, dateText, whenCalm, renderLibrary, openSubject, speechLangs, applyTools, saveProfile, TOOLS, HARD, store, cloud, esc, ar, show, callServer, serverFetch, readStream, shrinkImage, callBig, parseJSON, getJSON, langOf, errText, allLessons, openLesson,
   noteRetry: value => pdfProgress('attachment', 'latest', value),
   saveLesson, download, safeName, addFiles, makeAttachmentNotes, makeWork, filesOk: validateAndQueueFiles, fullPage, ytList, fromLink, isPdfFile, pdfPages, startYouTube, me, keepAwake, engineKind, splitText, cleanHeator: cleanHeard, current: () => current };
 // for testing only

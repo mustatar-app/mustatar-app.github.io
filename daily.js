@@ -145,7 +145,7 @@ function setLang(c) {
 }
 const files = {};
 const get = p => files[p] || (files[p] = fetch(p).then(r => { if (!r.ok) throw 0; return r.json(); }).catch(e => { delete files[p]; throw e; }));
-const fixT = v => v.replace(/ٗ/g, 'ࣰ').replace(/ٞ/g, 'ࣱ').replace(/ٖ/g, 'ࣲ');
+const fixT = J.mushafMarks;
 // a saying's meaning in the reader's language; other languages fall back to English
 const meaningOf = (it, c) => c === 'ar' ? '' : c === 'ur' ? it.ur : c === 'ur-la' ? it.ul : c === 'hi' ? it.hi : it.en;
 
@@ -180,7 +180,7 @@ async function open(auto) {
       ${it.tafsir ? `<div class="dw-mean" dir="rtl" lang="ar"><b>${L('Tafsir al-Muyassar', 'التفسير الميسّر')}</b><p>${esc(it.tafsir)}</p></div>` : it.mean ? `<div class="dw-mean"><p dir="${it.meanDir}">${esc(it.mean)}</p>${it.fallback ? `<small class="muted">${L('(This saying is not yet in your language; shown in English.)', '(هذه الكلمة ليست بلغتك بعد، فهي بالإنجليزية.)')}</small>` : ''}</div>` : ''}
     </div>
     <div class="dw-foot">
-      <button type="button" class="dw-lang" id="dw-lang">${esc(langName(lang()))} ▾</button>
+      <button type="button" class="dw-lang" id="dw-lang"><bdi>${esc(langName(lang()))}</bdi> ▾</button>
       <span class="dw-acts"><button type="button" class="ghost small" id="dw-next">${L('Another', 'كلمة أخرى')}</button><button type="button" class="ghost small" id="dw-studio">${L('To Studio', 'إلى الاستوديو')}</button><button type="button" class="primary small" id="dw-share">${L('Share', 'مشاركة')}</button></span>
     </div>
     ${auto ? `<button type="button" class="link fine dw-off" id="dw-off">${L('Don’t show this when I open the app', 'لا تُظهرها عند فتح التطبيق')}</button>` : ''}`;

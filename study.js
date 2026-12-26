@@ -12,6 +12,7 @@ const today = () => iso(new Date());
 const addDays = (s, n) => { const d = new Date(s + 'T12:00'); d.setDate(d.getDate() + n); return iso(d); };
 const toast = (t, ms) => window.JundCal?.toast(t, ms);
 const F = () => window.JundFeatures;
+const AR = window.ZadLang === 'ar', L = (en, ar) => AR ? ar : en, N = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
 
 // one dialog for review sessions, quizzes and the exam planner
 const dlg = document.createElement('dialog');
@@ -61,12 +62,12 @@ async function review(onlyLesson) {
   if (onlyLesson && !queue.length) queue = (await allCards()).filter(c => c.lesson.id === onlyLesson);
   let done = 0;
   const next = () => {
-    if (!queue.length) { open('Revision', `<p style="font-size:1.1rem">✓ All done${done ? ` — ${done} cards reviewed` : ''}. See you on the next revision day.</p>`); home(); return; }
+    if (!queue.length) { open(L('Revision', 'المراجعة'), `<p style="font-size:1.1rem">${AR ? `✓ انتهيت${done ? `، راجعت ${N(done)} من البطاقات` : ''}. نلتقي في يوم المراجعة القادم.` : `✓ All done${done ? ` — ${done} cards reviewed` : ''}. See you on the next revision day.`}</p>`); home(); return; }
     const c = queue[0];
-    const b = open(`Revision · ${queue.length} left`, `<div class="flash" dir="auto"><small>${esc(c.lesson.subject?.name || '')} · ${esc(c.lesson.notes?.title || c.lesson.unit)}</small>
-      <div class="fq">${esc(c.q)}</div><div class="fa" id="fa" hidden>${esc(c.a)}</div></div>
-      <div class="row-gap" id="f-show"><button type="button" class="primary big" id="f-ans">Show answer</button></div>
-      <div class="row-gap f-grade" id="f-grade" hidden><button type="button" class="ghost" data-g="0">Again</button><button type="button" class="primary" data-g="1">Good</button><button type="button" class="ghost" data-g="2">Easy</button></div>`);
+    const b = open(L(`Revision · ${queue.length} left`, `المراجعة · بقي ${N(queue.length)}`), `<div class="flash"><small><bdi>${esc(c.lesson.subject?.name || '')}</bdi> · <bdi>${esc(c.lesson.notes?.title || c.lesson.unit)}</bdi></small>
+      <div class="fq"${J.dirA(c.q)}>${esc(c.q)}</div><div class="fa" id="fa"${J.dirA(c.a)} hidden>${esc(c.a)}</div></div>
+      <div class="row-gap" id="f-show"><button type="button" class="primary big" id="f-ans">${L('Show answer', 'أظهر الجواب')}</button></div>
+      <div class="row-gap f-grade" id="f-grade" hidden><button type="button" class="ghost" data-g="0">${L('Again', 'أعدها')}</button><button type="button" class="primary" data-g="1">${L('Good', 'عرفتها')}</button><button type="button" class="ghost" data-g="2">${L('Easy', 'سهلة')}</button></div>`);
     $('#f-ans').onclick = () => { $('#fa').hidden = false; $('#f-show').hidden = true; $('#f-grade').hidden = false; };
     $$('[data-g]', b).forEach(x => x.onclick = () => {
       const g = +x.dataset.g, s = srs(), cur = s[c.id] || { step: -1 };
@@ -81,16 +82,16 @@ async function review(onlyLesson) {
 function quiz(l) {
   const qs = l.quiz || []; let i = 0, score = 0;
   const show = () => {
-    if (i >= qs.length) { open('Quiz', `<p style="font-size:1.2rem"><b>${score} / ${qs.length}</b> correct.</p><p class="muted">${score === qs.length ? 'Excellent.' : 'Review the cards for the ones you missed.'}</p><div class="row-gap"><button type="button" class="primary" id="qz-again">Try again</button></div>`); $('#qz-again').onclick = () => quiz(l); return; }
+    if (i >= qs.length) { open(L('Quiz', 'اختبار قصير'), `<p style="font-size:1.2rem">${AR ? `<b>${N(score)} من ${N(qs.length)}</b> صحيحة.` : `<b>${score} / ${qs.length}</b> correct.`}</p><p class="muted">${score === qs.length ? L('Excellent.', 'ممتاز.') : L('Review the cards for the ones you missed.', 'راجع بطاقات ما فاتك.')}</p><div class="row-gap"><button type="button" class="primary" id="qz-again">${L('Try again', 'أعد الاختبار')}</button></div>`); $('#qz-again').onclick = () => quiz(l); return; }
     const q = qs[i];
-    const b = open(`Quiz · ${i + 1} of ${qs.length}`, `<div class="flash" dir="auto"><div class="fq">${esc(q.q)}</div></div>
-      <div class="qopts" dir="auto">${q.options.map((o, k) => `<button type="button" class="qopt" data-k="${k}">${esc(o)}</button>`).join('')}</div><div id="qz-why" class="muted" dir="auto"></div>`);
+    const b = open(L(`Quiz · ${i + 1} of ${qs.length}`, `اختبار قصير · ${N(i + 1)} من ${N(qs.length)}`), `<div class="flash"><div class="fq"${J.dirA(q.q)}>${esc(q.q)}</div></div>
+      <div class="qopts">${q.options.map((o, k) => `<button type="button" class="qopt" data-k="${k}"${J.dirA(o)}>${esc(o)}</button>`).join('')}</div><div id="qz-why" class="muted"></div>`);
     $$('.qopt', b).forEach(x => x.onclick = () => {
       const k = +x.dataset.k, ok = k === +q.answer;
       if (ok) score++;
       $$('.qopt', b).forEach(y => { y.disabled = true; if (+y.dataset.k === +q.answer) y.classList.add('right'); });
       if (!ok) x.classList.add('wrong');
-      $('#qz-why').innerHTML = `${ok ? '✓ Correct.' : '✗ Not quite.'} ${esc(q.why || '')}<div class="row-gap" style="margin-top:10px"><button type="button" class="primary" id="qz-next">Next</button></div>`;
+      $('#qz-why').innerHTML = `${ok ? L('✓ Correct.', '✓ صحيح.') : L('✗ Not quite.', '✗ ليس تمامًا.')}${q.why ? `<div${J.dirA(q.why)}>${esc(q.why)}</div>` : ''}<div class="row-gap" style="margin-top:10px"><button type="button" class="primary" id="qz-next">${L('Next', 'التالي')}</button></div>`;
       $('#qz-next').onclick = () => { i++; show(); };
     });
   };

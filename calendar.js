@@ -218,7 +218,7 @@ function renderAgenda() {
   // days off: shown on top; lessons on those days are hidden, and come back by themselves afterwards
   const offs = daysOff().filter(o => o.to >= t).sort((a, b) => a.from.localeCompare(b.from));
   const dm = s => J.dateText(parse(s), ar() ? 'ar-SA-u-ca-gregory' : 'en-GB', { day: 'numeric', month: 'short' });
-  html += offs.map(o => `<div class="ag-off">🌴 <span dir="auto"><b>${esc(o.label || L('Days off', 'إجازة'))}</b> · ${dm(o.from)}${o.to !== o.from ? ' – ' + dm(o.to) : ''}<small>${L('lessons hidden', 'الدروس مخفية')}</small></span><button type="button" class="link small" data-unoff="${esc(o.id)}">${L('End it', 'ألغِها')}</button></div>`).join('')
+  html += offs.map(o => `<div class="ag-off">🌴 <span><b><bdi>${esc(o.label || L('Days off', 'إجازة'))}</bdi></b> · ${dm(o.from)}${o.to !== o.from ? ' – ' + dm(o.to) : ''}<small>${L('lessons hidden', 'الدروس مخفية')}</small></span><button type="button" class="link small" data-unoff="${esc(o.id)}">${L('End it', 'ألغِها')}</button></div>`).join('')
     + `<button type="button" class="link small ag-addoff" id="ag-addoff">🌴 ${L('Add days off (holiday)', 'أضف إجازة')}</button>`;
   for (let i = 0; i < agDays; i++) {
     const d = addDays(agFrom, i), items = on(d);
@@ -229,7 +229,7 @@ function renderAgenda() {
     // the folded line says what is inside: lessons, and (so no task is ever missed) tasks, exams and meetings by name
     const nLes = items.filter(e => e.type === 'class').length, other = items.filter(e => e.type !== 'class');
     const sum = [nLes ? L(`${nLes} ${nLes === 1 ? 'lesson' : 'lessons'}`, `${ar2(nLes)} ${nLes === 1 ? 'درس' : nLes === 2 ? 'درسان' : nLes <= 10 ? 'دروس' : 'درسًا'}`) + (items[0].time ? ' · ' + L('from ', 'من ') + clock(items.find(e => e.time)?.time) : '') : '',
-      other.length ? other.slice(0, 2).map(e => (e.done ? '✓ ' : '') + e.title.slice(0, 28)).join(L(', ', '، ')) + (other.length > 2 ? L(` +${other.length - 2}`, ` +${ar2(other.length - 2)}`) : '') : ''].filter(Boolean).join(' · ');
+      other.length ? other.slice(0, 2).map(e => (e.done ? '✓ ' : '') + (e.title.length > 30 ? e.title.slice(0, 28).trimEnd() + '…' : e.title)).map(J.bidi).join(L(', ', '، ')) + (other.length > 2 ? L(` +${other.length - 2}`, ` +${ar2(other.length - 2)}`) : '') : ''].filter(Boolean).join(' · ');
     html += `<details class="ag-day ${d === t ? 'is-today' : ''}" data-day="${d}" ${open ? 'open' : ''}><summary><h3 role="heading" aria-level="2"><b>${whenL(d)}</b><span class="ag-hj">${d === t || d === addDays(t, 1) ? dayName(d) + ' · ' : ''}${esc(hj)}</span>${sum ? `<span class="ag-sum">${esc(sum)}</span>` : ''}</h3></summary>
       ${items.length ? items.map(e => row2(e, d)).join('') : `<div class="ag-free">${L('Nothing planned.', 'لا شيء مخطط.')} <button type="button" class="link" data-add="${d}">${L('Add something', 'أضف شيئًا')}</button></div>`}</details>`;
   }
@@ -318,7 +318,7 @@ function renderTimetable() {
     <div class="tt-all"><span class="tt-g">${L('Due', 'تسليم')}</span>${allDay.map((l, i) => `<div class="tt-ac">${l.map(e => `<button type="button" class="tt-chip ${isDone(e, days[i]) ? 'done' : ''}" data-ev="${e.id}" data-d="${days[i]}" style="--c:${colorOf(e.type)}" dir="auto">${esc(e.title)}</button>`).join('')}</div>`).join('')}</div>
     <div class="tt-body" style="height:${px(to)}px"><div class="tt-hours">${hours.map(m => `<span style="top:${px(m)}px">${clock(pad(m / 60) + ':00').replace(':00', '')}</span>`).join('')}</div>
       ${days.map((d, i) => `<div class="tt-col ${d === t ? 'today' : ''}">${hours.map(m => `<i class="tt-line" style="top:${px(m)}px"></i>`).join('')}
-        ${timed[i].map(e => { const s = mins(e), len = Number(e.mins) || 60; return `<button type="button" class="tt-ev ${isDone(e, d) ? 'done' : ''}" data-ev="${e.id}" data-d="${d}" style="top:${px(s)}px;height:${Math.max(22, len / 60 * H - 2)}px;--c:${colorOf(e.type)}" dir="auto"><b>${esc(e.title)}</b><small>${clock(e.time)}</small></button>`; }).join('')}
+        ${timed[i].map(e => { const s = mins(e), len = Number(e.mins) || 60; return `<button type="button" class="tt-ev ${isDone(e, d) ? 'done' : ''}" data-ev="${e.id}" data-d="${d}" style="top:${px(s)}px;height:${Math.max(22, len / 60 * H - 2)}px;--c:${colorOf(e.type)}" dir="auto"><b>${esc(e.title)}</b><small><bdi>${clock(e.time)}</bdi></small></button>`; }).join('')}
         ${d === t && nowM >= from && nowM <= to ? `<i class="tt-now" style="top:${px(nowM)}px"></i>` : ''}</div>`).join('')}</div>`;
   $$('[data-ev]', $('#cal-grid')).forEach(x => x.onclick = () => { const e = events.find(y => y.id === x.dataset.ev); if (e && !e.ext) openDialog(e, x.dataset.d); });
   $$('[data-tday]', $('#cal-grid')).forEach(x => x.onclick = () => { agFrom = x.dataset.tday; mode = 'agenda'; store.set('calMode2', mode); render(); });
@@ -421,7 +421,7 @@ function toast(t, ms = 3200, act = null) {
   const intro = document.getElementById('intro'); if (intro && !intro.classList.contains('out')) { addEventListener('mustatar-open', () => setTimeout(() => toast(t, ms, act), 1500), { once: true }); return; }
   const el = $('#toast'); if (!el) return;
   const s = String(t || '').trim(), kind = /^✓/.test(s) ? 'ok' : /^✗|^⚠/.test(s) ? 'bad' : 'info';
-  el.dataset.kind = kind; el.setAttribute('dir', 'auto');
+  el.dataset.kind = kind; el.setAttribute('dir', J.dirOf(s.replace(/\u2068[^\u2069]*\u2069/g, ' ')) || 'auto');
   el.innerHTML = `<i class="tst-dot" aria-hidden="true"></i><span class="tst-t"></span>`;
   el.querySelector('.tst-t').textContent = s.replace(/^[✓✗⚠]\uFE0F?\s*/, '');
   if (act?.label) { const b = document.createElement('button'); b.type = 'button'; b.className = 'tst-act'; b.textContent = act.label; b.onclick = e => { e.stopPropagation(); hide(); act.fn?.(); }; el.appendChild(b); }

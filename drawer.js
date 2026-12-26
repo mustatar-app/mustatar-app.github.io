@@ -111,8 +111,9 @@ function paintChats() {
 // on a computer (a wide screen) the menu stays open at the side, like the Claude desktop app
 const wide = matchMedia('(min-width: 1100px)');
 const docked = () => wide.matches && !document.body.classList.contains('no-dock');
-function open() { if (!el) return; fill(); el.hidden = false; requestAnimationFrame(() => el.classList.add('in')); if (!docked()) document.body.classList.add('vx-open'); }
-function close() { if (!el) return; if (docked()) { fill(); return; } el.classList.remove('in'); document.body.classList.remove('vx-open'); setTimeout(() => { el.hidden = true; }, 200); }
+let shut = 0;
+function open() { if (!el) return; clearTimeout(shut); fill(); el.hidden = false; requestAnimationFrame(() => el.classList.add('in')); if (!docked()) document.body.classList.add('vx-open'); }
+function close() { if (!el) return; if (docked()) { fill(); return; } el.classList.remove('in'); document.body.classList.remove('vx-open'); clearTimeout(shut); shut = setTimeout(() => { el.hidden = true; }, 200); }
 function dock() {
   document.body.classList.toggle('dr-docked', docked());
   if (docked()) { open(); document.body.classList.remove('vx-open'); } else if (el && !el.hidden && el.classList.contains('in') && !document.body.classList.contains('vx-open')) { el.classList.remove('in'); el.hidden = true; }

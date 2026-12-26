@@ -41,8 +41,8 @@ async function items() {
   const out = [];
   for (const n of await (window.JundKeep?.all?.() || [])) {
     if (n.trashed || n.archived) continue;
-    const tx = clean([n.text, ...(n.items || []).filter(i => !i.done).map(i => i.t)].filter(Boolean).join(' · '));
-    out.push({ k: n.items ? 'list' : 'note', id: n.id, at: n.updated || n.created || 0, color: n.color, pin: !!n.pinned, title: clean(n.title) || tx.slice(0, 80) || L('Photo', 'صورة'), tag: (n.labels || [])[0] || '', pre: n.title ? tx : '', all: window.JundKeep.plain(n) + ' ' + (n.labels || []).join(' ') });
+    const its = (n.items || []).filter(i => !i.done).map(i => i.t), tx = clean([n.text, ...its].filter(Boolean).join(' · ')), px = its.length > 1 ? its.slice(0, 8).map(x => J.bidi(clean(x))).join(' · ') : tx;
+    out.push({ k: n.items ? 'list' : 'note', id: n.id, at: n.updated || n.created || 0, color: n.color, pin: !!n.pinned, title: clean(n.title) || tx.slice(0, 80) || L('Photo', 'صورة'), tag: (n.labels || [])[0] || '', pre: n.title ? px : '', all: window.JundKeep.plain(n) + ' ' + (n.labels || []).join(' ') });
   }
   const ls = await J.allLessons(), made = new Set(ls.map(l => l.id));
   for (const l of ls) {

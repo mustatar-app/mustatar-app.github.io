@@ -4,6 +4,10 @@ Newest first. One line each: date, what, why.
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-26 | Every line faces its own way (`dirOf` in `app.js`, asked by every page): paragraphs, headings, quotations, items and cells of an answer, the lines of a lesson, flashcards, quizzes, reports, the shared note; the person's titles inside the app's sentences are kept apart (`bidi`) | His picture of 26 December, 09:57: an answer in two languages had its Arabic laid out as English. The checker found the same on 28 pages |
+| 2026-12-26 | Only words can be selected; buttons, tabs, labels and hints cannot, and nothing of the app can be dragged out | "Select all" in his picture took the writing box and the tabs, and the tab "Me" came off under his finger |
+| 2026-12-26 | The bars at the top and the foot take the colour the sky really has at that hour (`--sky-now`) and hide the words that pass under them | Words showed through under ☰, the search and the writing box |
+| 2026-12-26 | The Mushaf's open tanween is put into standard signs wherever a verse is read from `data/quran.json` (`mushafMarks`), and in answers and lessons saved before (`oldMarks`); verses in an answer are in the letters of the Mushaf | Only the Mushaf page and the word of the day did it; elsewhere about 6,600 signs came out as other signs, or as boxes |
 | 2026-12-24 | The verse on the welcome page waits until the opening's name has gone | For a new person the name stood over the verse for more than a second |
 | 2026-12-24 | Speed, second part (the owner, 17:29: "I want you to increase the speed of the app"). The whole opening film plays once a day; opened again that day, the app is there as soon as it is ready | The film held the screen 2.5 s at every opening, while the app is ready in well under a second |
 | 2026-12-24 | The opening's look is inside `index.html`, `style.css` is asked for after it, and a new person's welcome (`welcome.js`, right after `app.js`) is shown before the rest of the app has arrived | On a slow phone and network: first picture 1.1 → 0.4 s, welcome 4.4 → 3.4 s |

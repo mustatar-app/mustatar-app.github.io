@@ -93,7 +93,7 @@ function nudge() {
     const k = e.id + '|' + day; if (seen[k]) continue;
     seen[k] = 1;
     const tip = needsPlan(e) && !planned(e) ? L(' — plan study time in Reminders', ' — خطّط المذاكرة من «التذكيرات»') : '';
-    C()?.toast(`${kind(e)} ${due}: ${e.title}${tip}`, 7000);
+    C()?.toast(`${kind(e)} ${due}: ${J.bidi(e.title)}${tip}`, 7000);
     break;   // one at a time
   }
   for (const k of Object.keys(seen)) if (!k.endsWith(day) && !k.endsWith(isoD(new Date(Date.now() - 864e5)))) delete seen[k];

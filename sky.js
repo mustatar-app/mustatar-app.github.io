@@ -178,6 +178,11 @@ let st_ = null; const safeTop = () => st_ ??= parseFloat(getComputedStyle(docume
 /* who stands there: the man in the thobe and the shawl, the one of Inetaf in his winter coat, a plain thobe, or nobody */
 const PEOPLE = { shawl: ['Thobe and shawl', 'ثوب ورداء'], coat: ['Winter coat', 'معطف شتوي'], thobe: ['Thobe', 'ثوب'] };
 const who = () => { const w = store.get('skyWho', 'shawl'); return PEOPLE[w] ? w : 'shawl'; }, someone = () => store.get('skyMe', true) !== false; let seen = who();
+// the page is told the colour of the sky at this hour: --sky-now is what is really seen (the same mix as in the drawing), so the bars at the top and the foot melt into it
+function tellColour(id) {
+  const c = isLight() ? W[id].light : W[id].deep, rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), [a, b, d] = [c.base, c.tint, c.tint2].map(rgb);
+  root.style.setProperty('--sky-base', W[id].deep.base); root.style.setProperty('--sky-now', `rgb(${a.map((x, i) => Math.round(x * .55 + b[i] * .3 + d[i] * .15)).join(' ')})`);
+}
 function sync(slowly = false) {
   const yes = on(); root.toggleAttribute('data-sky', yes && !dead);
   if (!yes) { stop(); N?.stop(); cv?.remove(); cv = null; dead = false; shown = 0; delete root.dataset.hero; $('#sky-win')?.remove(); Snd.off(); return; }
@@ -185,7 +190,7 @@ function sync(slowly = false) {
   turned = null; const id = now(), t = target(id); if (!cur) { cur = t; to = t; from = t; tt = 1; aim(); view = { ...goal }; umb = t.rain > .2 ? 1 : 0; }
   else if (wId !== id || to.light !== t.light || Math.abs(to.el - t.el) > 1.5) { from = cur; to = t; tt = 0; nextFlash = 0; }
   else if (tt >= 1 && chosen() === 'auto') cur = to = t;   // the minutes pass: the sun has moved a little
-  if (wId !== id) { wId = id; Snd.follow(); } root.style.setProperty('--sky-base', W[id].deep.base);
+  if (wId !== id) { wId = id; Snd.follow(); } tellColour(id);
   hero(); aim(slowly); go();
 }
 
@@ -391,5 +396,5 @@ window.JundSky = { W, IDS, now, chosen, on, wantsNight, byPrayer, sync, choose, 
   look: () => ({ id: wId, view: { ...view }, dead, ready: !!N?.ready, el: cur?.el, w: cv?.width, h: cv?.height, cam: [...cam.now] }) };
 arrive();
 // the colours at once; the drawing itself one moment after the first picture of the app is on the glass, so that it never waits for the scenery
-if (testing || !on()) sync(); else { root.setAttribute('data-sky', ''); root.style.setProperty('--sky-base', W[now()].deep.base); requestAnimationFrame(() => setTimeout(sync, 0)); }
+if (testing || !on()) sync(); else { root.setAttribute('data-sky', ''); tellColour(now()); requestAnimationFrame(() => setTimeout(sync, 0)); }
 })();

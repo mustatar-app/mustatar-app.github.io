@@ -84,14 +84,14 @@ function paint() {
   const nudge = coachLine(list);
   const head = view === 'week' ? L('Last 7 days', 'آخر ٧ أيام') : parse(month + '-01').toLocaleDateString(loc(), { month: 'long', year: 'numeric' });
   s.innerHTML = `<div class="row-between"><h1 class="screen-title">${L('Habit tracker', 'متابعة العادات')}</h1><span class="hb-topbtns"><button type="button" class="ghost small" id="hb-goals">🎯 ${L('Goals', 'الأهداف')}</button><button type="button" class="primary" id="hb-add">+ ${L('Habit', 'عادة')}</button></span></div>
-    ${nudge ? `<div class="hb-nudge">💡 <span dir="auto">${nudge}</span></div>` : ''}
+    ${nudge ? `<div class="hb-nudge">💡 <span>${nudge}</span></div>` : ''}
     <div class="seg hb-views"><button type="button" data-v="week" class="${view === 'week' ? 'on' : ''}">${L('Week', 'الأسبوع')}</button><button type="button" data-v="month" class="${view === 'month' ? 'on' : ''}">${L('Month', 'الشهر')}</button></div>
     <div class="hb-nav">${view === 'month' ? `<button type="button" class="icon-btn" data-mo="-1" aria-label="${L('Previous month', 'الشهر السابق')}">‹</button>` : ''}<b>${head}</b>${view === 'month' ? `<button type="button" class="icon-btn" data-mo="1" aria-label="${L('Next month', 'الشهر التالي')}">›</button>` : ''}</div>
     ${list.length ? `
     <div class="card hb-card"><div class="hb-scroll"><table class="hb-grid hb-${view === 'week' ? 'w' : 'm'}">
       <thead><tr><th class="hb-name-h">${L('Habit', 'العادة')}</th>${days.map(d => `<th class="${d === t ? 'today' : ''}${d > t ? ' fut' : ''}"><small>${parse(d).toLocaleDateString(loc(), { weekday: 'narrow' })}</small><b>${parse(d).getDate()}</b></th>`).join('')}${view === 'month' ? '<th class="hb-pc-h">%</th>' : ''}</tr></thead>
       <tbody>${list.map((h, i) => { const c = colorOf(h, i), r = rate(h, live);
-        return `<tr><th class="hb-name" style="--c:${c}"><button type="button" class="hb-edit" data-edit="${esc(h.id)}">${ring(r, c)}<span dir="auto"><b>${esc(h.name)}</b>${h.target || h.reminder ? `<small>${esc([h.target, h.reminder ? '⏰ ' + h.reminder : ''].filter(Boolean).join(' · '))}</small>` : ''}</span></button></th>
+        return `<tr><th class="hb-name" style="--c:${c}"><button type="button" class="hb-edit" data-edit="${esc(h.id)}">${ring(r, c)}<span dir="auto"><b>${esc(h.name)}</b>${h.target || h.reminder ? `<small>${[h.target, h.reminder ? '⏰ ' + h.reminder : ''].filter(Boolean).map(x => `<bdi>${esc(x)}</bdi>`).join(' · ')}</small>` : ''}</span></button></th>
           ${days.map(d => { const st = state(h, d), off = d > t || d < since(h);
             return `<td><button type="button" class="hb-c ${st}${d === t ? ' today' : ''}" data-h="${esc(h.id)}" data-d="${d}" ${off ? 'disabled' : ''} style="--c:${c}" aria-label="${esc(h.name)} ${d}">${st === 'done' ? '✓' : st === 'miss' ? '✕' : ''}</button></td>`; }).join('')}
           ${view === 'month' ? `<td class="hb-pc">${Math.round(r * 100)}%</td>` : ''}</tr>`; }).join('')}</tbody>
@@ -163,12 +163,12 @@ function coachLine(list) {
   if (!list.length) return '';
   const t = today(), wk = [...Array(7)].map((_, i) => addDays(t, i - 6)), y = addDays(t, -1);
   const missed3 = list.find(h => since(h) <= addDays(t, -3) && [1, 2, 3].every(n => !h.days?.[addDays(t, -n)]));
-  if (missed3) return L(`“${esc(missed3.name)}” has slipped 3 days. Make it smaller today — even 2 minutes keeps the chain alive.`, `«${esc(missed3.name)}» فاتتك ٣ أيام. صغّرها اليوم — ولو دقيقتين تُبقي السلسلة حيّة.`);
+  if (missed3) return L(`“<bdi>${esc(missed3.name)}</bdi>” has slipped 3 days. Make it smaller today — even 2 minutes keeps the chain alive.`, `«<bdi>${esc(missed3.name)}</bdi>» فاتتك ٣ أيام. صغّرها اليوم — ولو دقيقتين تُبقي السلسلة حيّة.`);
   const best = list.map(h => ({ h, r: rate(h, wk) })).sort((a, b) => b.r - a.r)[0];
   const left = list.filter(h => !h.days?.[t] && since(h) <= t);
   const hour = new Date().getHours();
-  if (left.length && hour >= 18) return L(`${left.length} left for today: ${left.slice(0, 3).map(h => esc(h.name)).join(', ')}. One now, before the day closes.`, `بقي ${left.length} لليوم: ${left.slice(0, 3).map(h => esc(h.name)).join('، ')}. واحدة الآن قبل أن ينتهي اليوم.`);
-  if (best?.r >= .85) return L(`“${esc(best.h.name)}” is your strongest habit this week (${Math.round(best.r * 100)}%). Tie a weaker habit right after it.`, `«${esc(best.h.name)}» أقوى عاداتك هذا الأسبوع (${Math.round(best.r * 100)}٪). اربط بها عادة أضعف بعدها مباشرة.`);
+  if (left.length && hour >= 18) return L(`${left.length} left for today: ${left.slice(0, 3).map(h => `<bdi>${esc(h.name)}</bdi>`).join(', ')}. One now, before the day closes.`, `بقي ${left.length} لليوم: ${left.slice(0, 3).map(h => `<bdi>${esc(h.name)}</bdi>`).join('، ')}. واحدة الآن قبل أن ينتهي اليوم.`);
+  if (best?.r >= .85) return L(`“<bdi>${esc(best.h.name)}</bdi>” is your strongest habit this week (${Math.round(best.r * 100)}%). Tie a weaker habit right after it.`, `«<bdi>${esc(best.h.name)}</bdi>» أقوى عاداتك هذا الأسبوع (${Math.round(best.r * 100)}٪). اربط بها عادة أضعف بعدها مباشرة.`);
   if (list.every(h => !h.days?.[y]) && since(list[0]) <= y) return L('Yesterday had no ticks. Start today with the easiest habit.', 'لم تُسجَّل عادة أمس. ابدأ اليوم بأسهل عادة.');
   return '';
 }
@@ -254,7 +254,7 @@ function paintCoach() {
       ${(c.missing || []).length ? `<div class="hc-h">${L('What you are missing', 'ما الذي ينقصك')}</div><ul class="hc-list">${li(c.missing)}</ul>` : ''}
       ${(c.next || []).length ? `<div class="hc-h">${L('Your next steps this week', 'خطواتك هذا الأسبوع')}</div><ol class="hc-list">${li(c.next)}</ol>
         <button type="button" class="ghost small" id="hc-tasks">${L('Add these steps to my tasks', 'أضف هذه الخطوات إلى مهامي')}</button>` : ''}
-      ${(c.habits || []).length ? `<div class="hc-h">${L('Habits the coach suggests', 'عادات يقترحها المدرّب')}</div>${c.habits.map((h, i) => `<div class="hc-hab"><span dir="auto"><b>${esc(h.name)}</b>${h.target ? ` · ${esc(h.target)}` : ''}<small>${esc(h.why || '')}</small></span><button type="button" class="ghost small" data-sug="${i}">+ ${L('Add', 'أضف')}</button></div>`).join('')}` : ''}
+      ${(c.habits || []).length ? `<div class="hc-h">${L('Habits the coach suggests', 'عادات يقترحها المدرّب')}</div>${c.habits.map((h, i) => `<div class="hc-hab"><span dir="auto"><b>${esc(h.name)}</b>${h.target ? ` · <bdi>${esc(h.target)}</bdi>` : ''}<small>${esc(h.why || '')}</small></span><button type="button" class="ghost small" data-sug="${i}">+ ${L('Add', 'أضف')}</button></div>`).join('')}` : ''}
     </div>` : ''}`;
   const g = $('#hc-goals', box); g.onchange = () => store.set('coachGoals', g.value.trim());
   $('#hc-go', box).onclick = () => { store.set('coachGoals', g.value.trim()); analyse(); };
@@ -280,7 +280,7 @@ function paintToday(box) {
       <span class="tl-nxt" dir="auto">${open ? '' : nextUp ? esc(nextUp.name) : L('All done ✓', 'أنجزتها كلها ✓')}</span>
       <svg class="tl-chev" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
     <div class="hb-body"${open ? '' : ' hidden'}><div class="hb-chips">${list.map((h, i) => `<button type="button" class="hb-chip ${h.days?.[t] ? 'on' : ''}" data-h="${esc(h.id)}" style="--c:${colorOf(h, i)}" dir="auto"><i>${h.days?.[t] ? '✓' : ''}</i>${esc(h.name)}</button>`).join('')}</div>
-    ${nudge ? `<p class="hb-tnudge" dir="auto">💡 ${nudge}</p>` : ''}
+    ${nudge ? `<p class="hb-tnudge">💡 ${nudge}</p>` : ''}
     ${c && !c.seen ? `<button type="button" class="hb-tcoach" id="hb-tcoach">🧭 <span dir="auto"><b>${L('Your coach studied your week', 'مدرّبك درس أسبوعك')}</b><small>${esc(String(c.summary || '').slice(0, 140))}</small></span></button>` : ''}
     <button type="button" class="link small" id="hb-open">${L('Open the tracker', 'افتح متابعة العادات')} ›</button></div></div>`;
   $$('[data-h]', box).forEach(b => b.onclick = () => { const l = all(), h = l.find(x => x.id === b.dataset.h); h.days ||= {}; h.miss ||= {}; if (h.days[t]) delete h.days[t]; else { h.days[t] = true; delete h.miss[t]; } save(l); });

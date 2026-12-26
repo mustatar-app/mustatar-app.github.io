@@ -9,7 +9,7 @@
 const arN = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
 const latin = s => String(s).replace(/[٠-٩]/g, d => d.charCodeAt(0) - 0x660).replace(/[۰-۹]/g, d => d.charCodeAt(0) - 0x6F0);
 // letters only, one spelling: no vowels, one alef, haa for taa marbuta
-const plain = s => String(s).normalize('NFC').replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u0640\u200b-\u200f]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي').replace(/ء/g, '');
+const plain = s => String(s).normalize('NFC').replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u08F0-\u08F2\u0640\u200b-\u200f]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي').replace(/ء/g, '');
 // for matching the Mushaf's own spelling with ordinary spelling: the letters that never differ
 const bones = s => plain(s).replace(/[^\u0621-\u064A]/g, '').replace(/[اويى]/g, '');
 const KIN = [[/^(?:م?داوم|ادوم|دوام|دام|يدوم|دائم|دايم)/, 'داوم'], [/^(?:غضب|يغضب|تغضب|غضبان)/, 'غضب'], [/^(?:غيب|يغتب|اغتاب|اغتب)/, 'غيب'], [/^(?:صبر|صابر|اصبر|يصبر)/, 'صبر'], [/^(?:توكل|متوكل|يتوكل)/, 'توكل'], [/^(?:تواضع|متواضع|يتواضع)/, 'تواضع'], [/^(?:استغفر|استغفار|مستغفر|يستغفر)/, 'استغفر'], [/^(?:خشوع|خاشع|يخشع|تخشع)/, 'خشع']];
@@ -23,7 +23,7 @@ function load() {
   return loading ||= Promise.all([fetch('data/hadith.json').then(r => r.json()), fetch('data/quran.json').then(r => r.json()), fetch('data/hadith-en.json').then(r => r.json()).catch(() => ({}))]).then(([h, q, en]) => {
     EN_ = en;
     H = h.map(([n, text, src]) => ({ n, text, src, st: new Set(stems(text)), b: bones(text), len: text.length }));
-    Q = q.map(([name, v], i) => ({ s: i + 1, name, v, b: v.map(bones) }));
+    Q = q.map(([name, vs], i) => { const v = vs.map(x => window.JN?.mushafMarks?.(x) ?? x); return { s: i + 1, name, v, b: v.map(bones) }; });
   }).catch(e => { loading = null; throw e; });
 }
 const verse = (s, a) => { const su = Q?.[s - 1], t = su?.v[a - 1]; return t ? { s: +s, a: +a, name: su.name, text: t } : null; };
@@ -54,7 +54,7 @@ function findSayings(words, k = 2) {
 let allQ, allH;
 function runs(text, min = 4) {
   allQ ||= Q.map(su => su.b.join('')); allH ||= H.map(h => h.b).join('|');
-  const w = [...String(text).matchAll(/[\u0621-\u065F\u0670\u0671\u06D6-\u06ED\u0640]+/g)].map(m => ({ at: m.index, end: m.index + m[0].length, b: bones(m[0]) })), out = [];
+  const w = [...String(text).matchAll(/[\u0621-\u065F\u0670\u0671\u06D6-\u06ED\u08F0-\u08F2\u0640]+/g)].map(m => ({ at: m.index, end: m.index + m[0].length, b: bones(m[0]) })), out = [];
   for (let i = 0; i + min <= w.length; i++) {
     const take = j => w.slice(i, j).map(x => x.b).join(''); let j = i + min, b = take(j); while (b.length < 9 && j < w.length) b = take(++j); if (b.length < 9) break;
     // every surah that has these words: the one that carries them furthest
@@ -143,7 +143,7 @@ async function meaning(s, a, lang) {
 // what the AI copied out again just after a text (in plain letters), or said again in English: gone
 function again(after, src, lang, en = '') {
   let end = 0, all = '', n = 0;
-  for (const m of after.matchAll(/([\u0621-\u065F\u0670\u0671\u06D6-\u06ED\u0640]+)([^\u0621-\u065F\u0670\u0671A-Za-z\n]*)/g)) { if (m.index !== end && !/^[^\p{L}\n]*$/u.test(after.slice(end, m.index))) break; const x = all + bones(m[1]); if (!src.includes(x)) break; all = x; n++; end = m.index + m[0].length; }
+  for (const m of after.matchAll(/([\u0621-\u065F\u0670\u0671\u06D6-\u06ED\u08F0-\u08F2\u0640]+)([^\u0621-\u065F\u0670\u0671A-Za-z\n]*)/g)) { if (m.index !== end && !/^[^\p{L}\n]*$/u.test(after.slice(end, m.index))) break; const x = all + bones(m[1]); if (!src.includes(x)) break; all = x; n++; end = m.index + m[0].length; }
   const rest = after.slice(end), whole = !rest || /[.؟!\n]\s*$/.test(after.slice(0, end)) || rest[0] === '\n';
   if (n && !DHIKR.has(all) && (lang === 'ar' ? n > 4 && (whole || n > 7) : !/[:：]\s*$/.test(after.slice(0, end)) || n > 4)) after = rest.replace(/^[\s«»"“”،,.:؛;)\]-]+/, '');
   const w = s => s.toLowerCase().replace(/[^a-z' ]/g, ' ').split(/\s+/).filter(x => x.length > 3), has = new Set(w(en));

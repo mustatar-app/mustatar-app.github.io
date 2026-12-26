@@ -33,7 +33,8 @@ async function load() {
   index = data.map(([name, verses], si) => {
     let s = ''; const starts = []; const parts = [];
     let text = ''; const ayahAt = [];
-    verses.forEach((v, vi) => {
+    verses.forEach((v0, vi) => {
+      const v = window.JN?.mushafMarks?.(v0) ?? v0;
       const sk = skeleton(v, true);
       starts.push(s.length);
       parts.push({ sk, text: v });

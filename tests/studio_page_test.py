@@ -83,10 +83,10 @@ async def main():
                     if not i:
                         await write(pg, "ABOVE"); m = await pg.evaluate(mid); await touch(pg, ("down", 1, *m), ("move", 1, m[0], m[1] - .1), ("move", 1, .5, .15), ("up", 1, .5, .15))
                     async with pg.expect_download(timeout=60000) as d: await pg.click("#st-export")
-                    out = f"{T}/out{i}"; await (await d.value).save_as(out); ff("-ss", "1", "-i", out, "-frames:v", "1", f"{out}.png")
-                    from PIL import Image
-                    im = Image.open(f"{out}.png").convert("RGB"); W, H = im.size; band = im.crop((0, int(H * .1), W, int(H * .2))); lit = sum(1 for q in band.resize((W, band.height)).tobytes()[::3] if q > 180)
-                    ok((W, H) == (720, 1280) and max(im.getpixel((W // 2, 20))) < 30 and im.getpixel((8, H // 2))[1] > 150 and im.getpixel((W - 8, H // 2))[0] > 150 and lit > 400, f"saved video {i + 1}: the whole page, all of the video, the words on the black", [im.size, lit])
+                    out = f"{T}/out{i}"; await (await d.value).save_as(out); W, H = map(int, re.search(r", (\d+)x(\d+)", subprocess.run(["ffmpeg", "-i", out], capture_output=True, text=True).stderr).groups())
+                    raw = subprocess.run(["ffmpeg", "-v", "error", "-ss", "1", "-i", out, "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], check=True, capture_output=True).stdout; at = lambda x, y: raw[(y * W + x) * 3:(y * W + x) * 3 + 3]
+                    lit = sum(1 for y in range(H // 10, H // 5) for x in range(W) if min(at(x, y)) > 180)
+                    ok((W, H) == (720, 1280) and max(at(W // 2, 20)) < 30 and at(8, H // 2)[1] > 150 and at(W - 8, H // 2)[0] > 150 and lit > 400, f"saved video {i + 1}: the whole page, all of the video, the words on the black", [W, H, lit])
                     r = subprocess.run(["ffmpeg", "-i", out, "-af", "volumedetect", "-vn", "-f", "null", "-"], capture_output=True, text=True).stderr; vol = re.search(r"max_volume: (-?[\d.]+|-inf)", r); ok(bool(vol) and vol.group(1) != "-inf" and float(vol.group(1)) > -40, f"saved video {i + 1} has its sound", vol and vol.group(0))
             ok(not errs, f"{lang}: no page errors", errs[:3]); await c.close()
         await b.close()

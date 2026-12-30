@@ -122,15 +122,20 @@ export class UserSpace extends DurableObject {
   get keepFor() { return Number(this.env.JOB_KEEP_MS) || 3 * 86400_000; }
   jobPurge() {
     const now = Date.now(), k = this.keepFor;
-    for (const r of this.sql.exec("SELECT id FROM jobs WHERE (state IN ('done', 'error') AND finished < ?) OR (state = 'upload' AND created < ?) OR created < ?", now - k, now - k * 2 / 3, now - k * 2).toArray()) this.jobDelete(r.id);
+    for (const r of this.sql.exec("SELECT id FROM jobs WHERE (state IN ('done', 'error') AND finished < ?) OR ((state = 'upload' OR err = 'sending') AND created < ?) OR created < ?", now - k, now - k * 2 / 3, now - k * 2).toArray()) this.jobDelete(r.id);
   }
-  jobPiece(id, { idx, part, parts, mime, s, e }, bytes) {
+  async jobPiece(id, { idx, part, parts, mime, s, e }, bytes) {
     const j = this.sql.exec('SELECT state, n FROM jobs WHERE id = ?', id).toArray()[0];
     if (!j) return { ok: false, error: 'no job' };
     if (!(idx >= 0 && idx < j.n && part >= 0 && part < parts && parts <= 40)) return { ok: false, error: 'bad piece' };
     if (this.sql.exec('SELECT 1 FROM jtext WHERE job = ? AND idx = ?', id, idx).toArray().length) return { ok: true, had: true };   // heard already
     this.sql.exec(`INSERT INTO jpieces (job, idx, part, parts, mime, s, e, bytes) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(job, idx, part) DO UPDATE SET bytes = excluded.bytes, parts = excluded.parts, mime = excluded.mime`, id, idx, part, parts, mime, s, e, bytes);
+    // the hearing has begun already and was waiting for this piece: it goes on at once
+    if (j.state === 'run') {
+      this.sql.exec("UPDATE jobs SET wait = 0, err = '' WHERE id = ? AND err = 'sending'", id);
+      const at = await this.ctx.storage.getAlarm(); if (!at || at > Date.now() + 1500) if (!this.sql.exec('SELECT 1 FROM jobs WHERE id = ? AND wait > ?', id, Date.now()).toArray().length) await this.ctx.storage.setAlarm(Date.now() + 400);
+    }
     return { ok: true };
   }
   // which pieces the server already has (whole), so an interrupted upload carries on instead of starting again
@@ -159,6 +164,11 @@ export class UserSpace extends DurableObject {
   jobDelete(id) { this.sql.exec('DELETE FROM jpieces WHERE job = ?', id); this.sql.exec('DELETE FROM jtext WHERE job = ?', id); this.sql.exec('DELETE FROM jobs WHERE id = ?', id); return { ok: true }; }
   // the work itself: a few pieces at each wake-up (the batch size can be turned down without changing anything else)
   async alarm() {
+    // a piece that arrives while others are being heard also wakes this up: never two at the same time, or a piece is heard twice
+    if (this.hearing) return this.ctx.storage.setAlarm(Date.now() + 1500);
+    this.hearing = true; try { return await this.hearSome(); } finally { this.hearing = false; }
+  }
+  async hearSome() {
     this.jobPurge();
     const t0 = Date.now(), batch = Math.max(1, Math.min(20, Number(this.env.JOB_BATCH) || 6));
     // the oldest job that is not waiting in line; one that waits (a YouTube video until tomorrow) does not hold the others up
@@ -170,10 +180,10 @@ export class UserSpace extends DurableObject {
     // takes about 20 pieces a minute from the whole app, and what is over goes to Cloudflare, whose units everyone shares
     let heard = 0;
     while (heard < batch && Date.now() - t0 < 25_000) {
-      const next = this.sql.exec('SELECT idx, parts, mime, s, e FROM jpieces WHERE job = ? AND idx NOT IN (SELECT idx FROM jtext WHERE job = ?) GROUP BY idx ORDER BY idx LIMIT ?', j.id, j.id, Math.min(j.done + heard < 18 ? AT_ONCE : 1, batch - heard)).toArray(), go = [];
+      const next = this.sql.exec('SELECT idx, parts, mime, s, e FROM jpieces WHERE job = ? AND idx NOT IN (SELECT idx FROM jtext WHERE job = ?) GROUP BY idx HAVING COUNT(*) >= MAX(parts) ORDER BY idx LIMIT ?', j.id, j.id, Math.min(j.done + heard < 18 ? AT_ONCE : 1, batch - heard)).toArray(), go = [];
       for (const p of next) {
         const chunks = this.sql.exec('SELECT bytes FROM jpieces WHERE job = ? AND idx = ? ORDER BY part', j.id, p.idx).toArray();
-        if (chunks.length < p.parts) break;   // still uploading this piece
+        if (chunks.length < p.parts) continue;   // still uploading this piece
         const size = chunks.reduce((n, c) => n + c.bytes.byteLength, 0), audio = new Uint8Array(size);
         let off = 0; for (const c of chunks) { audio.set(new Uint8Array(c.bytes), off); off += c.bytes.byteLength; }
         go.push({ p, audio });
@@ -202,8 +212,10 @@ export class UserSpace extends DurableObject {
       await this.tell(meta.push, j);
       return this.next();
     }
-    // pieces still uploading: look again in a little while; otherwise carry straight on
-    return this.ctx.storage.setAlarm(Date.now() + (heard ? 1000 : 20_000));
+    if (heard) return this.ctx.storage.setAlarm(Date.now() + 1000);
+    // all that was sent is heard. The next piece wakes this up (jobPiece); if the app was closed while sending, it waits here
+    this.sql.exec("UPDATE jobs SET wait = ?, err = 'sending' WHERE id = ?", Date.now() + 6 * 3600_000, j.id);
+    return this.next();
   }
   // the next wake-up: at once when a job can go on, when the first of the waiting ones may, or when something here is to be deleted
   async next() {
@@ -390,6 +402,12 @@ async function makeSession(env, user) {
   const body = b64u(enc.encode(JSON.stringify({ u: user, exp: Date.now() + SESSION_DAYS * 86_400_000 })));
   const sig = await crypto.subtle.sign('HMAC', await hmacKey(env), enc.encode(body));
   return body + '.' + b64u(sig);
+}
+// only read after sessionUser has checked the signature
+async function sessionOld(req, env) {
+  try {
+    return JSON.parse(new TextDecoder().decode(unb64u(/^Bearer ([\w-]+)\./.exec(req.headers.get('authorization'))[1]))).exp < Date.now() + (SESSION_DAYS - (Number(env.SESSION_FRESH) || 7)) * 86_400_000;   // SESSION_FRESH: only in tests
+  } catch { return false; }
 }
 export async function sessionUser(req, env) {
   const m = /^Bearer ([\w-]+)\.([\w-]+)$/.exec(req.headers.get('authorization') || '');
@@ -599,7 +617,8 @@ export async function accountRoutes(req, env, h, path, url, json, allowedOrigin)
   if (path === '/space/pull' && req.method === 'GET') {
     const since = Math.max(0, parseInt(url.searchParams.get('since') || '0', 10) || 0);
     const r = await space(env, user).pull(since);
-    return gone(r) || json(r, 200, h);
+    // whoever uses the app stays signed in: a sign-in older than a week is made new again (it still ends after 90 days without use)
+    return gone(r) || json(await sessionOld(req, env) ? { ...r, token: await makeSession(env, user) } : r, 200, h);
   }
   if (path === '/space/push' && req.method === 'POST') {
     const b = await body();

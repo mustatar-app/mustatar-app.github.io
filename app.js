@@ -77,7 +77,14 @@ const space = (() => {
     if (r.status === 401) { forget(); throw Object.assign(new Error('Please sign in again.'), { code: 'signin' }); }
     return r;
   }
-  function forget() { store.set('mstToken', ''); store.set('mstUser', null); window.dispatchEvent(new Event('mustatar-account')); }
+  /* The sign-in ended by itself (90 days without use, or it was refused): the person is told, and every change made meanwhile is
+     still written down, so that signing in again sends it, and an older copy on the server never replaces it. */
+  function forget(asked = false) {
+    const u = store.get('mstUser', null); if (u?.id) store.set('mstHad', u.id);
+    if (tok() && !asked) { store.set('mstEnded', Date.now()); setTimeout(endedNotice, 600); }
+    store.set('mstToken', ''); store.set('mstUser', null); window.dispatchEvent(new Event('mustatar-account'));
+  }
+  const had = () => !!(tok() || store.get('mstHad', ''));
   function mark(id, kind, deleted = false) {
     const m = pending(); m[id] = { kind, updated: Date.now(), deleted }; setPending(m);
     clearTimeout(timer); timer = setTimeout(() => flush().catch(() => {}), 1500);
@@ -125,7 +132,7 @@ const space = (() => {
       while (more) {
         const r = await call('/space/pull?since=' + since);
         if (!r.ok) throw new Error(r.status);
-        const j = await r.json();
+        const j = await r.json(); if (j.token && tok()) store.set('mstToken', j.token);   // the sign-in was made new again
         const m = pending();
         for (const it of j.items) {
           seen.add(it.id);
@@ -182,12 +189,16 @@ const space = (() => {
     on: () => !!tok(),
     user: () => store.get('mstUser', null),
     call, forget, pull, flush, moveIn,
-    signOut() { forget(); store.set('mstSeq', 0); store.set('mstPending', {}); for (const n of DATA_NAMES) store.set('mstData:' + n, null); },
-    push(l) { if (tok()) mark('lesson:' + l.id, 'lesson'); },
-    remove(id) { if (tok()) mark('lesson:' + id, 'lesson', true); },
-    keep(id, deleted = false) { if (tok()) mark('keep:' + id, 'keep', deleted); },
-    keepImg(id, deleted = false) { if (tok()) mark('kimg:' + id, 'kimg', deleted); },
-    async putData(name, obj) { if (!tok()) return; store.set('mstData:' + name, obj); mark('data:' + name, 'data'); },
+    signOut(deleted = false) {
+      forget(true); store.set('mstEnded', 0); store.set('mstSeq', 0); if (deleted) store.set('mstHad', '');
+      store.set('mstPending', deleted ? {} : Object.fromEntries(Object.entries(pending()).filter(([, p]) => p.kind !== 'data')));
+      for (const n of DATA_NAMES) store.set('mstData:' + n, null);
+    },
+    push(l) { if (had()) mark('lesson:' + l.id, 'lesson'); },
+    remove(id) { if (had()) mark('lesson:' + id, 'lesson', true); },
+    keep(id, deleted = false) { if (had()) mark('keep:' + id, 'keep', deleted); },
+    keepImg(id, deleted = false) { if (had()) mark('kimg:' + id, 'kimg', deleted); },
+    async putData(name, obj) { if (!had()) return; store.set('mstData:' + name, obj); mark('data:' + name, 'data'); },
     async getData(name) {
       if (!tok()) return null;
       if (Date.now() - lastPull > 30000) await pull().catch(() => {});
@@ -196,13 +207,21 @@ const space = (() => {
     status: () => status,
   };
 })();
+// said once a day until the person signs in again; it never stands in the way
+function endedNotice() {
+  if (space.on() || !store.get('mstEnded', 0) || store.get('mstEndedSaid', '') === todayISO()) return;
+  store.set('mstEndedSaid', todayISO()); const AR = window.ZadLang === 'ar';
+  window.JundCal?.toast?.(AR ? '⚠ انتهى دخولك. ما تكتبه الآن محفوظ على هذا الجوال فقط. سجّل الدخول ليُنسخ إلى مساحتك.' : '⚠ Your sign-in has ended. What you write now is only on this phone. Sign in so that it is copied to your space.', 12000,
+    { label: AR ? 'سجّل الدخول' : 'Sign in', fn: () => { show('settings'); setTimeout(() => $('#acct-card')?.scrollIntoView({ block: 'center' }), 250); } });
+}
+setTimeout(endedNotice, 6000);
 // the rest of the app talks to "cloud": the person's own private space when signed in (otherwise the work stays on this phone)
 const cloud = {
   on: () => space.on(),
   push: l => space.push(l),
   remove: id => space.remove(id),
-  keep: (id, deleted) => space.on() && space.keep(id, deleted),
-  keepImg: (id, deleted) => space.on() && space.keepImg(id, deleted),   // a photo in My notes: its own item (each under 1 MB)
+  keep: (id, deleted) => space.keep(id, deleted),
+  keepImg: (id, deleted) => space.keepImg(id, deleted),   // a photo in My notes: its own item (each under 1 MB)
   pull: () => space.on() ? space.pull() : Promise.resolve(0),
   status: () => space.status(),
   putData: (n, o) => space.putData(n, o),
@@ -429,7 +448,9 @@ function initSettings() {
     if (!pkOk && !inn) { $('#acct-create').disabled = $('#acct-signin').disabled = true; acctSay('Sign-in opens on Mustatar’s new address soon. Your notes stay safe on this phone meanwhile.'); }
   }
   async function signedIn(j, first) {
-    store.set('mstToken', j.token); store.set('mstUser', j.user);
+    // another person's account on this phone: changes written down for the first one are not sent to it
+    if (store.get('mstHad', '') && store.get('mstHad', '') !== j.user.id) store.set('mstPending', {});
+    store.set('mstToken', j.token); store.set('mstUser', j.user); store.set('mstHad', j.user.id); store.set('mstEnded', 0);
     window.dispatchEvent(new Event('mustatar-signed-in'));
     acctRender(); acctSay('✓ Signed in. Moving your notes into your space…');
     try { await space.moveIn(); acctSay(first ? '✓ Your account is ready, and your notes are in your own private space.' : '✓ Signed in. Your notes are in sync.'); renderLibrary(); window.JundCal?.render?.(); }
@@ -476,7 +497,7 @@ function initSettings() {
   $('#acct-delete').onclick = async () => {
     const t = await window.JundAsk(window.ZadLang === 'ar' ? 'لحذف حسابك وكل ما في مساحتك نهائيًا، اكتب DELETE' : 'To delete your account and everything in your space for good, type DELETE', { placeholder: 'DELETE', yes: window.ZadLang === 'ar' ? 'احذف' : 'Delete', danger: true });
     if (t !== 'DELETE') { acctSay('Nothing was deleted.'); return; }
-    try { await acctPost('/space/delete-all', { confirm: 'DELETE' }); space.signOut(); acctRender(); acctSay('✓ Your account and your space were deleted.'); }
+    try { await acctPost('/space/delete-all', { confirm: 'DELETE' }); space.signOut(true); acctRender(); acctSay('✓ Your account and your space were deleted.'); }
     catch (e) { acctSay('✗ ' + e.message); }
   };
   // "Continue with Google" — shown only when the server has a Google client id; `box` is where the button goes
@@ -852,6 +873,11 @@ async function hearFile(item, signal, onStatus) {
   const prep = await window.JundMedia.prepare(item.file, f => onStatus('Taking out the sound… ' + ar(Math.round(f * 100)) + '%'), signal, { pieceSec: PIECE_SEC });
   item.audio = prep.audio || null;
   const n = prep.pieces.length, key = heardKey(item);
+  if (n > 3 && !space.on() && !item.said) {   // on this phone alone it stops when the app is closed: say so, with the way out
+    item.said = true; const AR = window.ZadLang === 'ar';
+    window.JundCal?.toast?.(AR ? 'أبقِ مستطر مفتوحًا حتى ينتهي. إن سجّلت الدخول يكمل الخادم العمل والتطبيق مغلق.' : 'Keep Mustatar open until this is done. If you sign in, the server goes on with the app closed.', 9000,
+      { label: AR ? 'سجّل الدخول' : 'Sign in', fn: () => show('settings') });
+  }
   // what was heard before (same recording, same cutting): kept pieces are not sent again
   let ck = key ? await heardStore.get(key) : null;
   if (!ck || ck.n !== n || ck.sec !== PIECE_SEC) ck = { n, sec: PIECE_SEC, at: Date.now(), pieces: {} };
@@ -907,44 +933,59 @@ const srvJobs = () => store.get('srvJobs', {}) || {};
 function setSrvJob(key, v) { const m = srvJobs(); if (v) m[key] = v; else delete m[key]; store.set('srvJobs', m); }
 const useServerJob = async p => !!(p.file && !p.yt && !p.images && space.on() && navigator.onLine && heardKey(p) && await serverCan('jobs'));
 async function hearOnServer(item, signal, onStatus) {
-  const AR = window.ZadLang === 'ar';
+  const AR = window.ZadLang === 'ar', key = heardKey(item);
   window.JundPlan?.check('rec');
-  onStatus('Taking out the sound…');
-  const prep = await window.JundMedia.prepare(item.file, f => onStatus('Taking out the sound… ' + ar(Math.round(f * 100)) + '%'), signal, { pieceSec: PIECE_SEC });
-  item.audio = prep.audio || null;
-  const n = prep.pieces.length, key = heardKey(item);
-  let job = srvJobs()[key], st = null;
+  let job = srvJobs()[key], st = null, prep = null, n = 0;
   try {
-  if (job) { st = await jobCall('GET', '/jobs/' + job.id).catch(() => null); if (!st?.ok || st.n !== n) job = null; }
+  if (job) { st = await jobCall('GET', '/jobs/' + job.id).catch(() => null); if (!st?.ok) job = st = null; }
+  // everything was sent before the app was closed: the sound is not taken out and sent again
+  let have = job && st.state !== 'done' ? new Set((await jobCall('GET', `/jobs/${job.id}/have`))?.have || []) : new Set();
+  if (job && (st.state === 'done' || have.size >= st.n)) n = st.n;
+  else {
+    onStatus('Taking out the sound…');
+    prep = await window.JundMedia.prepare(item.file, f => onStatus('Taking out the sound… ' + ar(Math.round(f * 100)) + '%'), signal, { pieceSec: PIECE_SEC });
+    item.audio = prep.audio || null; n = prep.pieces.length;
+    if (job && st.n !== n) { job = st = null; have = new Set(); }
+  }
   if (!job) {
     const r = await jobCall('POST', '/jobs', { title: item.unit || 'Recording', n, langs: speechLangs(), words: myWords().slice(0, 400), push: store.get('pushId', ''), ui: AR ? 'ar' : 'en' });
     if (!r.ok || !r.id) throw Object.assign(new Error(r.error || 'The server could not take this recording.'), { code: 'job', early: true });
     job = { id: r.id, n, title: item.unit || '', txid: item.txid || '', at: Date.now() }; setSrvJob(key, job); st = null;
   }
   item.jobId = job.id;
-  // upload what the server does not have yet (in parts of at most ~900 KB)
-  if (!st || st.state === 'upload') {
-    const have = new Set(((await jobCall('GET', `/jobs/${job.id}/have`)) || {}).have || []);
-    for (let i = 0; i < n; i++) {
-      if (have.has(i)) continue;
+  /* three pieces are sent at the same time (each in parts of at most ~900 KB), and the server begins to hear with the first
+     one: by the time the last is sent, most of a recording is heard already */
+  if (prep && st?.state !== 'done') {
+    const left = prep.pieces.map((_, i) => i).filter(i => !have.has(i)); let sent = n - left.length, begun = false, stop = null;
+    const say = () => onStatus(AR ? `يُرسل ${ar(sent)} من ${ar(n)}. أبقِ مستطر مفتوحًا حتى يكتمل الإرسال` : `Sending ${ar(sent)} of ${ar(n)}. Keep Mustatar open until all is sent`);
+    const begin = async () => { begun = true; await jobCall('POST', `/jobs/${job.id}/start`, {}); };
+    say(); if (sent && st?.state !== 'run') await begin(); else if (sent) begun = true;
+    const send = async i => {
       const pc = prep.pieces[i], blob = pc.blob, parts = Math.max(1, Math.ceil(blob.size / 900_000));
       for (let k = 0; k < parts; k++) {
-        onStatus(AR ? `يرفع الجزء ${ar(i + 1)} من ${ar(n)}…` : `Uploading part ${ar(i + 1)} of ${ar(n)}…`);
         const q = `idx=${i}&part=${k}&parts=${parts}&mime=${encodeURIComponent(pc.mime)}&s=${Math.round(pc.start ?? i * PIECE_SEC)}&e=${Math.round(pc.end ?? (i + 1) * PIECE_SEC)}`;
-        const r = await jobCall('PUT', `/jobs/${job.id}/piece?${q}`, undefined, blob.slice(k * 900_000, (k + 1) * 900_000, pc.mime));
-        if (!r.ok) throw Object.assign(new Error(r.error || 'Upload failed.'), { code: 'job', early: true });
-        if (signal?.aborted) throw signal.reason;
+        for (let tries = 0; ; tries++) {   // a weak moment of the internet does not end the sending
+          if (signal?.aborted) throw signal.reason;
+          try {
+            const r = await jobCall('PUT', `/jobs/${job.id}/piece?${q}`, undefined, blob.slice(k * 900_000, (k + 1) * 900_000, pc.mime));
+            if (!r.ok) throw Object.assign(new Error(r.error || 'Upload failed.'), { code: 'job', no: true });
+            break;
+          } catch (e) { if (tries >= 2 || e.no || e.code === 'signin' || signal?.aborted) throw e; await sleep(1500 * (tries + 1), signal); }
+        }
       }
-    }
+      sent++; say(); if (!begun) await begin();
+    };
+    await Promise.all([0, 1, 2].map(async () => { while (left.length && !stop) { try { await send(left.shift()); } catch (e) { stop ||= e; } } }));
+    if (stop) throw stop;
   }
-  if (!st || st.state !== 'done') {
+  if (st?.state !== 'done') {
     await jobCall('POST', `/jobs/${job.id}/start`, {});
     // a reminder on the phone when it should be ready (the Android app has no web notifications; this one rings closed)
     const now = await jobCall('GET', '/jobs/' + job.id).catch(() => null);
     setSrvJob(key, { ...job, due: Date.now() + (now?.eta || n * 15_000) + 90_000 }); window.JundCal?.pushSync?.();
   }
   } catch (e) { if (!signal?.aborted) e.early = true; throw e; }   // not on the server yet: the phone can still do it
-  window.JundCal?.toast?.(AR ? '✓ رُفع التسجيل. يُفرَّغ الآن على الخادم — يمكنك إغلاق التطبيق، ونخبرك حين يجهز.' : '✓ Uploaded. It is being transcribed on the server — you can close the app; you will be told when it is ready.', 7000);
+  window.JundCal?.toast?.(AR ? '✓ وصل التسجيل كله إلى الخادم. يمكنك إغلاق التطبيق الآن، ونخبرك حين يُفرَّغ.' : '✓ All of it is sent. You can close the app now; you will be told when it is transcribed.', 7000);
   // while the app is open: show the progress
   for (;;) {
     st = await jobCall('GET', '/jobs/' + job.id).catch(() => null);
@@ -956,7 +997,7 @@ async function hearOnServer(item, signal, onStatus) {
     await sleep(4000, signal);
   }
   setSrvJob(key, { ...srvJobs()[key], due: 0 }); window.JundCal?.pushSync?.();
-  return takeServerJob(item, key, job.id, prep.duration);
+  return takeServerJob(item, key, job.id, prep?.duration);
 }
 // recordings still being heard on the server: a reminder at the time each should be ready
 window.JundJobs = {
@@ -999,7 +1040,7 @@ async function resumeServerJobs() {
       // its notes are made in the list of work (Notes → Recordings and files); whatever is on the screen stays there
       const R = window.JundRecs, had = item.txid && await R?.get(item.txid), id = had ? item.txid : await R?.begin({ name: item.unit, kind: 'audio' });
       if (!id) continue;
-      await R.patch(id, { text: item.text, words: item.text.split(/\s+/).filter(Boolean).length, at: Date.now(), heardAs: { timeline: item.timeline, heard: item.heard, heardKey: item.heardKey, jobId: item.jobId } });
+      await R.patch(id, { text: item.text, fix: true, words: item.text.split(/\s+/).filter(Boolean).length, at: Date.now(), heardAs: { timeline: item.timeline, heard: item.heard, heardKey: item.heardKey, jobId: item.jobId } });
       window.JundCal?.toast?.(AR ? `✓ «${item.unit}» فُرّغ. تُكتب الملاحظات الآن.` : `✓ “${item.unit}” is transcribed. Making the notes now.`, 6000);
       if (store.get('autoMake', true)) window.JundWork?.again(id); else await R.patch(id, { status: 'done' });
     } else if (st.state === 'run') {
@@ -1811,14 +1852,22 @@ function minutesHow() {
 }
 // the corrected transcript: same words, mishearings fixed, fillers removed (nothing added)
 async function cleanText(text, signal, onPart) {
-  const lang = langOf(text), parts = splitText(text, 2500), done = [];
-  for (let i = 0; i < parts.length; i++) {
-    onPart?.(i + 1, parts.length);
-    const r = await callServer({ system: SCRIPT_RULES[lang === 'en' ? 'en' : 'ar'], user: parts[i], json: false, maxTokens: 30000, signal });
-    const t = r.text.trim();
-    // a part that came back far too short was cut: keep the original words for it
-    done.push(t.split(/\s+/).length > parts[i].split(/\s+/).length * 0.5 ? t : parts[i]);
-  }
+  // smaller parts, three at the same time: a long lecture used to wait here for one long answer after another
+  const lang = langOf(text), parts = splitText(text, 1200), done = []; let next = 0, ready = 0, stop = null;
+  onPart?.(1, parts.length);
+  await Promise.all([0, 1, 2].map(async () => {
+    while (next < parts.length && !stop) {
+      const i = next++;
+      try {
+        const r = await callServer({ system: SCRIPT_RULES[lang === 'en' ? 'en' : 'ar'], user: parts[i], json: false, maxTokens: 16000, signal });
+        const t = r.text.trim();
+        // a part that came back far too short was cut: keep the original words for it
+        done[i] = t.split(/\s+/).length > parts[i].split(/\s+/).length * 0.5 ? t : parts[i];
+        ready++; onPart?.(Math.min(parts.length, ready + 1), parts.length);
+      } catch (e) { stop ||= e; }
+    }
+  }));
+  if (stop) throw stop;
   return done.join('\n\n');
 }
 let scriptOf = null;
@@ -2421,14 +2470,15 @@ async function makeWork(job, status, signal, heardIt) {
         catch (e) { if (ctl.signal.aborted || !e.early) throw e; text = await hearFile(item, ctl.signal, status); }
       } else text = await hearFile(item, ctl.signal, status);
       if (!text) throw new Error(job.kind === 'photos' ? (AR ? 'لم أجد كلامًا مكتوبًا في هذه الصور.' : 'I found no words in these photos.') : AR ? 'لم يُسمع كلام في هذا الملف.' : 'No speech was heard in this file.');
-      let raw = '';
-      if (job.kind !== 'photos' && store.get('autoCorrect', true) && navigator.onLine && text.split(/\s+/).length > 30) {
-        try { const fixed = await cleanText(text, ctl.signal, (i, n) => status(n > 1 ? `Correcting the text… part ${i} of ${n}` : 'Correcting the text…')); if (fixed) { raw = text; text = fixed; } }
-        catch (e) { if (ctl.signal.aborted) throw e; }
-      }
       const heardAs = { timeline: item.timeline, heard: item.heard, heardKey: item.heardKey, jobId: item.jobId };
       Object.assign(item, heardAs);
-      await heardIt?.({ text, raw, words: text.split(/\s+/).filter(Boolean).length, heardAs, ...(item.audio && item.audio.size < (job.audio?.size || Infinity) && !job.sid ? { audio: item.audio } : {}) });
+      // kept at once, before anything else: closing the app from here on never means hearing it again
+      await heardIt?.({ text, raw: '', words: text.split(/\s+/).filter(Boolean).length, heardAs, ...(job.kind !== 'photos' ? { fix: true } : {}), ...(item.audio && item.audio.size < (job.audio?.size || Infinity) && !job.sid ? { audio: item.audio } : {}) });
+      job = { ...job, fix: job.kind !== 'photos' };
+    }
+    if (text && job.fix && store.get('autoCorrect', true) && navigator.onLine && text.split(/\s+/).length > 30) {
+      try { const fixed = await cleanText(text, ctl.signal, (i, n) => status(n > 1 ? `Correcting the text… part ${i} of ${n}` : 'Correcting the text…')); if (fixed) { await heardIt?.({ text: fixed, raw: text, fix: false, words: fixed.split(/\s+/).filter(Boolean).length }); text = fixed; } }
+      catch (e) { if (ctl.signal.aborted) throw e; }
     }
     if (!text) throw new Error('No readable text was found in this file.');
     const lang = pickLang(text), unit = job.name + (written?.sourceScope ? ` (${lang === 'ar' ? 'ص' : 'pp.'} ${written.sourceScope})` : '');

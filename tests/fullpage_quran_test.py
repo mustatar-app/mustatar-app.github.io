@@ -1,5 +1,5 @@
-"""The Quran as a full page: the printed page is the whole screen; one tap shows the tools and one tap hides them, and while they
-show nothing on the page is covered; a verse opens only then (or with two quick taps); the slider, the page colour, the
+"""The Quran as a full page: the printed page is the whole screen; a tap beside the verses shows or hides the tools, and while
+they show nothing on the page is covered; a tap on a verse opens its menu at once; the slider, the page colour, the
 listening bar, a phone on its side; and leaving by any way frees the app.
 It runs as the second half of mushaf_pages_test.py, or alone:
 python3 -m http.server 8765 in the repo, then: python3 tests/fullpage_quran_test.py http://localhost:8765/"""
@@ -40,18 +40,18 @@ async def main():
             check(await pg.evaluate("getComputedStyle(document.querySelector('.tabbar')).display") == "none", f"{lang}: no bottom tabs over it")
             foot = await pg.inner_text('#mp .mp-pg[data-p="42"] .mp-in'); check(("البقرة" in foot and "٤٢" in foot) if lang == "ar" else ("Al-Baqarah" in foot and "42" in foot), f"{lang}: the surah, the juz and the page number stay, small")
             size = await pg.evaluate("parseFloat(getComputedStyle(document.querySelector('.mp-foot')).fontSize)"); check(size >= 12, f"{lang}: and can be read ({size}px)")
-            # one tap, two taps
-            await pg.touchscreen.tap(195, 420); await pg.wait_for_timeout(700)
-            check(await pg.evaluate(BARS) and not await pg.evaluate(SHEET), f"{lang}: one tap on a verse only shows the tools")
+            # a tap beside the verses is for the tools, a tap on a verse is for the verse
+            await pg.touchscreen.tap(195, 14); await pg.wait_for_timeout(700)
+            check(await pg.evaluate(BARS) and not await pg.evaluate(SHEET), f"{lang}: a tap at the top of the page shows the tools")
             v = await pg.evaluate("(() => { const e = document.querySelector('#mp [data-v=\"2:255\"]').getBoundingClientRect(); return [e.left + e.width / 2, e.top + e.height / 2]; })()")
             await pg.touchscreen.tap(*v); await pg.wait_for_timeout(500); t = await pg.evaluate(SHEET)
-            check("255" in t or "٢٥٥" in t, f"{lang}: now a tap on a verse opens it")
+            check("255" in t or "٢٥٥" in t, f"{lang}: a tap on a verse opens it")
             await pg.evaluate("document.querySelector('dialog.q-sheet[open]').close()"); await pg.wait_for_timeout(200)
             g = await pg.evaluate("(() => { const e = document.querySelector('#mp .mp-pg[data-p=\"42\"] .mp-foot').getBoundingClientRect(); return [e.left + 20, e.top + e.height / 2]; })()")
             await pg.touchscreen.tap(*g); await pg.wait_for_timeout(500); check(not await pg.evaluate(BARS), f"{lang}: a tap beside the verses hides the tools")
             hid = await pg.evaluate("[...document.querySelectorAll('.mp-bar')].every(x => x.inert && getComputedStyle(x).visibility === 'hidden')"); check(hid, f"{lang}: hidden tools cannot be touched or reached by a screen reader")
             # turning the page hides them
-            await pg.touchscreen.tap(195, 420); await pg.wait_for_timeout(500)
+            await pg.touchscreen.tap(195, 14); await pg.wait_for_timeout(500)
             await pg.evaluate("document.querySelector('#mp').scrollBy({ left: -innerWidth, behavior: 'smooth' })"); await pg.wait_for_timeout(1500)
             check(not await pg.evaluate(BARS) and await pg.evaluate("document.querySelector('#mp-range').value") == "43", f"{lang}: turning the page goes back to reading, page 43")
             # the slider
@@ -76,10 +76,11 @@ async def main():
             await pg.evaluate("JundQuran.open(18, 1)"); await pg.wait_for_timeout(900); await pg.evaluate("JN.show('assistant')"); await pg.wait_for_timeout(3500)
             check(await pg.evaluate("getComputedStyle(document.body).overflow !== 'hidden' && getComputedStyle(document.querySelector('.tabbar')).display !== 'none'"), f"{lang}: leaving by a reminder or a link frees the app")
             check(not pg.errs, f"{lang}: no page errors {pg.errs[:1]}"); await c.close()
-        # two quick taps open the verse that was tapped, although the page moves in between
+        # with the tools away, one tap on a verse opens that verse, and the tools stay away
         c, pg = await page("ar", "light"); await pg.evaluate("JundQuran.open(2, 255)"); await pg.wait_for_timeout(6300)
-        await pg.evaluate("(() => { const e = document.querySelector('#mp [data-v=\"2:254\"]'); e.click(); document.querySelector('#mp [data-v=\"2:256\"]').click(); })()"); await pg.wait_for_timeout(400)
-        check("٢٥٤" in await pg.evaluate(SHEET), "two quick taps open the verse of the first tap"); await c.close()
+        await pg.evaluate("document.querySelector('#mp-view.bars') && document.querySelector('#mp').click()"); await pg.wait_for_timeout(400)
+        await pg.evaluate("document.querySelector('#mp [data-v=\"2:254\"]').click()"); await pg.wait_for_timeout(400)
+        check("٢٥٤" in await pg.evaluate(SHEET) and not await pg.evaluate(BARS), "one tap opens the verse that was tapped, without the tools"); await c.close()
         # on its side
         c, pg = await page("ar", "light", 844, 390); await pg.evaluate("JundQuran.open(36, 1)"); await pg.wait_for_timeout(6300)
         s = await pg.evaluate("(() => { const p = [...document.querySelectorAll('#mp .mp-pg.full')].find(x => Math.abs(x.getBoundingClientRect().left) < 5); return [p.scrollHeight > p.clientHeight * 1.5, parseFloat(getComputedStyle(p.querySelector('.mp-lines')).fontSize)]; })()")

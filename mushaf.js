@@ -13,7 +13,7 @@ const A = () => window.ZadLang === 'ar', L = (en, ar) => A() ? ar : en;
 const AD = '٠١٢٣٤٥٦٧٨٩';
 const arN = n => String(n).replace(/\d/g, d => AD[d]);
 const N = n => A() ? arN(n) : String(n);
-const toast = (m, ms) => window.JundCal?.toast?.(m, ms);
+const toast = (m, ms, act) => window.JundCal?.toast?.(m, ms, act);
 
 /* ---------- data ---------- */
 const TR = [
@@ -112,7 +112,7 @@ function fromCloud(name, v) {
     const all = store.get('quranRibbons', null) || ribbons(), x = all.find(r => r.id === v.id);
     if (x && (x.t || 0) >= (v.t || 0)) return;
     if (x) Object.assign(x, v); else all.push(v);
-    store.set('quranRibbons', all); if (isOpen() && view === 'list') paint(); return;
+    store.set('quranRibbons', all); if (isOpen()) view === 'list' ? paint() : markRibbons(); return;
   }
   if (!name.startsWith('qmark:')) return;
   const k = v.k || name.slice(6), all = marks(), g = gone(), mine = Math.max(all[k]?.t || 0, g[k] || 0);
@@ -120,7 +120,7 @@ function fromCloud(name, v) {
   if (v.del) { delete all[k]; g[k] = v.t; }
   else { const { k: _, del: __, ...m } = v; all[k] = m; delete g[k]; }
   store.set('quranMarks', all); store.set('quranGone', g);
-  if (isOpen?.() && view === 'list') paint();
+  if (isOpen?.()) { if (view === 'list') paint(); else if (document.body.classList.contains('q-pages')) paintBands(); }
 }
 
 /* ---------- search: Uthmani spelling compared with ordinary spelling ---------- */
@@ -294,7 +294,7 @@ function ribbonSheet(s, a) {
       <div class="q-opts">${ribbons().map(x => `<button type="button" class="q-opt q-rib-pick" data-r="${esc(x.id)}"><span class="q-rib-ic" style="color:${ribCol(x)}">${svg(IC.ribbon, 22)}</span><span><b dir="auto">${esc(ribName(x))}</b><small class="muted">${x.s ? placeLine(x.s, x.a) : L('Not placed yet', 'لم توضع بعد')}</small></span></button>`).join('')}
       <button type="button" class="q-opt" data-new="1"><span><b>+ ${L('New bookmark', 'علامة جديدة')}</b></span></button></div>`;
     $('[data-x]', d).onclick = () => d.close();
-    $$('[data-r]', d).forEach(b => b.onclick = () => { const x = setRibbon(b.dataset.r, { s, a }); d.close(); toast(L('✓ ', '✓ ') + ribName(x) + ' · ' + placeLine(s, a).replace(/<[^>]+>/g, '')); if (view === 'read' && cur?.s === s) markRibbons(); });
+    $$('[data-r]', d).forEach(b => b.onclick = () => { const x = setRibbon(b.dataset.r, { s, a }); d.close(); toast(L('✓ ', '✓ ') + ribName(x) + ' · ' + placeLine(s, a).replace(/<[^>]+>/g, '')); if (view === 'read') markRibbons(); });
     $('[data-new]', d).onclick = async () => { const x = await newRibbon(); if (x) { setRibbon(x.id, { s, a }); d.close(); toast('✓ ' + ribName(x)); if (view === 'read') markRibbons(); } };
   };
   draw();
@@ -307,10 +307,12 @@ async function newRibbon() {
 }
 // the ribbons on the open page: a small coloured ribbon next to the verse it marks
 function markRibbons() {
-  $$('#q-body .q-rib-on').forEach(x => x.remove());
+  if (document.body.classList.contains('q-pages')) return paintBands();
+  $$('#q-body .q-rib-on').forEach(x => x.remove()); $$('#q-body .qa-rb').forEach(x => { x.classList.remove('qa-rb'); x.style.removeProperty('--rb'); });
   if (!cur) return;
   for (const x of ribbons()) if (x.s === cur.s && x.a) {
-    const el = $(`#q-body [data-a="${x.a}"] .qa-num`); if (el) el.insertAdjacentHTML('beforebegin', `<span class="q-rib-on" style="color:${ribCol(x)}" title="${esc(ribName(x))}">${svg(IC.ribbon, 16)}</span>`);
+    const box = $(`#q-body [data-a="${x.a}"]`), el = box && $('.qa-num', box); if (box) { box.classList.add('qa-rb'); box.style.setProperty('--rb', ribCol(x)); }
+    if (el) el.insertAdjacentHTML('beforebegin', `<span class="q-rib-on" style="color:${ribCol(x)}" title="${esc(ribName(x))}">${svg(IC.ribbon, 16)}</span>`);
   }
 }
 // a verse (or verses) into My notes, with its meaning and where it is from
@@ -440,7 +442,7 @@ async function paintPages() {
   if (!mp) { toast(L('The Mushaf pages need the internet the first time — showing the text for now.', 'صفحات المصحف تحتاج الإنترنت أول مرة — يُعرض النص الآن.')); pagesFailed = true; return paintRead(); }
   const start = cur.page || await versePage(cur.s, cur.a || 1);
   document.body.classList.add('q-reading', 'q-pages');
-  const st = set(), tips = store.get('mushafTips', 0) || 0;
+  const st = set(), tips = store.get('mushafTips2', 0) || 0;
   sc.innerHTML = `<div class="mp-view bars" id="mp-view" data-paper="${esc(st.paper || 'auto')}">
     <div class="q-bar mp-bar mp-up"><button type="button" class="q-ib" id="q-back" aria-label="${L('All surahs', 'كل السور')}">${svg(A() ? IC.next : IC.back)}</button>
       <span class="q-bar-t"><b id="mp-name"></b><small id="q-where"></small></span>
@@ -451,7 +453,7 @@ async function paintPages() {
     <div class="mp-bar mp-down">
       <div class="mp-slide"><output id="mp-at" for="mp-range"></output><input type="range" id="mp-range" dir="rtl" min="1" max="604" step="1" value="${start}" aria-label="${L('Go to a page', 'انتقل إلى صفحة')}"></div>
       <div class="mp-row">${modeBar(st)}<button type="button" class="q-ib" id="mp-moon" aria-label="${L('Light or dark page', 'صفحة فاتحة أو داكنة')}">${svg(IC.moon)}</button></div></div></div>`;
-  if (!tips) { store.set('mushafTips', 1); window.JundCal?.toast?.(L('Tap the page to show or hide the tools', 'المس الصفحة لإظهار الأدوات أو إخفائها'), 5000); }
+  if (!tips) { store.set('mushafTips2', 1); window.JundCal?.toast?.(L('Tap a verse for its menu. Tap the top or bottom of the page for the tools.', 'المس آية لتظهر قائمتها، والمس أعلى الصفحة أو أسفلها لتظهر الأدوات.'), 6000); }
   $('#q-back', sc).onclick = () => back();
   $('#q-find', sc).onclick = () => { document.body.classList.remove('q-pages'); view = 'list'; paint().then(() => $('#q-q')?.focus()); };
   $('#q-ribbtn', sc).onclick = () => ribbonSheet(cur.s, cur.a || 1);
@@ -464,17 +466,12 @@ async function paintPages() {
   rng.oninput = () => { at.classList.add('on'); pageAt(+rng.value); };
   rng.onchange = () => { at.classList.remove('on'); goPage(+rng.value, true); };
   rng.onblur = rng.onpointerup = rng.onpointercancel = () => setTimeout(() => at.classList.remove('on'), 300);
-  // one tap shows or hides the tools; while they show, a tap on a verse opens its sheet (bookmark, colour, notes,
-  // meaning, listen, share). Two quick taps on a verse open it at once.
-  let tap = { v: '', t: 0 };
-  const openV = v => { const [vs, va] = v.split(':').map(Number); verseSheet(vs, va); };
+  // a touch on a verse opens its small menu at once; a touch beside the words (above, below, between) shows or hides the tools
   wrap.onclick = e => {
     if (getSelection()?.toString()) return;
-    const v = e.target.closest('[data-v]')?.dataset.v || '', twice = Date.now() - tap.t < 400 ? tap.v : '', were = barsOn();
-    tap = { v: twice ? '' : v, t: Date.now() };
-    if (twice) return openV(twice);
-    if (were && v) return openV(v);
-    bars(!were);
+    const v = e.target.closest('span[data-v]')?.dataset.v;
+    if (v) { clearTimeout(barsT); const [vs, va] = v.split(':').map(Number); return verseSheet(vs, va); }
+    bars(!barsOn());
   };
   wrap.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); bars(!barsOn()); } if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); goPage(pageNow + (e.key === 'ArrowLeft' ? 1 : -1)); } };
   pageObs?.disconnect();
@@ -569,26 +566,56 @@ function fitPage(el) {
   let fs = Math.min(H / n / 1.55, W / 15);
   box.style.fontSize = fs + 'px';
   const z = box.offsetWidth ? box.getBoundingClientRect().width / box.offsetWidth || 1 : 1;   // smaller while the tools show
-  const natural = ln => [...ln.children].reduce((w, c) => w + c.getBoundingClientRect().width, 0) / z;
+  const natural = ln => [...ln.children].filter(c => c.tagName === 'SPAN').reduce((w, c) => w + c.getBoundingClientRect().width, 0) / z;
   const lns = $$('.mp-ln:not(.mp-h):not(.mp-b)', box);
   const widest = Math.max(1, ...lns.map(natural));
   if (widest > W * 0.995 || widest < W * 0.9) { fs = Math.min(fs * (W * 0.985) / widest, H / n / 1.35); box.style.fontSize = fs + 'px'; }
   const w2 = Math.max(1, ...lns.map(natural));
   lns.forEach(ln => ln.classList.toggle('mp-c', natural(ln) < w2 * 0.8));
 }
+/* the colour of a verse on the printed page is one calm band behind its words, line by line to the edge of the page, never a
+   box round each word: a bookmark's colour, his own colour for the verse, the verse being recited, or the one just touched */
+let touched = '';
+function bandsFor() {
+  const m = new Map();
+  for (const x of ribbons()) if (x.a) m.set(ref(x.s, x.a), ribCol(x));
+  for (const [k, v] of Object.entries(marks())) if (v.h) m.set(k, COLORS[v.h]);
+  if (player.on) m.set(ref(player.s, player.a), 'var(--q-s)');
+  if (touched && !m.has(touched)) m.set(touched, 'var(--q-s)');
+  return m;
+}
 function markPageRibbons(el) {
-  $$('.q-rib-on', el).forEach(x => x.remove());
+  $$('.q-rib-on, .mp-band', el).forEach(x => x.remove()); $$('.mp-end', el).forEach(x => { x.classList.remove('mp-end'); x.style.removeProperty('--rb'); });
+  const want = bandsFor(), box = $('.mp-lines', el); if (!box) return;
+  const all = [...box.children].filter(x => x.classList.contains('mp-ln')), layers = new Map();
+  all.forEach((ln, i) => {
+    if (ln.matches('.mp-h, .mp-b')) return;
+    const kids = [...ln.children], mid = (p, q) => (p.offsetTop + p.offsetHeight + q.offsetTop) / 2;
+    const top = all[i - 1] ? Math.floor(mid(all[i - 1], ln)) : ln.offsetTop, bottom = all[i + 1] ? Math.ceil(mid(ln, all[i + 1])) : ln.offsetTop + ln.offsetHeight;
+    for (let k = 0, e; k < kids.length; k = e + 1) {
+      const v = kids[k].dataset.v; e = k; while (e + 1 < kids.length && kids[e + 1].dataset.v === v) e++;
+      const col = want.get(v); if (!col) continue;
+      // a line begins at the right; where the verse fills an end of the line, the band goes on to the edge of the page
+      const full = !ln.classList.contains('mp-c'), left = e === kids.length - 1 && full ? ln.offsetLeft - 12 : kids[e].offsetLeft - 2, right = k === 0 && full ? ln.offsetLeft + ln.offsetWidth + 12 : kids[k].offsetLeft + kids[k].offsetWidth + 2;
+      if (!layers.has(v)) { const d = document.createElement('div'); d.className = 'mp-band' + (v === touched ? ' on' : ''); d.dataset.band = v; d.style.setProperty('--rb', col); d.setAttribute('aria-hidden', 'true'); box.prepend(d); layers.set(v, d); }
+      const p = document.createElement('i'); p.style.cssText = `left:${left}px;width:${right - left}px;top:${top}px;height:${bottom - top}px`; layers.get(v).append(p);
+    }
+  });
+  // the bookmark itself sits on the number at the end of its verse
   for (const x of ribbons()) if (x.a) {
-    const w = [...$$(`[data-v="${x.s}:${x.a}"]`, el)].pop();
-    if (w) w.insertAdjacentHTML('afterend', `<span class="q-rib-on mp-rib" style="color:${ribCol(x)}" title="${esc(ribName(x))}">${svg(IC.ribbon, 14)}</span>`);
+    const w = $$(`span[data-v="${x.s}:${x.a}"]`, el).pop(), next = x.a < T[x.s - 1][1].length ? `${x.s}:${x.a + 1}` : `${x.s + 1}:1`;
+    if (!w || (pageNow && M.page[gi(x.s, x.a)] !== +el.dataset.p) || w.classList.contains('mp-end') || next === w.dataset.v) continue;
+    w.classList.add('mp-end'); w.style.setProperty('--rb', ribCol(x));
+    w.insertAdjacentHTML('beforeend', `<b class="q-rib-on mp-rib" title="${esc(ribName(x))}">${svg(IC.ribbon, 16)}</b>`);
   }
 }
+const paintBands = () => $$('#mp .mp-pg.full').forEach(markPageRibbons);
 function flashVerse(s, a) {
   setTimeout(() => { const ws = $$(`#mp [data-v="${s}:${a}"]`); ws.forEach(x => x.classList.add('qa-flash')); setTimeout(() => ws.forEach(x => x.classList.remove('qa-flash')), 1600); }, 350);
 }
 // the pages take the whole screen, down to the player when something is playing
 function fitWrap() { const v = $('#mp-view'); if (v) v.style.height = Math.max(240, innerHeight - (document.body.classList.contains('q-playing') ? 84 : 0)) + 'px'; }
-function refitPages() { if (!document.body.classList.contains('q-pages') || !$('#mp-view')) return; fitWrap(); bars(barsOn()); $$('#mp .mp-pg.full').forEach(fitPage); if (pageNow) goPage(pageNow, true); }
+function refitPages() { if (!document.body.classList.contains('q-pages') || !$('#mp-view')) return; fitWrap(); bars(barsOn()); $$('#mp .mp-pg.full').forEach(x => { fitPage(x); markPageRibbons(x); }); if (pageNow) goPage(pageNow, true); }
 addEventListener('resize', refitPages);
 function topVerse() {
   if (document.body.classList.contains('q-pages')) return cur?.a || 1;
@@ -613,6 +640,7 @@ function langSheet() {
 }
 function sheetEl() {
   const d = document.createElement('dialog'); d.className = 'q-sheet'; d.dir = A() ? 'rtl' : 'ltr'; d.setAttribute('data-noi18n', '');
+  if (document.body.classList.contains('q-pages')) d.dataset.paper = set().paper || 'auto';   // the colours of the page it came from
   document.body.appendChild(d); d.showModal();
   d.addEventListener('close', () => d.remove()); d.addEventListener('click', e => { if (e.target === d) d.close(); });
   setTimeout(() => { const x = $('[data-x]', d); if (x) x.onclick = () => d.close(); }, 0);
@@ -672,26 +700,51 @@ function back() {
 }
 
 /* ---------- one verse: mark, colour, note, meaning, listen, copy, share, Studio ---------- */
+/* icons of the menu: a soft body with a clear line, one family */
+const F = 'fill="currentColor" fill-opacity=".2"';
+const VI = {
+  play: `<path ${F} d="M8 6.3c0-1.2 1.3-1.9 2.3-1.3l8.2 5.7c.9.6.9 2 0 2.6l-8.2 5.7c-1 .6-2.3-.1-2.3-1.3z"/>`,
+  to: `<path ${F} d="M5 7.2c0-1 1.1-1.6 2-1.1l7.4 4.9c.8.5.8 1.5 0 2L7 17.9c-.9.5-2-.1-2-1.1z"/><path d="M19 6v12"/>`,
+  ribs: `<path ${F} d="M5.5 6a2 2 0 0 1 2-2h5a2 2 0 0 1 2 2v13l-4.5-3.3L5.5 19z"/><path d="M18.5 7.5v6M15.5 10.5h6" transform="translate(0 -1.5)"/>`,
+  tafsir: `<path ${F} d="M12 6.8C9.8 5.2 6.8 4.9 4 5.5v12.7c2.8-.6 5.8-.3 8 1.3 2.2-1.6 5.2-1.9 8-1.3V5.5c-2.8-.6-5.8-.3-8 1.3z"/><path d="M12 6.8v12.7"/>`,
+  tr: `<rect ${F} x="3.5" y="4" width="17" height="13" rx="3.5"/><path d="M8.5 17v3.5l4-3.5M8 8.2h8M12 7v1.2M14.5 8.2c-.6 2.6-2.6 4.4-5.5 5.3M10 9.8c1 1.9 2.7 3.1 5 3.7"/>`,
+  pen: `<path ${F} d="M14.5 5.5l4 4L9 19l-5 1 1-5z"/><path d="M12.5 7.5l4 4M14 20h6"/>`,
+  hl: `<path ${F} d="M9 13.5L15.5 5l4 3.2-6.5 8.3H9.5z"/><path d="M9 13.5l-2.5 3.5h4M4 20.5h16"/>`,
+  copy: `<rect ${F} x="8.5" y="8.5" width="11.5" height="11.5" rx="3"/><path d="M15.5 8.5V7a3 3 0 0 0-3-3H7a3 3 0 0 0-3 3v5.5a3 3 0 0 0 3 3h1.5"/>`,
+  keep: `<path ${F} d="M6.5 4h11a1.5 1.5 0 0 1 1.5 1.5V13l-6 7H6.5A1.5 1.5 0 0 1 5 18.5v-13A1.5 1.5 0 0 1 6.5 4z"/><path d="M19 13h-4.5a1.5 1.5 0 0 0-1.5 1.5V20M9 8.5h6M9 12h3"/>`,
+  studio: `<rect ${F} x="3.5" y="5" width="17" height="14" rx="3.5"/><path d="M4 16l4.2-4.2a1.5 1.5 0 0 1 2.1 0L15 16.5M13.5 15l1.7-1.7a1.5 1.5 0 0 1 2.1 0l3 3"/><circle cx="15.5" cy="9.3" r="1.2"/>`,
+  share: `<path d="M12 14.5V4M8 7.5L12 3.7l4 3.8"/><path ${F} d="M7.5 11H7a2 2 0 0 0-2 2v5.5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V13a2 2 0 0 0-2-2h-.5"/>`,
+};
+for (const k in VI) VI[k] = svg(VI[k], 25);
+/* a small menu under the page (his words of 30 December, with a picture of the app he finds comfortable): the verse stays in
+   sight, coloured on the page itself; the menu is a few calm groups, and a bookmark is one touch */
 async function verseSheet(s, a) {
-  const k = ref(s, a), m = marks()[k] || {}, v = T[s - 1][1][a - 1], st = set();
-  const d = document.createElement('dialog'); d.className = 'q-sheet'; d.dir = A() ? 'rtl' : 'ltr'; d.setAttribute('data-noi18n', '');
-  d.innerHTML = `<div class="q-sh-top"><b>${esc(sName(s))} · ${N(a)}</b><button type="button" class="q-ib" data-x aria-label="${L('Close', 'إغلاق')}">${svg(IC.x)}</button></div>
-    <p class="q-sh-ar" lang="ar" dir="rtl">${esc(v)}</p>
-    <div class="q-acts">
-      <button type="button" data-do="play">${svg(IC.play)}<span>${L('Listen from here', 'استمع من هنا')}</span></button>
-      <button type="button" data-do="rib" class="${ribAt(s, a).length ? 'on' : ''}">${svg(IC.mark)}<span>${L('Bookmark here', 'ضع علامة هنا')}</span></button>
-      <button type="button" data-do="note" class="${m.n ? 'on' : ''}">${svg(IC.note)}<span>${L('Note', 'ملاحظة')}</span></button>
-      <button type="button" data-do="tafsir">${svg(IC.book)}<span>${L('Tafsir', 'التفسير')}</span></button>
-      <button type="button" data-do="tr">${svg(IC.globe)}<span>${L('Meaning', 'الترجمة')}</span></button>
-      <button type="button" data-do="copy">${svg(IC.copy)}<span>${L('Copy', 'نسخ')}</span></button>
-      <button type="button" data-do="share">${svg(IC.share)}<span>${L('Share', 'مشاركة')}</span></button>
-      <button type="button" data-do="studio">${svg(IC.studio)}<span>${L('To Studio', 'إلى الاستوديو')}</span></button>
-      <button type="button" data-do="notes">${svg(IC.addnote)}<span>${L('To my notes', 'إلى ملاحظاتي')}</span></button>
-    </div>
-    <div class="q-hl"><span class="muted">${L('Colour', 'لوّن')}</span>${Object.entries(COLORS).map(([c, h]) => `<button type="button" data-h="${c}" class="${m.h === c ? 'on' : ''}" style="--c:${h}" aria-label="${c}"></button>`).join('')}${m.h ? `<button type="button" data-h="" class="q-hl-x">${L('Remove', 'إزالة')}</button>` : ''}</div>
-    <div class="q-more" id="q-more"></div>`;
+  const k = ref(s, a), m = marks()[k] || {}, v = T[s - 1][1][a - 1], st = set(), pages = document.body.classList.contains('q-pages');
+  const d = document.createElement('dialog'); d.className = 'q-sheet q-vm'; d.dir = A() ? 'rtl' : 'ltr'; d.setAttribute('data-noi18n', ''); if (pages) d.dataset.paper = st.paper || 'auto';
+  const all = ribbons(), here = ribAt(s, a)[0], rib = here || all.filter(x => x.s).sort((x, y) => (y.t || 0) - (x.t || 0))[0] || all[0];
+  const row = (id, ic, t, sub = '', cls = '') => `<button type="button" class="q-vr ${cls}" data-do="${id}">${ic}<span><b dir="auto">${t}</b>${sub ? `<small>${sub}</small>` : ''}</span></button>`;
+  const flag = (x, on) => `<span class="q-vm-rib" style="color:${ribCol(x)}">${on ? svg(IC.ribbon, 25) : svg(IC.mark, 25)}</span>`;
+  d.innerHTML = `<div class="q-vm-top"><b>${esc(sName(s))}: ${N(a)}</b><button type="button" class="q-ib" data-do="share" aria-label="${L('Share', 'مشاركة')}">${VI.share}</button><button type="button" class="q-ib" data-x aria-label="${L('Close', 'إغلاق')}">${svg(IC.x, 22)}</button></div>
+    <div class="q-vm-list">
+    <div class="q-vg">${!rib ? '' : here ? row('off', flag(here, true), esc(ribName(here)), `${L('On this verse', 'على هذه الآية')} · ${L('tap to take it off', 'المس لإزالتها')}`)
+      : row('put', flag(rib, !!rib.s), rib.s ? L(`Move “${esc(ribName(rib))}” here`, `انقل «${esc(ribName(rib))}» إلى هنا`) : L('Bookmark here', 'ضع علامة هنا'), rib.s ? `${L('Now at', 'الآن عند')} ${placeLine(rib.s, rib.a)}` : esc(ribName(rib)))}
+      ${row('rib', VI.ribs, L('Another bookmark…', 'علامة أخرى…'))}</div>
+    <div class="q-vg">${row('from', VI.play, L('Listen from here', 'استمع من هنا'))}${row('play', VI.to, L('Listen to…', 'استمع إلى…'), L('Up to a verse, repeat, reciter', 'إلى آية، وتكرار، وقارئ'))}</div>
+    <div class="q-vg">${row('tafsir', VI.tafsir, L('Tafsir', 'التفسير'))}${row('tr', VI.tr, L('Meaning', 'الترجمة'))}</div>
+    <div class="q-vg"><div class="q-vr q-hl">${VI.hl}<span class="q-hl-c">${Object.entries(COLORS).map(([c, h]) => `<button type="button" data-h="${c}" class="${m.h === c ? 'on' : ''}" style="--c:${h}" aria-label="${L('Colour', 'لوّن')}: ${{ gold: L('gold', 'ذهبي'), green: L('green', 'أخضر'), blue: L('blue', 'أزرق'), rose: L('rose', 'وردي') }[c]}"></button>`).join('')}${m.h ? `<button type="button" data-h="" class="q-hl-x">${L('Remove', 'إزالة')}</button>` : ''}</span></div>
+      ${row('note', VI.pen, m.n ? L('My note', 'ملاحظتي') : L('Write a note', 'اكتب ملاحظة'), m.n ? esc(short(m.n, 60)) : '')}</div>
+    <div class="q-vg">${row('copy', VI.copy, L('Copy', 'نسخ'))}${row('notes', VI.keep, L('To my notes', 'إلى ملاحظاتي'))}${row('studio', VI.studio, L('To Studio', 'إلى الاستوديو'))}</div>
+    <div class="q-more" id="q-more"></div></div>`;
   document.body.appendChild(d); d.showModal();
-  const more = $('#q-more', d), refresh = () => { if (view === 'read' && cur?.s === s) { const y = scrollY; paintRead().then(() => { settle(); scrollTo(0, y); }); } };
+  // the verse is coloured on the page while its menu is open, and the page moves up if the menu would cover it
+  touched = k; markRibbons(); if (!pages) $(`#q-body [data-a="${a}"]`)?.classList.add('qa-touch');
+  const wrap = $('#mp'), seen = (pages ? $$(`#mp .mp-pg[data-p="${pageNow}"] span[data-v="${k}"]`) : $$(`#q-body [data-a="${a}"]`)).map(x => x.getBoundingClientRect()).filter(r => r.width);
+  if (seen.length) {
+    const up = Math.min(Math.max(...seen.map(r => r.bottom)) + 14 - (innerHeight - d.offsetHeight), Math.min(...seen.map(r => r.top)) - (pages && !barsOn() ? 24 : 90));
+    if (up > 0) { if (pages) wrap.style.translate = `0 ${-Math.round(up)}px`; else { settle(); scrollBy({ top: up, behavior: 'smooth' }); } }
+  }
+  d.addEventListener('close', () => { if (touched === k) touched = ''; if (wrap) wrap.style.translate = ''; $$('.qa-touch').forEach(x => x.classList.remove('qa-touch')); markRibbons(); });
+  const more = $('#q-more', d), refresh = () => { if (document.body.classList.contains('q-pages')) return paintBands(); if (view === 'read' && cur?.s === s) { const y = scrollY; paintRead().then(() => { settle(); scrollTo(0, y); }); } };
   const label = `${A() ? 'سورة ' + M.s[s - 1][0] : M.s[s - 1][1]} ${s}:${a}`;
   const shareText = async () => { const code = set().tr; let t = `﴿${v}﴾\n[${M.s[s - 1][0]}: ${arN(a)}]`; if (code) { const tr = await trans(code).catch(() => null); if (tr) t += `\n\n${tr[s - 1][a - 1]}\n(${M.s[s - 1][1]} ${s}:${a})`; } return t; };
   $('[data-x]', d).onclick = () => d.close();
@@ -700,6 +753,13 @@ async function verseSheet(s, a) {
   $$('[data-h]', d).forEach(b => b.onclick = () => { setMark(k, { h: b.dataset.h || null }); d.close(); refresh(); });
   $$('[data-do]', d).forEach(b => b.onclick = async () => {
     const what = b.dataset.do;
+    if (what === 'put' || what === 'off') {
+      const was = { s: rib.s ?? null, a: rib.a ?? null }; d.close(); setRibbon((here || rib).id, what === 'off' ? { s: null, a: null } : { s, a }); if (view === 'read') markRibbons();
+      toast(what === 'off' ? L('Bookmark taken off', 'أُزيلت العلامة') : `✓ ${ribName(rib)} · ${placeLine(s, a).replace(/<[^>]+>/g, '')}`, 3500, { label: L('Undo', 'تراجع'), fn: () => { setRibbon((here || rib).id, was); if (view === 'read') markRibbons(); } }); return;
+    }
+    if (what === 'from') { d.close(); player.start(s, a); return; }
+    // what a line opens is shown right under its own group
+    if (['note', 'tafsir', 'tr'].includes(what)) { b.closest('.q-vg').after(more); $$('.q-vr.on', d).forEach(x => x.classList.remove('on')); b.classList.add('on'); setTimeout(() => b.scrollIntoView({ block: 'start', behavior: 'smooth' }), 80); }
     if (what === 'play') { d.close(); listenSheet(s, a); }
     if (what === 'rib') { d.close(); ribbonSheet(s, a); }
     if (what === 'notes') { d.close(); toNotes(s, a); }
@@ -973,11 +1033,11 @@ const player = {
   },
   skip(d) { if (!this.on) return; let { s, a } = this; a += d; if (a < 1) { if (s === 1) a = 1; else { s--; a = M.s[s - 1][4]; } } else if (a > M.s[s - 1][4]) { if (s === 114) return; s++; a = 1; } this.basmala = false; this.left = this.reps(this.r?.rep); if (s !== this.s) this.r = { ...this.r, from: 1, to: M.s[s - 1][4] }; const ns = s !== this.s; this.s = s; this.a = a; if (ns && view === 'read' && isOpen()) { cur = { s, a }; paintRead(); } this.play(); },
   toggle() { if (!this.el) return; if (this.el.paused) this.el.play().catch(() => {}); else this.el.pause(); this.paintBar(); },
-  stop() { this.on = false; if (this.el) { this.el.pause(); this.el.removeAttribute('src'); } this.bar?.remove(); this.bar = null; $$('.qa-play').forEach(x => x.classList.remove('qa-play')); document.body.classList.remove('q-playing'); refitPages(); },
+  stop() { this.on = false; if (this.el) { this.el.pause(); this.el.removeAttribute('src'); } this.bar?.remove(); this.bar = null; $$('.qa-play').forEach(x => x.classList.remove('qa-play')); paintBands(); document.body.classList.remove('q-playing'); refitPages(); },
   mark(scroll) {
     $$('.qa-play').forEach(x => x.classList.remove('qa-play'));
     if (view === 'read' && isOpen() && document.body.classList.contains('q-pages')) {
-      $$(`#mp [data-v="${this.s}:${this.a}"]`).forEach(x => x.classList.add('qa-play'));
+      $$(`#mp span[data-v="${this.s}:${this.a}"]`).forEach(x => x.classList.add('qa-play')); paintBands();
       if (scroll) versePage(this.s, this.a).then(p => { if (p !== pageNow) goPage(p); });
       return;
     }

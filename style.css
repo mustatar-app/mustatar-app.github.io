@@ -2984,6 +2984,7 @@ body.q-pages { overflow: hidden; }
 .mp-view { --bg: #FFFDF5; --surface: #F4EEDC; --ink: #141414; --ink-2: #6A6455; --line: #E2D9C2; --q-s: #B07A1E; position: fixed; inset: 0 0 auto; height: 100dvh; z-index: 40; overflow: hidden; background: var(--bg); color: var(--ink); transition: background-color .22s; }
 .mp-view[data-paper="white"] { --bg: #FFFFFF; --surface: #F1F2F4; --ink-2: #5F6368; --line: #E3E5E8; }
 .mp-view[data-paper="dark"], :root:not([data-theme="light"]) .mp-view[data-paper="auto"] { --bg: #15161A; --surface: #22242B; --ink: #ECE6D6; --ink-2: #A8A294; --line: #33353D; --q-s: #E0AE5A; }
+.mp-view { color-scheme: light; } .mp-view[data-paper="dark"], :root:not([data-theme="light"]) .mp-view[data-paper="auto"] { color-scheme: dark; }
 .mp-view.bars { background: color-mix(in srgb, var(--bg) 88%, #000); }
 .mp-wrap { display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; height: 100%; width: 100%; outline: none !important; transform-origin: top center; transition: transform .22s ease; }
 .mp-wrap::-webkit-scrollbar { display: none; }
@@ -3018,8 +3019,34 @@ body.q-pages { overflow: hidden; }
 .mp-ln span { cursor: pointer; border-radius: 4px; }
 .mp-ln .mp-q { color: var(--q-s); }
 .mp-foot { text-align: center; font-size: .85rem; color: var(--ink-2); padding-top: 2px; }
-.mp-rib { width: 0; display: inline-block; position: relative; }
-.mp-rib svg { position: absolute; top: -.9em; inset-inline-start: -.35em; }
+.mp-lines { position: relative; isolation: isolate; }
+.mp-ln span.qa { background: none !important; outline: 0 !important; }   /* the colour is the band behind the line */
+.mp-band { position: absolute; inset: 0; z-index: -1; opacity: .17; pointer-events: none; } .mp-band.on { opacity: .27; }
+.mp-band i { position: absolute; background: var(--rb); }
+.mp-end { position: relative; color: color-mix(in srgb, var(--rb) 85%, var(--ink)); }
+.mp-rib { position: absolute; inset: .16em 0 0; display: grid; place-items: center; color: var(--rb); line-height: 0; pointer-events: none; }
+.mp-rib svg { width: .46em; height: .46em; padding: .1em; transform: translate(.06em, .06em); box-sizing: content-box; border-radius: 50%; background: color-mix(in srgb, var(--rb) 16%, var(--bg)); }
+.qa-rb { background: color-mix(in srgb, var(--rb) 17%, transparent); } .qa-touch { background: color-mix(in srgb, var(--rb, var(--q-s)) 26%, transparent) !important; }
+.mp-wrap { transition: transform .22s ease, translate .22s ease; }
+
+/* the menu of a verse: calm groups on the colour of the page; the verse itself stays in sight above it */
+dialog.q-sheet[data-paper] { --bg: #FFFDF5; --surface: #F4EEDC; --ink: #141414; --ink-2: #6A6455; --line: #E9E1CC; --q-s: #9A6A14; }
+dialog.q-sheet[data-paper="white"] { --bg: #FFFFFF; --surface: #F1F2F4; --ink-2: #5F6368; --line: #E3E5E8; }
+dialog.q-sheet[data-paper="dark"], :root:not([data-theme="light"]) dialog.q-sheet[data-paper="auto"] { --bg: #1B1D23; --surface: #292C34; --ink: #ECE6D6; --ink-2: #ABA596; --line: #363943; --q-s: #E0AE5A; }
+dialog.q-sheet.q-vm { padding: 0; max-height: 56dvh; overflow: hidden; background: var(--surface) !important; }
+dialog.q-sheet.q-vm[open] { display: flex; flex-direction: column; animation: q-up .22s ease; } @keyframes q-up { from { transform: translateY(40px); opacity: .4; } }
+dialog.q-sheet.q-vm::backdrop { background: rgb(5 8 18 / .07); }
+.q-vm-top { flex: none; display: flex; align-items: center; gap: 4px; padding: 12px 12px 10px 20px; background: var(--bg); } [dir=rtl] .q-vm-top { padding: 12px 20px 10px 12px; }
+.q-vm-top b { flex: 1; font-size: 1.2rem; font-weight: 700; } .q-vm-top [data-do] { color: var(--q-s); }
+.q-vm-list { overflow-y: auto; overscroll-behavior: contain; padding: 12px 12px calc(18px + env(safe-area-inset-bottom, 0px)); }
+.q-vg { background: var(--bg); border-radius: 16px; margin-bottom: 10px; overflow: hidden; }
+.q-vr { width: 100%; display: flex; align-items: center; gap: 16px; min-height: 56px; padding: 9px 16px; background: none; border: 0; border-radius: 0 !important; color: var(--ink); text-align: start; box-shadow: none; }
+.q-vr + .q-vr { border-top: 1px solid var(--line); } button.q-vr:active, .q-vr.on { background: color-mix(in srgb, var(--q-s) 10%, transparent); }
+.q-vr { scroll-margin-top: 12px; } .q-vr > svg { flex: none; color: var(--q-s); } .q-vm-rib { flex: none; line-height: 0; } .q-vr > span:not(.q-vm-rib) { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.q-vr b { font-size: 1.04rem; font-weight: 600; } .q-vr small { color: var(--ink-2); font-size: .88rem; line-height: 1.45; }
+.q-vr.q-hl { margin: 0; } .q-vr .q-hl-c { display: flex !important; align-items: center; gap: 16px !important; } .q-vr.q-hl button[data-h]:not(.q-hl-x) { width: 34px; height: 34px; flex: none; }
+.q-vm .q-more { margin: 0 0 10px; } .q-vm .q-mean { background: var(--bg); border: 0; } .q-vm .q-more textarea { background: var(--bg); color: var(--ink); }
+@media (prefers-reduced-motion: reduce) { dialog.q-sheet.q-vm[open] { animation: none; } .mp-wrap { transition: none; } }
 
 /* ---------- Today: the chat you were in, one tap away ---------- */
 .as-goon { display: flex; align-items: center; gap: 10px; width: 100%; margin: 0 0 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); color: var(--ink); font: inherit; text-align: start; }

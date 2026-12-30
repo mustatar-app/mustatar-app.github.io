@@ -1,5 +1,6 @@
 """only on this branch: the new tests on the live app"""
 import subprocess, asyncio, re
+subprocess.run("git clone -q --depth 1 https://github.com/mustatar-app/mustatar-app.github.io /tmp/new", shell=True, check=True)
 live = "https://mustatar.dawajund.workers.dev/"
 for t in ("iphone_video_test", "translate_test"):
     s = open(f"/tmp/new/tests/{t}.py", encoding="utf-8").read(); a = r"^https?://(?!localhost|127\.0\.0\.1)"; assert s.count(a) == 1

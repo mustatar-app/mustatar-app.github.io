@@ -90,6 +90,10 @@ function flatten(buf) {
   }
   const list = [...tracks.values()].filter(t => t.samples.length);
   if (!list.length) return null;
+  return write(list, u8);
+}
+/* one ordinary MP4 from a list of tracks. A sample is a place in u8 (at, size) or its own bytes (data, size) */
+function write(list, u8) {
   for (const t of list) {   // a last sample with no length gets the one before it
     const s = t.samples; if (s.length > 1 && !s.at(-1).dur) s.at(-1).dur = s.at(-2).dur;
     t.total = s.reduce((n, x) => n + x.dur, 0);
@@ -134,15 +138,15 @@ function flatten(buf) {
   const parts = [...ftyp.a, ...moovW.a];
   const mh = new W(); if (big) { mh.u32(1); mh.str('mdat'); mh.u64(total + 16); } else { mh.u32(total + 8); mh.str('mdat'); }
   parts.push(...mh.a);
-  for (const t of list) for (const s of t.samples) parts.push(u8.subarray(s.at, s.at + s.size));
-  return { parts, seconds: movieDur / 1000 };
+  for (const t of list) for (const s of t.samples) parts.push(s.data || u8.subarray(s.at, s.at + s.size));
+  return { parts, seconds: movieDur / 1000, tracks: list.map(t => ({ audio: t.audio, seconds: t.total / t.timescale, samples: t.samples.length })) };
 }
-// for Studio: a Blob in, a Blob out (the same Blob if it needed nothing or could not be read)
-async function fix(blob) {
+// for Studio: a Blob in, a Blob out (the same Blob if it needed nothing or could not be read). info.tracks: how long each track is
+async function fix(blob, info = {}) {
   try {
-    const r = flatten(await blob.arrayBuffer());
+    const r = flatten(await blob.arrayBuffer()); info.tracks = r?.tracks;
     return r ? new Blob(r.parts, { type: 'video/mp4' }) : blob;
   } catch (e) { console.warn('mp4fix', e); return blob; }
 }
-(typeof window !== 'undefined' ? window : globalThis).JundMp4 = { flatten, fix };
+(typeof window !== 'undefined' ? window : globalThis).JundMp4 = { flatten, fix, write, W };
 })();

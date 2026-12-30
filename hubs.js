@@ -31,7 +31,7 @@ const IC = {
   studio: '<rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M8 16l3-8 3 8M9 13.5h4"/>', mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
   alarm: '<circle cx="12" cy="13" r="7"/><path d="M12 9.5V13l2 2M5 4l3 2M19 4l-3 2"/>', chat: '<path d="M4 5h16v11H9l-5 4z"/>', bring: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
   cards: '<rect x="7" y="6" width="12" height="14" rx="2"/><path d="M4.5 16V5.5a2 2 0 0 1 2-2H15"/>', quiz: '<path d="M9 9.2a3 3 0 1 1 4.3 2.7c-.9.5-1.3 1-1.3 2.1"/><circle cx="12" cy="17.5" r=".8" fill="currentColor"/><circle cx="12" cy="12" r="9"/>', mail: '<rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="M4 7l8 6 8-6"/>', film: '<rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M10.5 9.5v5l4-2.5z"/>', share: '<circle cx="6.5" cy="12" r="2.3"/><circle cx="17" cy="6.5" r="2.3"/><circle cx="17" cy="17.5" r="2.3"/><path d="M8.6 11l6.3-3.4M8.6 13l6.3 3.4"/>', find: '<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5M11 8.5v2.7l1.8 1.2"/>',
-  chev: '<path d="M9 6l6 6-6 6"/>',
+  chev: '<path d="M9 6l6 6-6 6"/>', tr: '<path d="M3.5 6h10M8.5 3.5V6M11.5 6c-.8 4-3.5 7-7.5 8.6M5.8 9.2c1.4 2.6 3.4 4.4 6 5.4M12.5 20.5l4-10 4 10M13.9 17h5.2"/>',
 };
 const svg = (p, s = 22) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
 
@@ -63,9 +63,10 @@ const HUBS = {
       { k: 'pin', ic: 'pin', t: () => L('Prayer times & alerts', 'أوقات الصلاة والتنبيه'), s: () => $('#prayer-place')?.selectedOptions?.[0]?.textContent || L('Choose your city', 'اختر مدينتك'), go: () => { J.show('settings'); setTimeout(() => { const c = $('#prayer-place')?.closest('details,.card'); if (c) { if (c.tagName === 'DETAILS') c.open = true; c.scrollIntoView({ block: 'start', behavior: 'smooth' }); } }, 120); } },
       { k: 'islam', ic: 'islam', t: () => L('Discover Islam', 'تعرّف على الإسلام'), s: () => L('Short answers from trusted sources, in your language', 'إجابات قصيرة من مصادر موثوقة، بلغتك'), go: () => window.JundIslam?.open(), screen: 'islam' },
     ] },
-  tools: { ic: 'tools', t: () => L('My tools', 'أدواتي'), sub: () => L('The alarm, focus lock, and bringing your work here.', 'المنبّه وقفل التركيز ونقل أعمالك إلى هنا.'), now: () => '',
+  tools: { ic: 'tools', t: () => L('My tools', 'أدواتي'), sub: () => L('Translation, the alarm, focus lock, and bringing your work here.', 'الترجمة والمنبّه وقفل التركيز ونقل أعمالك إلى هنا.'), now: () => '',
     // one home for each thing: recordings are in Notes, Studio is on Me, chats are in the ☰ menu
     parts: [
+      { k: 'translate', ic: 'tr', t: () => L('Translate and correct', 'ترجمة وتصحيح'), s: () => L('Translation, spelling and grammar, and the meaning you want', 'ترجمة وإملاء ونحو، وتختار المعنى الذي تقصده'), go: () => window.JundTranslate?.open() },
       { k: 'alarm', ic: 'alarm', t: () => L('Alarm', 'المنبّه'), s: () => { const n = (window.JundAlarm?.all?.() || []).filter(a => a.on !== false).length; return n ? L(`${n} on`, `${N(n)} مفعّل`) : L('Rings even when the app is closed', 'يرن حتى والتطبيق مغلق'); }, go: () => window.JundAlarm?.open() },
       { k: 'lock', ic: 'lock', t: () => L('Focus lock', 'قفل التركيز'), s: () => L('Stay in Mustatar, phone silent', 'ابقَ في مستطر والهاتف صامت'), go: () => window.JundLock?.open() },
       { k: 'bring', ic: 'bring', t: () => L('Bring your work', 'انقل أعمالك'), s: () => L('From Google Keep, Drive, Evernote, Notion…', 'من Google Keep وDrive وEvernote وNotion…'), go: () => window.JundImport?.open() },

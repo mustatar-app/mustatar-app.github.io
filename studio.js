@@ -606,7 +606,8 @@ const boxes = new Map();
 // the photo or video on the page. at = { mode, z, x, y, auto }: 'fit' shows all of it, 'fill' covers the page, 'hand' is where his
 // fingers put it (z: how much bigger than "all of it"; x, y: its middle, as parts of the page). auto: chosen by the app, so it
 // is worked out again when the page changes its shape: filled when little is lost, otherwise all of it is shown
-const mediaOf = () => bg.kind === 'image' ? { el: bg.img, w: bg.img.naturalWidth, h: bg.img.naturalHeight } : bg.kind === 'video' ? { el: bg.video, w: bg.video.videoWidth, h: bg.video.videoHeight } : null;
+const mediaOf = () => bg.kind === 'image' ? { el: bg.img, w: bg.img.naturalWidth, h: bg.img.naturalHeight } : bg.kind === 'video' ? live || { el: bg.video, w: bg.video.videoWidth, h: bg.video.videoHeight } : null;
+let live = null;   // while the video is being made: { el, w, h, t }, the picture taken from the file and its second
 const zFill = (m, W, H) => Math.max(W / m.w, H / m.h) / Math.min(W / m.w, H / m.h);
 function placeOf(m, W, H) {
   const at = bg.at ||= { mode: 'fit', z: 1, x: 0.5, y: 0.5, auto: true }, z = zFill(m, W, H);
@@ -677,12 +678,12 @@ function paint(ctx, W, H, showSel) {
   ctx.clearRect(0, 0, W, H);
   const m = mediaOf();
   backdrop(ctx, m ? bg.around || 'black' : bg.key, W, H);
-  if (m && (bg.kind === 'image' || bg.video.readyState >= 2)) { const b = mediaBox(m, W, H); ctx.drawImage(m.el, b.x, b.y, b.w, b.h); }
+  if (m && (bg.kind === 'image' || live || bg.video.readyState >= 2)) { const b = mediaBox(m, W, H); ctx.drawImage(m.el, b.x, b.y, b.w, b.h); }
   if (comparing && showSel) return;
   // the text being written is shown in the writing box instead, like Instagram
   for (const l of layers) { if (showSel && l === editing) continue; boxes.set(l.id, drawLayer(ctx, l, W, H, showSel && l === sel)); }
   if (bg.kind === 'video' && subs?.cues?.length) {
-    const t = bg.video.currentTime, c = subs.cues.find(x => t >= x.s && t < x.e);
+    const t = live ? live.t : bg.video.currentTime, c = subs.cues.find(x => t >= x.s && t < x.e);
     if (c) {
       const base = { id: '__sub', look: subs.look || 'soft', color: '#ffffff', size: subs.size || 0.042, align: 'center', x: 0.5, wrap: 0.9 };
       const a = c.t && subs.mode !== 'tr' ? { ...base, id: '__sub1', text: c.t, font: J.langOf(c.t) === 'ar' ? 'modern' : 'modern', y: subs.y || 0.8 } : null;
@@ -998,59 +999,108 @@ async function exportIt(share) {
   } finally { const p = $('#st-progress'); if (p) p.hidden = true; const b = $('#st-export'); if (b) b.disabled = false; }
 }
 let audioCtx = null; const audioOf = new WeakMap();   // each video has its own sound (a second video was saved without sound before)
+const dg = x => AR ? String(x).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]).replace('.', '٫') : String(x);
+const onIphone = () => /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+let making = false;
 async function exportVideo(share) {
-  const v = bg.video;
-  if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) { status('✗ This phone cannot make videos in the app. Save the image instead.'); return; }
-  const [W0, H0] = SIZES[size], k = 720 / W0, W = 720, H = Math.round(H0 * k);
-  const c = document.createElement('canvas'); c.width = W; c.height = H;
-  const ctx = c.getContext('2d');
-  const stream = c.captureStream(30);
+  if (making) return;
+  const v = bg.video, [W0, H0] = SIZES[size], W = 720, H = Math.round(H0 * 720 / W0), len = trim.end - trim.start;
+  // iPhone lets a video play with its sound only after a tap: it is told now, while the tap is fresh, in case the slower way is needed
+  if (v.paused) { v.muted = false; const p = v.play(); v.pause(); p?.catch(() => {}); } else v.pause();
+  making = true; $('#st-progress').hidden = false; $('#st-export').disabled = $('#st-share').disabled = true;
+  const say = part => { $('#st-progress-text').textContent = L(`Making the video… ${Math.round(part * 100)}% (keep the app open)`, `يُصنع الفيديو… ${dg(Math.round(part * 100))}٪ (أبقِ التطبيق مفتوحًا)`); };
+  let lock = null; say(0);
   try {
-    audioCtx ||= new AudioContext();
-    const audioSrc = audioOf.get(v) || audioCtx.createMediaElementSource(v); audioOf.set(v, audioSrc);
-    const dest = audioCtx.createMediaStreamDestination();
-    audioSrc.disconnect(); audioSrc.connect(dest); audioSrc.connect(audioCtx.destination);
-    dest.stream.getAudioTracks().forEach(t => stream.addTrack(t));
-    await audioCtx.resume();
-  } catch {}
-  const types = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
-  const mime = types.find(t => MediaRecorder.isTypeSupported(t)) || '';
-  const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 6_000_000 });
-  const chunks = []; rec.ondataavailable = e => e.data.size && chunks.push(e.data);
-  const finished = new Promise(r => { rec.onstop = r; });
-  $('#st-progress').hidden = false; $('#st-export').disabled = true;
-  v.muted = false; v.currentTime = trim.start;
-  await new Promise(r => { v.onseeked = r; });
-  v.onseeked = () => draw();
-  rec.start(500);
-  await v.play();
-  const len = trim.end - trim.start;
-  await new Promise(res => {
-    // the last frame of a video brings no "next frame" call, so the end is also watched by the "ended" event,
-    // a timer, and a limit of the clip's length plus 15 seconds (before, saving a whole video waited forever at 98%)
-    let done = false;
-    const finish = () => { if (done) return; done = true; clearInterval(watch); clearTimeout(cap); v.removeEventListener('ended', finish); res(); };
-    v.addEventListener('ended', finish);
-    const watch = setInterval(() => { if (v.ended || v.currentTime >= trim.end - 0.04) finish(); }, 150);
-    const cap = setTimeout(finish, (len + 15) * 1000);
-    const step = () => {
-      if (done) return;
-      paint(ctx, W, H, false);
-      $('#st-progress-text').textContent = `Making the video… ${Math.min(100, Math.round((v.currentTime - trim.start) / len * 100))}% (keep the screen on)`;
-      if (v.currentTime >= trim.end || v.ended) return finish();
-      (v.requestVideoFrameCallback ? v.requestVideoFrameCallback.bind(v) : requestAnimationFrame)(step);
-    };
-    step();
-  });
-  v.pause(); rec.stop(); await finished;
-  $('#st-progress').hidden = true; $('#st-export').disabled = false;
-  const type = (mime || 'video/webm').split(';')[0];
-  let out = new Blob(chunks, { type });
-  // the phone records in small pieces with no total length; some players and WhatsApp then show only the first 3 seconds.
-  // Rewritten as one ordinary MP4 with its full length (same picture and sound).
-  if (type === 'video/mp4' && window.JundMp4) { $('#st-progress-text').textContent = 'Finishing the video…'; out = await window.JundMp4.fix(out); }
-  await deliver(out, `jund-studio-${stamp()}.${type === 'video/mp4' ? 'mp4' : 'webm'}`, share);
+    lock = await Promise.race([Promise.resolve(navigator.wakeLock?.request('screen')).catch(() => null), new Promise(r => setTimeout(r, 400, null))]);
+    let r = null;
+    try {
+      r = await window.JundVideo?.make({ file: bg.file, start: trim.start, end: trim.end, width: W, height: H, progress: say,
+        draw: (ctx, el, t) => { live = { el, w: el.width, h: el.height, t }; try { paint(ctx, W, H, false); } finally { live = null; } } });
+      if (r && !(await whole(r, len))) throw new Error('short');
+    } catch (e) { r = null; if (!e.soft) window.JundReport?.problem('studio quick video: ' + (e.message || e)); }
+    if (!r) { say(0); r = await recordVideo(v, W, H, len, say); }
+    const out = r.blob, name = `jund-studio-${stamp()}.${out.type === 'video/mp4' ? 'mp4' : 'webm'}`;
+    // the phone's share window opens only for a fresh tap, and that tap is old by now: the finished video is shown with its own buttons
+    if (!window.JundNative && (share || onIphone())) readySheet(out, name, len); else await deliver(out, name, share);
+  } finally { making = false; live = null; $('#st-share').disabled = false; try { lock?.release?.(); } catch {} }
   draw();
+}
+// is all of it there? The picture and the length are checked before he is given the video (it once froze after a second, unnoticed)
+async function whole(r, len) {
+  const pic = r.tracks?.find(t => !t.audio); if (pic && (pic.seconds < len - 0.7 || pic.samples < Math.min(len * 4, 400))) return false;
+  const v = document.createElement('video'), url = URL.createObjectURL(r.blob); v.preload = 'metadata'; v.muted = true; v.playsInline = true;
+  const d = await new Promise(ok => { v.onloadedmetadata = () => ok(v.duration); v.onerror = () => ok(0); setTimeout(ok, 5000, null); v.src = url; });
+  v.removeAttribute('src'); URL.revokeObjectURL(url);
+  return d === null || d === Infinity || d > len - 0.7;
+}
+// the slower way, for a phone or a file the quick one cannot take: the video is played once and recorded
+async function recordVideo(v, W, H, len, say) {
+  if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) throw new Error(L('this phone cannot make videos in the app', 'هذا الجوال لا يصنع الفيديو داخل التطبيق'));
+  // both must be on the page and in sight: Safari sends no pictures of a hidden canvas, and gives no new ones of a hidden video
+  const c = document.createElement('canvas'), hold = document.createElement('div'); c.width = W; c.height = H;
+  hold.className = 'st-rec'; hold.setAttribute('aria-hidden', 'true'); hold.append(c, v); ($('#st-wrap') || document.body).append(hold);
+  const ctx = c.getContext('2d'); paint(ctx, W, H, false);
+  const stream = c.captureStream(30); let watch = 0, cap = 0, tick = 0;
+  try {
+    try {
+      audioCtx ||= new (window.AudioContext || window.webkitAudioContext)();
+      const audioSrc = audioOf.get(v) || audioCtx.createMediaElementSource(v); audioOf.set(v, audioSrc);
+      const dest = audioCtx.createMediaStreamDestination();
+      audioSrc.disconnect(); audioSrc.connect(dest); audioSrc.connect(audioCtx.destination);
+      dest.stream.getAudioTracks().forEach(t => stream.addTrack(t));
+      await Promise.race([audioCtx.resume(), new Promise(r => setTimeout(r, 1500))]);
+    } catch {}
+    const types = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+    const mime = types.find(t => MediaRecorder.isTypeSupported(t)) || '';
+    const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 6_000_000 });
+    const chunks = []; rec.ondataavailable = e => e.data.size && chunks.push(e.data);
+    const finished = new Promise(r => { rec.onstop = r; });
+    v.muted = false;
+    await new Promise(r => { v.onseeked = r; setTimeout(r, 4000); v.currentTime = trim.start; });
+    v.onseeked = () => { draw(); head(); };
+    rec.start(500);
+    await v.play();
+    await new Promise((res, no) => {
+      // the last frame of a video brings no "next frame" call, so the end is also watched by the "ended" event, a timer,
+      // and a limit of the clip's length plus 15 seconds. The page is drawn by a clock, never only when the video says it has a new frame
+      let done = false, was = -1, still = 0;
+      const finish = () => { if (done) return; done = true; v.removeEventListener('ended', finish); res(); };
+      v.addEventListener('ended', finish);
+      watch = setInterval(() => {
+        if (v.ended || v.currentTime >= trim.end - 0.04) return finish();
+        // the phone paused the video by itself (a call, another app): it goes on, or says so, instead of a video that stops in the middle
+        if (v.currentTime === was) { still++; if (still % 10 === 0) v.play().catch(() => {}); if (still > 60 && !done) { done = true; no(new Error(L('the phone stopped the video in the middle. Keep Mustatar open and try again', 'أوقف الجوال الفيديو في منتصفه. أبقِ مستطر مفتوحًا وحاول مرة أخرى'))); } } else { was = v.currentTime; still = 0; }
+      }, 150);
+      cap = setTimeout(finish, (len + 15) * 1000);
+      tick = setInterval(() => { if (done || v.currentTime >= trim.end) return; paint(ctx, W, H, false); say(Math.max(0, Math.min(1, (v.currentTime - trim.start) / len))); }, 1000 / 30);
+    });
+    v.pause(); clearInterval(tick); rec.stop(); await finished;
+    const type = (mime || 'video/webm').split(';')[0]; let out = new Blob(chunks, { type }); const info = {};
+    // the phone records in small pieces with no total length; some players and WhatsApp then show only the first 3 seconds.
+    // Rewritten as one ordinary MP4 with its full length (same picture and sound).
+    if (type === 'video/mp4' && window.JundMp4) out = await window.JundMp4.fix(out, info);
+    const r = { blob: out, tracks: info.tracks };
+    if (!(await whole(r, len))) throw new Error(L('only a part of it came out', 'خرج جزء منه فقط'));
+    return r;
+  } finally { clearInterval(watch); clearInterval(tick); clearTimeout(cap); v.pause(); v.onseeked = () => { draw(); head(); }; stream.getTracks().forEach(t => t.stop()); hold.remove(); }
+}
+// the finished video: he sees all of it, then shares or saves it
+function readySheet(blob, name, len) {
+  const d = document.createElement('dialog'), url = URL.createObjectURL(blob), file = new File([blob], name, { type: blob.type }), can = !!navigator.canShare?.({ files: [file] });
+  d.className = 'cf-dlg st-ready'; d.dir = AR ? 'rtl' : 'ltr'; d.setAttribute('data-noi18n', '');
+  const mb = (blob.size / 1048576).toFixed(1);
+  d.innerHTML = `<b class="cf-t">${L('Your video is ready', 'الفيديو جاهز')}</b><video src="${url}" controls playsinline preload="metadata"></video>
+    <p class="muted fine">${dg(fmt(len))} · ${L(`${mb} MB`, `${dg(mb)} م.ب`)}${can && onIphone() ? ' · ' + L('To keep it in Photos: Share, then “Save Video”.', 'لحفظه في الصور: مشاركة، ثم «حفظ الفيديو».') : ''}</p>
+    <div class="st-subs-status muted fine" id="rd-st" aria-live="polite"></div>
+    <div class="cf-b"><button type="button" class="ghost" id="rd-x">${L('Close', 'إغلاق')}</button><button type="button" class="${can ? 'ghost' : 'primary'}" id="rd-save">${L('Save', 'حفظ')}</button>${can ? `<button type="button" class="primary" id="rd-share">${L('Share', 'مشاركة')}</button>` : ''}</div>`;
+  document.body.appendChild(d); d.showModal(); d.addEventListener('close', () => { d.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000); });
+  const st = t => { d.querySelector('#rd-st').textContent = t; }, q = s => d.querySelector(s);
+  q('#rd-x').onclick = () => d.close();
+  q('#rd-save').onclick = async () => { const r = await J.download(blob, name); st(r?.ok === false ? L('✗ Could not save it.', '✗ تعذّر الحفظ.') : L('✓ Saved to your downloads.', '✓ حُفظ في التنزيلات.')); };
+  if (can) q('#rd-share').onclick = async () => {   // nothing before share(): the tap must still be fresh
+    try { await navigator.share({ files: [file] }); st(L('✓ Shared.', '✓ تمت المشاركة.')); }
+    catch (e) { if (e.name !== 'AbortError') { st(L('✗ The phone did not open the share window. Tap Share again, or Save.', '✗ لم يفتح الجوال نافذة المشاركة. اضغط مشاركة مرة أخرى، أو حفظ.')); window.JundReport?.problem('studio share: ' + (e.name || e)); } }
+  };
 }
 
 /* ---------- video → its words: the script, and subtitles burned into the video (Arabic, English, or both) ---------- */
@@ -1213,22 +1263,19 @@ function placeTr(base) {
     t.y = Math.min(0.94, base.y + hOf(base) / 2 + hOf(t) / 2 + 0.025);
   }
 }
+// the page "Translate and correct" does the work (translate.js); its result comes back here, under the text on the picture
 async function translate() {
   const cur = sel || layers.at(-1), l = cur?.of ? layers.find(x => x.id === cur.of) || cur : cur, src = (l?.text || $('#st-text').value).trim();
   if (!src || src === 'Your text' || src === 'اكتب هنا') { status(L('Write a text first (tap Aa), then tap Translate.', 'اكتب نصًا أولًا (اضغط Aa)، ثم اضغط ترجمة.')); return; }
-  const toEn = J.langOf(src) === 'ar', b = $('#st-tr'); b.disabled = true; status('⏳ Translating…');
-  try {
-    const ask = (extra = '') => J.callServer({ assistant: true, json: false, maxTokens: 800, system: `Translate the user's text into ${toEn ? 'clear, natural English' : 'clear, eloquent Arabic'} for a social-media picture. If it is a Quran verse, give the meaning faithfully (like Saheeh International) and do not add anything. If it is a hadith or a scholar's words, translate faithfully. Translate only — never summarise, explain, add headings, a summary, notes, the source or the original. Every word of the answer must be in ${toEn ? 'English (no Arabic words at all)' : 'Arabic'}. Return only the translation, no quotes.`, user: src + extra });
-    let r = await ask();
-    if (toEn ? /[\u0600-\u06ff]/.test(r.text) : /[a-z]{4,}/i.test(r.text.replace(/\b(Allah|Quran|Muhammad)\b/gi, ''))) r = await ask(toEn ? '\n\n(Answer in English only, with no Arabic word.)' : '\n\n(أجب بالعربية فقط.)');
-    const t = r.text.trim().replace(/^\*\*?[^*\n]{0,40}(summary|translation|ملخص|الترجمة)[^*\n]{0,20}\*\*?:?\s*/i, '').replace(/^["“]|["”]$/g, '').trim(); if (!t) throw new Error('No translation came back');
-    const base = l || addLayer({ text: src });
-    snap();
-    layers = layers.filter(x => x.of !== base.id);
-    const n = { id: newId(), of: base.id, text: t, look: 'classic', font: toEn ? 'elegant' : 'naskh', color: base.color, size: 0.04, align: base.align, x: base.x, y: base.y };
-    layers.push(n); placeTr(base); fitText(base); sel = n; $('#st-text').value = t; sync(); draw(); status('✓ Translation added under your text — drag it where you like.');
-  } catch (e) { status('✗ ' + J.errText(e)); }
-  b.disabled = false;
+  window.JundTranslate?.open({ text: src, use: { label: L('Put it under my text', 'ضعها تحت نصي'),
+    corrected: t => { snap(); if (l) { l.text = t; fitText(l); sel = l; } $('#st-text').value = t; sync(); draw(); status(L('✓ Corrected.', '✓ صُحّح.')); },
+    translation: (t, to) => {
+      const base = l || addLayer({ text: src });
+      snap();
+      layers = layers.filter(x => x.of !== base.id);
+      const n = { id: newId(), of: base.id, text: t, look: 'classic', font: to === 'ar' ? 'naskh' : J.langOf(t) === 'ar' || !/[A-Za-z]/.test(t) ? 'modern' : 'elegant', color: base.color, size: 0.04, align: base.align, x: base.x, y: base.y };
+      layers.push(n); placeTr(base); fitText(base); sel = n; $('#st-text').value = t; sync(); draw(); status('✓ Translation added under your text — drag it where you like.');
+    } } });
 }
 
 /* ---------- design ideas for the text: tap one to apply it ---------- */

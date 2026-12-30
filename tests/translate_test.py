@@ -10,7 +10,8 @@ def ok(c, name, more=""):
 AI = """window.__asked = []; window.__clip = ''; Object.defineProperty(navigator, 'clipboard', { value: { writeText: async t => { window.__clip = t; } }, configurable: true });
 window.__ai = o => { const u = JSON.parse(o.user); __asked.push({ ...u, sys: o.system, careful: o.careful });
   if (window.__fail) throw Object.assign(new Error('busy'), { code: 'ai_busy' });
-  if (/عين/.test(u.text)) { const m = u.meant[0]?.meaning || ''; return { corrected: 'رأيت عينًا في القرية.', translation: /spy|جاسوس/.test(m) ? 'I saw a spy in the village.' : /well|بئر/.test(m) ? 'I saw a well in the village.' : 'I saw a spring in the village.', unclear: m ? [] : [{ word: 'عينا', options: [{ m: 'نبع ماء', w: 'spring' }, { m: 'جاسوس', w: 'spy' }, { m: 'نبع ماء', w: 'spring' }] }, { word: 'not there', options: [{ m: 'a', w: 'a' }, { m: 'b', w: 'b' }] }] }; }
+  if (/عين/.test(u.text)) { const m = u.meant[0]?.meaning || ''; return { corrected: m ? u.text : 'رأيت عينًا في القرية.', translation: /spy|جاسوس/.test(m) ? 'I saw a spy in the village.' : /well|بئر/.test(m) ? 'I saw a well in the village.' : 'I saw a spring in the village.', unclear: m ? [] : [{ word: 'عينا', options: [{ m: 'نبع ماء', w: 'spring' }, { m: 'جاسوس', w: 'spy' }, { m: 'نبع ماء', w: 'spring' }] }, { word: 'not there', options: [{ m: 'a', w: 'a' }, { m: 'b', w: 'b' }] }] }; }
+  if (/موعدا/.test(u.text)) return { corrected: u.text, translation: 'He set a time, then gave an example.', unclear: [{ word: 'ضرب', options: [{ m: 'حدد', w: 'set' }, { m: 'ذكر', w: 'gave' }] }] };
   if (/bank/.test(u.text)) return { corrected: 'She goes to the bank.', translation: u.to === 'Arabic' ? 'هي تذهب إلى المصرف.' : 'Elle va à la banque.', unclear: [] };
   if (/twice/.test(u.text)) return __asked.length % 2 ? { corrected: u.text, translation: 'still in English words here', unclear: [] } : { corrected: u.text, translation: 'مرة ثانية بالعربية', unclear: [] };
   return { corrected: u.text, translation: u.to === 'English' ? 'Peace be upon you.' : 'السلام عليكم', unclear: [] }; };
@@ -36,7 +37,7 @@ async def main():
             # 2. another meaning
             await pg.click("#tl-mean .tl-o[data-k='1']"); await pg.wait_for_timeout(60); await answer(); await shot("3-meaning")
             m = await pg.evaluate("__asked.at(-1).meant"); ok(await tx("#tl-tr .tl-t") == "I saw a spy in the village." and "جاسوس" in m[0]["meaning"], f"{lang}: a tap on another meaning translates with it", m)
-            ok(await pg.get_attribute("#tl-mean .tl-o[data-k='1']", "aria-pressed") == "true" and await pg.locator("#tl-mean .tl-o:not(.tl-other)").count() == 2, f"{lang}: the choices stay, and he can change his mind")
+            ok(await pg.get_attribute("#tl-mean .tl-o[data-k='1']", "aria-pressed") == "true" and await pg.locator("#tl-mean .tl-o:not(.tl-other)").count() == 2, f"{lang}: the choices stay, and he can change his mind"); ok(await pg.locator("#tl-fix ins").count() >= 2, f"{lang}: and the corrections stay as they were")
             await pg.click(".tl-other"); await pg.fill(".tl-own input", "بئر"); await pg.click(".tl-own button"); await pg.wait_for_timeout(60); await answer()
             ok(await tx("#tl-tr .tl-t") == "I saw a well in the village." and await pg.evaluate("__asked.at(-1).meant.length") == 1, f"{lang}: a meaning in his own words")
             await pg.click("#tl-c1"); ok(await pg.evaluate("__clip") == "I saw a well in the village.", f"{lang}: copied clean"); await pg.click("#tl-u2"); ok(await pg.input_value("#tl-in") == "رأيت عينًا في القرية." and await pg.locator(".tl-ok").count() == 1, f"{lang}: the correction goes into his text")
@@ -44,6 +45,7 @@ async def main():
             await pg.fill("#tl-in", "she go to the bank"); ok(await pg.input_value("#tl-to") == "ar", f"{lang}: English goes to Arabic by itself"); await pg.click("#tl-go"); await answer(); ok("المصرف" in await tx("#tl-tr .tl-t") and await pg.evaluate("getComputedStyle(document.querySelector('#tl-tr .tl-t')).direction") == "rtl", f"{lang}: the Arabic reads from the right")
             await pg.evaluate("(() => { const s = document.querySelector('#tl-to'); s.value = 'fr'; s.dispatchEvent(new Event('change')); })()"); await pg.wait_for_timeout(60); await answer(); ok("banque" in await tx("#tl-tr .tl-t"), f"{lang}: choosing another language translates again")
             await pg.evaluate("localStorage.removeItem('jn_trTo'); JundTranslate.open({ text: 'say it twice please, my friend' }); __asked.length = 0; 1"); await answer(); ok(await tx("#tl-tr .tl-t") == "مرة ثانية بالعربية" and await pg.evaluate("__asked.length") == 2, f"{lang}: an answer in the wrong language is asked for again")
+            await pg.evaluate("JundTranslate.open({ text: 'ضرب موعدا ثم ضرب مثلا' }); 1"); await answer(); ok(await pg.locator("#tl-mean").count() == 0, f"{lang}: a word used in both its senses is not a question")
             # 4. verses
             await pg.evaluate("__asked.length = 0; JundTranslate.open({ text: 'إن مع العسر يسرا' }); 1"); await answer(); t = await tx("#tl-tr"); await shot("4-verse")
             ok(await pg.evaluate("__asked.length") == 0 and "hardship" in t.lower() and ("6" in t or "٦" in t) and await pg.locator("#tl-fix ins, #tl-mean").count() == 0, f"{lang}: a verse gets the published translation with its place, and no AI", t)

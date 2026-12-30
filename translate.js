@@ -30,7 +30,8 @@ async function ask({ text, to, meant = [], signal, extra = '' }) {
   const has = new Set(meant.map(x => x.word));
   return { corrected: typeof o.corrected === 'string' && o.corrected.trim() ? o.corrected.trim() : text, translation: o.translation.trim(),
     unclear: (Array.isArray(o.unclear) ? o.unclear : []).map(u => ({ word: String(u?.word || '').trim(), options: (Array.isArray(u?.options) ? u.options : []).map(x => ({ m: String(x?.m || '').trim().slice(0, 90), w: String(x?.w || '').trim().slice(0, 60) })).filter((x, i, a) => x.m && a.findIndex(y => y.m === x.m) === i).slice(0, 4) }))
-      .filter(u => u.word && u.options.length > 1 && !has.has(u.word) && text.toLowerCase().includes(u.word.toLowerCase())).slice(0, 3) };
+      .filter(u => u.word && u.options.length > 1 && !has.has(u.word) && text.toLowerCase().includes(u.word.toLowerCase())
+        && u.options.filter(x => x.w && o.translation.toLowerCase().includes(x.w.toLowerCase())).length < 2).slice(0, 3) };   // a word that stands twice, once in each sense («ضرب موعدا … ضرب مثلا»), is not a question
 }
 // the script of the answer must be the script of the language asked for (the free AI sometimes answers in the text's own language)
 const wrongScript = (t, to) => { const a = (t.match(/[\u0621-\u064A]/g) || []).length, l = (t.match(/[A-Za-z]/g) || []).length; return rtl(to) ? l > a * 2 && l > 12 : a > l && a > 6; };
@@ -101,7 +102,10 @@ async function go(st) {
     let r = await ask({ text, to, meant: st.meant, signal: my.signal, extra });
     if (wrongScript(r.translation, to)) r = await ask({ text, to, meant: st.meant, signal: my.signal, extra: extra + `\nThe translation must be written in ${nameOf(to)}.` });
     if (!alive()) return;
+    // only the meaning was changed: his corrections and the questions stay as they were
+    if (st.meant.length) { r.unclear = []; if (st.fixed?.text === text) r.corrected = st.fixed.corrected; }
     if (q && !window.JundSources.bones(r.corrected).includes(q.bones || window.JundSources.bones(text))) r.corrected = text;   // the words of a verse are never "corrected"
+    st.fixed = { text, corrected: r.corrected };
     paint(st, text, to, { ...r, part: q?.part ? placeOf(q.part) : '' });
   } catch (e) { if (!alive() || e.name === 'AbortError') return; out.innerHTML = `<p class="tl-err">✗ ${esc(J.errText(e))}</p>`; }
   finally { if (alive()) { b.disabled = false; out.classList.remove('tl-wait'); } }

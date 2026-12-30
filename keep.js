@@ -894,11 +894,15 @@ Return JSON only: {"title": "the corrected title", "text": "the corrected note, 
   const count = [...dt, ...db].filter(x => x.t === 'add').length;
   const show = parts => parts.map(x => x.t === 'same' ? esc(x.s) : x.t === 'del' ? `<del>${esc(x.s)}</del>` : `<ins>${esc(x.s)}</ins>`).join('');
   const out = $('#kp-fix-out', d);
-  if (!count) { out.innerHTML = `<p class="kp-fixok">✓ ${t('No mistakes found.', 'لا أخطاء، الملاحظة سليمة.')}</p><div class="cf-b"><button type="button" class="primary" id="kp-fix-ok">${t('Done', 'تم')}</button></div>`; $('#kp-fix-ok', d).onclick = () => d.close(); return; }
+  // the same place translates too, with the meanings to choose from; the translation goes under the note
+  const trBtn = body.trim() ? `<button type="button" class="ghost" id="kp-fix-tr">${t('Translate', 'ترجم')}</button>` : '';
+  const toTr = () => { const b = $('#kp-fix-tr', d); if (b) b.onclick = () => { d.close(); window.JundTranslate?.open({ text: fixed, use: lines ? null : { label: t('Add it under my note', 'أضفها تحت ملاحظتي'),
+    corrected: x => { cur.text = x; dirty(true); paintContent(); }, translation: x => { cur.text = String(cur.text || '').trimEnd() + '\n\n' + x; dirty(true); paintContent(); toast(t('✓ Added under your note', '✓ أُضيفت تحت ملاحظتك')); } } }); }; };
+  if (!count) { out.innerHTML = `<p class="kp-fixok">✓ ${t('No mistakes found.', 'لا أخطاء، الملاحظة سليمة.')}</p><div class="cf-b">${trBtn}<button type="button" class="primary" id="kp-fix-ok">${t('Done', 'تم')}</button></div>`; $('#kp-fix-ok', d).onclick = () => d.close(); toTr(); return; }
   out.innerHTML = `<p class="muted fine">${t(`${count} correction(s). Red is removed, green is the correction.`, `${num(count)} تصحيح. الأحمر يُحذف، والأخضر هو الصواب.`)}</p>
     ${title !== (cur.title || '') ? `<div class="kp-fixv kp-fixt" dir="auto">${show(dt)}</div>` : ''}<div class="kp-fixv" dir="auto">${show(db)}</div>
-    <div class="cf-b"><button type="button" class="ghost" id="kp-fix-no">${t('Keep mine', 'أبقِ كما هي')}</button><button type="button" class="primary" id="kp-fix-yes">${t('Apply corrections', 'اعتمد التصحيح')}</button></div>`;
-  $('#kp-fix-no', d).onclick = () => d.close();
+    <div class="cf-b">${trBtn}<button type="button" class="ghost" id="kp-fix-no">${t('Keep mine', 'أبقِ كما هي')}</button><button type="button" class="primary" id="kp-fix-yes">${t('Apply corrections', 'اعتمد التصحيح')}</button></div>`;
+  $('#kp-fix-no', d).onclick = () => d.close(); toTr();
   $('#kp-fix-yes', d).onclick = () => {
     const before = { title: cur.title, text: cur.text, items: cur.items ? JSON.parse(JSON.stringify(cur.items)) : null };
     cur.title = title; const ti = $('#kp-title'); if (ti) ti.value = title;

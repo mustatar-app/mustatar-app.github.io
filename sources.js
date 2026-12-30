@@ -50,6 +50,8 @@ function findSayings(words, k = 2) {
   const q = [...new Set(words.flatMap(stems))], list = window.JundDaily?.SAYINGS || [];
   return list.map((x, i) => { const st = new Set(stems(x.ar)); return { ...x, i, n: q.filter(w => st.has(w)).length }; }).filter(x => x.n > 1 || (x.n && q.length < 5)).sort((a, b) => b.n - a.n).slice(0, k);
 }
+// a text that is nothing but one whole verse. The same words can be in two surahs; the first place is given
+function exact(text) { const b = bones(text); if (b.length < 5) return null; for (const su of Q) { const i = su.b.indexOf(b); if (i >= 0) return verse(su.s, i + 1); } return null; }
 /* the longest pieces of a text that stand in the Quran or in our hadiths: [{ i, j, mark }] over its words */
 let allQ, allH;
 function runs(text, min = 4) {
@@ -244,5 +246,5 @@ async function complete(q) {
   const en = !/[\u0621-\u064A]{3}.*[\u0621-\u064A]{3}/.test(t.replace(t.slice(r.from, r.to), '')), body = await fill(all.map(x => `[[${x.s}:${x.a}]]`).join('\n'), en ? 'en' : 'ar');
   return (en ? (all.length > 1 ? 'These words come in more than one verse:' : 'The verse is:') : (all.length > 1 ? 'وردت هذه الكلمات في أكثر من آية:' : 'الآية كاملة:')) + '\n' + body;
 }
-window.JundSources = { daily, complete, own, CASE, load, runs, find, findHadith, findVerses, forAI, islamic, personal, fill, audit, drop, verse, hadith, plain };
+window.JundSources = { bones, exact, daily, complete, own, CASE, load, runs, find, findHadith, findVerses, forAI, islamic, personal, fill, audit, drop, verse, hadith, plain };
 })();

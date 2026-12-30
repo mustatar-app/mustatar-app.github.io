@@ -51,6 +51,7 @@ const PLACES = () => [
   ['Weekly review', 'مراجعة الأسبوع', 'week review المراجعة', meRow('review')],
   ['Focus session', 'جلسة تركيز', 'focus pomodoro concentrate تركيز', () => window.JundFeatures?.openFocus()],
   ['Focus lock (stay in the app)', 'قفل التركيز (ابقَ في التطبيق)', 'lock block distraction airplane phone قفل حجب منع', () => window.JundLock?.open()],
+  ['Translate and correct', 'ترجمة وتصحيح', 'translate translation grammar spelling proofread correct meaning language ترجمة ترجم تصحيح املاء إملاء نحو معنى لغة', () => window.JundTranslate?.open()],
   ['Alarm', 'المنبّه', 'alarm wake up clock منبه استيقاظ', () => window.JundAlarm?.open()],
   ['Timer and stopwatch', 'المؤقت وساعة الإيقاف', 'timer stopwatch مؤقت', () => window.JundCount?.open('timer')],
   ['Countdowns (Ramadan, Eid, exams)', 'العدّ التنازلي (رمضان، العيد، الاختبارات)', 'countdown ramadan eid عد تنازلي رمضان عيد', () => window.JundCount?.open('list')],

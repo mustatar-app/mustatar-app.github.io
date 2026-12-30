@@ -56,10 +56,10 @@ async def run(b, lang):
     # Studio translation: only the translation, no "summary", and never with the notes format
     calls = []
     await pg.expose_function("seen", lambda x: calls.append(x))
-    await pg.evaluate("""JN.callServer = async (o) => { seen(JSON.stringify({ a: o.assistant, s: o.system.slice(0, 200) })); return { text: '**Executive Summary:** My Lord, increase me in knowledge.' }; }; 1""")
+    await pg.evaluate("""JN.callServer = async (o) => { seen(JSON.stringify({ a: o.assistant, s: o.system.slice(0, 200) })); return { text: JSON.stringify({ corrected: 'رب زدني علما', translation: 'My Lord, increase me in knowledge.', unclear: [] }) }; }; 1""")
     await pg.evaluate("JN.show('studio')"); await pg.wait_for_timeout(500)
     await pg.evaluate("document.querySelector('#st-text').value = 'رب زدني علما'; document.querySelector('#st-text').dispatchEvent(new Event('input'))")
-    await pg.evaluate("document.querySelector('#st-tr').click()"); await pg.wait_for_timeout(600)
+    await pg.evaluate("document.querySelector('#st-tr').click()"); await pg.click("#tl-u1"); await pg.wait_for_timeout(400)
     t = await pg.evaluate("document.querySelector('#st-text').value")
     check(t == "My Lord, increase me in knowledge.", f"[{lang}] Studio translate gives only the translation: {t!r}")
     check(calls and json.loads(calls[0])["a"] is True, f"[{lang}] the translation is asked as a plain job (no notes format added)")

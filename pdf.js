@@ -96,7 +96,7 @@ async function picture(u) {
 async function photos(list, have, about) {
   const out = new Map(), chosen = {}; if (navigator.onLine === false) return { out, chosen: have || {} };
   const want = have ? list.filter(x => have[x.name]) : list.slice(0, 24), lands = have ? null : landsIn(about), used = new Set(), stop = Date.now() + 25000; let got = 0;
-  await Promise.all([0, 1].map(async () => { for (let x; (x = want.shift());) { if (got >= 12 || Date.now() > stop) return; try { const f = have?.[x.name] || await find(x.name, x.near, lands, used); if (!f || !/^https:\/\/upload\.wikimedia\.org\//.test(f.u)) continue; out.set(x.name, { im: await picture(f.u), by: f.by }); chosen[x.name] = f; got++; } catch (e) { console.warn('photo', x.name, String(e?.message || e)); } } }));
+  await Promise.all([0, 1].map(async () => { for (let x; (x = want.shift());) { if (got >= 12 || Date.now() > stop) return; try { const f = have?.[x.name] || await find(x.name, x.near, lands, used); if (!f || !/^https:\/\/(?:upload|thumb)\.wikimedia\.org\//.test(f.u)) continue; out.set(x.name, { im: await picture(f.u), by: f.by }); chosen[x.name] = f; got++; } catch (e) { console.warn('photo', x.name, String(e?.message || e)); } } }));
   return { out, chosen: have || chosen };
 }
 

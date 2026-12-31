@@ -80,6 +80,8 @@ async def main():
             # the shape of the file: phone pages, a cover, contents that jump, bookmarks, cards, a real photo with its credit, words to search
             w = words(raw); every = " ".join(w); place = "Shubra" ; town = "Taif" if lang == "en" else "الطائف"
             check(raw.count(b"/MediaBox [0 0 360 640]") >= 1 and b"595" not in b"".join(re.findall(rb"/MediaBox \[[^\]]*\]", raw)), f"{lang}: pages the size of a phone")
+            got = await pg.evaluate("[...document.fonts].filter(f => /^Doc /.test(f.family.replace(/['\"]/g, '')) && f.status === 'loaded').length")
+            check(got >= (3 if lang == "en" else 6), f"{lang}: titles and text are drawn in the letters made for documents ({got})")
             check(b"/Outlines" in raw and raw.count(b"/Dest") >= 10, f"{lang}: bookmarks, and a contents page that jumps ({raw.count(b'/Dest')})")
             check(len(w) == f["n"] and town in every and place in every, f"{lang}: the words of every page can be searched ({len(w)})")
             check(raw.count(b"google.com/maps/search") == 3, f"{lang}: each place and hotel opens on the map ({raw.count(b'google.com/maps/search')})")

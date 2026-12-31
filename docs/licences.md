@@ -45,5 +45,5 @@ Small parts of Playfair Display, Comfortaa, Caveat, Bebas Neue, Amiri, Aref Ruqa
 the SIL Open Font License; renamed as it asks. The full text and the names: `vendor/fonts/CLOCK-OFL.txt`.
 
 ## The letters (`vendor/fonts/`)
-All are free to use and to carry in an app (SIL Open Font Licence 1.1): Inter, Vazirmatn, Amiri and Amiri Quran, and
+All are free to use and to carry in an app (SIL Open Font Licence 1.1): Alexandria, Source Serif 4, Noto Naskh Arabic and Source Sans 3 (the letters of the PDF files, texts in `vendor/fonts/DOC-OFL.txt`), Inter, Vazirmatn, Amiri and Amiri Quran, and
 Scheherazade New (its licence: `vendor/fonts/SCHEHERAZADE-OFL.txt`). Taken from the Fontsource packages.

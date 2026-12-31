@@ -459,10 +459,24 @@ export default {
     if (path === '/research' && req.method === 'POST') {
       const b = await req.json().catch(() => ({}));
       const q = String(b.q || '').trim().slice(0, 600); if (!q) return json({ error: 'empty', code: 'bad' }, 400, h);
-      if (!await spend(env, 'research', 150)) return json({ error: 'Daily web search limit reached. Try again tomorrow.', code: 'limit' }, 429, h);
-      const r = await AI.research(env, { question: q, lang: b.lang === 'en' ? 'en' : 'ar', context: String(b.context || '').slice(0, 4000), full: b.full === true });
-      if (!r.ok) return json({ error: r.code === 'noclaude' ? 'Web search needs the Claude key.' : 'The web search did not answer. Try again.', code: r.code || 'ai_busy', detail: r.detail }, r.code === 'noclaude' ? 501 : 502, h);
-      return json({ text: r.text, sources: r.sources, searches: r.searches }, 200, h);
+      // a whole guide looks up twice as much, so it counts twice in the day's ceiling
+      const full = b.full === true, limit = () => json({ error: 'Daily web search limit reached. Try again tomorrow.', code: 'limit' }, 429, h);
+      if (!await spend(env, 'research', 150) || full && !await spend(env, 'research', 150)) return limit();
+      const ask = { question: q, lang: b.lang === 'en' ? 'en' : 'ar', context: String(b.context || '').slice(0, 4000), full, maxUses: full ? 8 : 4 };
+      const answer = r => r.ok ? { text: r.text, sources: r.sources, searches: r.searches }
+        : { error: r.code === 'noclaude' ? 'Web search needs the Claude key.' : 'The web search did not answer. Try again.', code: r.code || 'ai_busy', detail: r.detail };
+      // step by step, one line of JSON each; the last line is the answer
+      if (b.steps === true && AI.claudeKey(env)) {
+        const { readable, writable } = new TransformStream(), out = writable.getWriter(), enc = new TextEncoder(), say = o => out.write(enc.encode(JSON.stringify(o) + '\n')).catch(() => {});
+        ctx.waitUntil((async () => {
+          say({ step: { start: true } });
+          try { say(answer(await AI.research(env, { ...ask, onStep: step => say({ step }) }))); } catch { say(answer({ ok: false })); }
+          await out.close().catch(() => {});
+        })());
+        return new Response(readable, { status: 200, headers: { ...h, 'content-type': 'application/x-ndjson; charset=utf-8', 'cache-control': 'no-store' } });
+      }
+      const r = await AI.research(env, ask);
+      return json(answer(r), r.ok ? 200 : r.code === 'noclaude' ? 501 : 502, h);
     }
 
     /* ----- paste any link → the recording or the page's words, for notes (link.js) ----- */

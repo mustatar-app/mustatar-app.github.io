@@ -1111,11 +1111,7 @@ a, .link { color: var(--accent); }
 .is-working[data-sec]::after { content: " · " attr(data-sec); -webkit-text-fill-color: var(--muted, #8a8a8f); font-size: .85em; font-variant-numeric: tabular-nums; }
 @keyframes wk-spin { to { transform: rotate(360deg); } }
 @keyframes wk-shine { from { background-position: 100% 0; } to { background-position: -150% 0; } }
-.net-bar { position: fixed; inset: 0 0 auto 0; height: 2px; z-index: 9999; pointer-events: none; opacity: 0; transition: opacity .3s; overflow: hidden; }
-.net-bar::after { content: ""; position: absolute; top: 0; bottom: 0; width: 35%; background: linear-gradient(90deg, transparent, var(--accent, #8CCBFF), transparent); animation: wk-bar 1.2s ease-in-out infinite; }
-body.net-busy .net-bar { opacity: 1; }
-@keyframes wk-bar { from { left: -35%; } to { left: 100%; } }
-@media (prefers-reduced-motion: reduce) { .is-working, .is-working::before, .net-bar::after { animation-duration: 3s; } }
+@media (prefers-reduced-motion: reduce) { .is-working, .is-working::before { animation-duration: 3s; } }
 
 /* ---------- today's reminder: short up front, details on tap ---------- */
 #screen-assistant .remind .rm-verse { font-size: 1.12rem; line-height: 1.75; -webkit-line-clamp: 2; }
@@ -3410,3 +3406,21 @@ dialog.pd-dlg { width: 100vw; max-width: 760px; height: 100dvh; max-height: 100d
 .pd-top, .pd-foot { flex: none; display: flex; align-items: center; gap: 10px; padding: 10px 14px; } .pd-top { padding-top: calc(10px + env(safe-area-inset-top, 0px)); } .pd-foot { padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
 .pd-top b { flex: 1; min-width: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .pd-foot button { flex: 1; min-height: 48px; }
 .pd-pages { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 12px 12px; display: grid; gap: 12px; align-content: start; } .pd-pages img { width: 100%; height: auto; display: block; border-radius: 6px; box-shadow: 0 1px 6px rgb(0 0 0 / .28); } .pd-wait { text-align: center; color: var(--ink-2); padding: 40px 0; }
+
+/* the line of work in the chat: what is being done now, on one line, and for how long; the arrow opens every step */
+.msg.working .ws summary { display: flex; max-width: 100%; min-height: 40px; } .msg.working .ws-now { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.msg.working .ws-t { flex: none; color: var(--ink-2); font-size: .85rem; font-variant-numeric: tabular-nums; } .msg.working .ws-t:empty { display: none; }
+/* the list of chats: a breathing dot while a chat is being worked on, a still one when its answer waits to be read */
+.dr-dot { flex: none; align-self: center; width: 9px; height: 9px; margin-inline: 4px 2px; border-radius: 50%; background: var(--gold); } .dr-dot.go { animation: dr-breathe 1.6s ease-in-out infinite; } @keyframes dr-breathe { 50% { opacity: .25; transform: scale(.7); } }
+@media (prefers-reduced-motion: reduce) { .dr-dot.go { animation: none; opacity: .6; } }
+
+/* a PDF with pages the size of a phone screen: cards for places and hotels, a cover, a page of contents (pdf.js) */
+.pd-phone { font-size: 13.5px; line-height: 1.6; } .pd-phone[dir="rtl"] { font-size: 14.5px; line-height: 1.85; } .pd-phone h1 { font-size: 25px; } .pd-phone .pd-date { font-size: 11.5px; }
+.pd-phone .md-h { margin-top: 20px; } .pd-phone :is(h3, h4).md-h { font-size: 1.42em; } .pd-phone p { margin-bottom: 9px; } .pd-phone blockquote { margin: 10px 0 12px; padding: 11px 15px; } .pd-phone table { font-size: .95em; }
+.pd-col .pd-its { display: grid; gap: 12px; margin: 8px 0 14px; } .pd-col .pd-it { padding: 13px 14px 12px; } .pd-col .pd-it-h { display: flex; align-items: flex-start; gap: 9px; margin-bottom: 7px; }
+.pd-col .pd-it .pd-it-h .pd-no { flex: none; margin-top: .16em; padding: 1px 6px; font-size: 11px; font-weight: 700; line-height: 1.5; color: #fff !important; } .pd-col .pd-it .pd-it-h .pd-name { flex: 1; min-width: 0; font-size: 1.16em; font-weight: 700; line-height: 1.4; color: #1f2a4d !important; }
+.pd-col .pd-ph { height: 136px; margin: 2px 0 3px; } .pd-col .pd-by { display: block; margin: 0 0 7px; font-size: 8.5px; line-height: 1.4; color: #667085; }
+.pd-col .pd-row { display: grid; grid-template-columns: 82px 1fr; gap: 10px; padding: 6px 0; } .pd-col .pd-it .pd-row .pd-k { color: #667085 !important; font-size: .88em; } .pd-col .pd-val { font-weight: 500; } .pd-col .pd-map { display: inline-block; margin-top: 7px; font-weight: 600; font-size: .95em; }
+.pd-toc h1 { margin-bottom: 14px; } .pd-toc a { display: flex; gap: 14px; padding: 11px 0; color: #1d2433; } .pd-toc a span { flex: 1; min-width: 0; font-weight: 500; } .pd-col.pd-toc a > b:last-child { color: #b8893a !important; font-weight: 700; }
+.pd-cover { box-sizing: border-box; padding: 62px 30px 24px; color: #fff; background: #141d3b; } .pd-cover .pd-line { display: block; width: 46px; height: 3px; margin-bottom: 20px; } .pd-cover h1 { margin: 6px 0 12px; font-size: 32px; line-height: 1.3; color: #fff; }
+.pd-col.pd-cover p.pd-c-s { color: #dfe5f3 !important; } .pd-cover p { margin: 0 0 14px; font-size: 14px; } .pd-col.pd-cover p.pd-c-d { color: #e6c48a !important; font-size: 12.5px; margin: 0; } .pd-cover .pd-c-f { font-weight: 600; } .pd-cover .pd-ph { height: 214px; margin-top: 18px; } .pd-cover .pd-by { color: #b9c3da; margin-top: 5px; }

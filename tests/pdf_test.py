@@ -1,7 +1,8 @@
 """The assistant makes a real PDF, and a search never looks like a failure (his two pictures of 31 December): "add all of them to a
 pdf" gives a file with pages, links and nothing invented; while the web is searched the line moves and no red mark shows.
 python3 -m http.server 8765 in the repo, then: python3 tests/pdf_test.py http://localhost:8765/ [folder for the files]"""
-import asyncio, base64, json, os, re, sys
+import asyncio, base64, json, os, re, sys, zlib
+from urllib.parse import parse_qs, urlparse
 from playwright.async_api import async_playwright
 BASE = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8765/"
 OUT = sys.argv[2] if len(sys.argv) > 2 else ""
@@ -9,11 +10,21 @@ fails = []
 def check(ok, msg):
     print(("PASS " if ok else "FAIL ") + msg, flush=True)
     if not ok: fails.append(msg)
-GUIDE = {"en": "Here is the guide to four cities in the south-west.\n\n## Taif\nCool air and rose farms. Best from March to May.\n\n| Place | Open | Price |\n|---|---|---|\n| Al Rudaf Park | 16:00–23:00 | free |\n| Shubra Palace | 08:00–14:00 | SAR 10 |\n\n## Hotels\n- **Awaliv Hotel (Taif):** about SAR 320 a night\n- **Blue Inn (Abha):** about SAR 275 a night (فندق النسيم الأزرق)\n\n" + "\n\n".join(f"## Day {i}\nMorning: the old market and the museum. Afternoon: the mountain road, with a stop at the viewpoint. Evening: dinner in the centre.\n- Bring a jacket\n- Leave before 16:00" for i in range(1, 8)),
-         "ar": "هذا دليل أربع مدن في الجنوب الغربي.\n\n## الطائف\nهواء بارد ومزارع الورد. أفضل وقت من مارس إلى مايو.\n\n| المكان | المواعيد | السعر |\n|---|---|---|\n| منتزه الردف | ١٦:٠٠–٢٣:٠٠ | مجاني |\n| قصر شبرا (Shubra Palace) | ٠٨:٠٠–١٤:٠٠ | ١٠ ريال |\n\n## الفنادق\n- **فندق عوالف (الطائف):** نحو ٣٢٠ ريالًا لليلة\n- **فندق Blue Inn (أبها):** نحو ٢٧٥ ريالًا لليلة\n\n" + "\n\n".join(f"## اليوم {i}\nصباحًا: السوق القديم والمتحف. وبعد الظهر: طريق الجبل، مع وقفة عند المطل. ومساءً: العشاء في وسط المدينة.\n- خذ معطفًا\n- اخرج قبل ١٦:٠٠" for i in "١٢٣٤٥٦٧")}
+GUIDE = {"en": "Here is the guide to four cities in the south-west.\n\n## Taif\nCool air and rose farms. Best from March to May.\n\n| Place | Open | Price |\n|---|---|---|\n| Al Rudaf Park | 16:00–23:00 | free |\n| Shubra Palace | 08:00–14:00 | SAR 10 |\n\n| Hotel | Price | Rating | Cancelling |\n|---|---|---|---|\n| Awaliv International Hotel | SAR 320 | 8.4 | free |\n\n## Hotels\n- **Awaliv Hotel (Taif):** about SAR 320 a night\n- **Blue Inn (Abha):** about SAR 275 a night (فندق النسيم الأزرق)\n\n" + "\n\n".join(f"## Day {i}\nMorning: the old market and the museum. Afternoon: the mountain road, with a stop at the viewpoint. Evening: dinner in the centre.\n- Bring a jacket\n- Leave before 16:00" for i in range(1, 8)),
+         "ar": "هذا دليل أربع مدن في الجنوب الغربي.\n\n## الطائف\nهواء بارد ومزارع الورد. أفضل وقت من مارس إلى مايو.\n\n| المكان | المواعيد | السعر |\n|---|---|---|\n| منتزه الردف | ١٦:٠٠–٢٣:٠٠ | مجاني |\n| قصر شبرا (Shubra Palace) | ٠٨:٠٠–١٤:٠٠ | ١٠ ريال |\n\n| الفندق | السعر | التقييم | الإلغاء |\n|---|---|---|---|\n| فندق عوالف | ٣٢٠ ريالًا | ٨٫٤ | مجاني |\n\n## الفنادق\n- **فندق عوالف (الطائف):** نحو ٣٢٠ ريالًا لليلة\n- **فندق Blue Inn (أبها):** نحو ٢٧٥ ريالًا لليلة\n\n" + "\n\n".join(f"## اليوم {i}\nصباحًا: السوق القديم والمتحف. وبعد الظهر: طريق الجبل، مع وقفة عند المطل. ومساءً: العشاء في وسط المدينة.\n- خذ معطفًا\n- اخرج قبل ١٦:٠٠" for i in "١٢٣٤٥٦٧")}
 SRC = [{"title": "Hotels in Taif (official list)", "url": "https://example.org/hotels/taif-hotels-list-6049/"}, {"title": "Visit times", "url": "https://example.org/times?a=1&b=(2)"}]
 SAY = {"en": ("Make me a complete tour guide with the prices and hotels", "Add all of them to a pdf file and make it professional and focused", "I am looking up the prices.", "Four cities in the south-west", "Undo"),
        "ar": ("اعمل لي دليل رحلة كاملًا بالأسعار والفنادق", "ضعها كلها في ملف PDF واجعله مرتبًا", "أبحث عن الأسعار.", "أربع مدن في الجنوب الغربي", "تراجع")}
+def words(raw):
+    """every page's hidden words, read out of the file itself"""
+    out = []
+    for m in re.finditer(rb"/Length (\d+)[^>]*>>\s*stream\r?\n", raw):
+        s = raw[m.end():m.end() + int(m[1])]
+        if s[:2] == b"\xff\xd8": continue
+        try: s = zlib.decompress(s)
+        except zlib.error: pass
+        if b" Tr" in s: out.append("".join(bytes.fromhex(h.decode()).decode("utf-16-be", "ignore") for h in re.findall(rb"<([0-9A-Fa-f]+)>\s*Tj", s)))
+    return out
 last = lambda pg: pg.locator(".msg.ai").last
 async def say(pg, t): await pg.fill("#as-text", t); await pg.click("#as-send")
 async def main():
@@ -30,6 +41,14 @@ async def main():
                 if len(hits) == 1: return await r.fulfill(status=502, headers=head, json={"error": "busy", "code": "ai_busy"})
                 await gate.wait(); await r.fulfill(headers=head, json={"text": body, "sources": SRC, "searches": 2})
             await c.route("**/research", research); await c.route("**/api.aladhan.com/**", lambda r: r.abort())
+            asked = []; cors = {"access-control-allow-origin": "*"}
+            async def commons(r):
+                q = parse_qs(urlparse(r.request.url).query)["gsrsearch"][0]; asked.append(q)
+                name = {"Shubra Palace": "Shubra Palace, Taif", "Al Rudaf Park": "A garden in another town"}.get(q, "Something else")
+                await r.fulfill(headers=cors, json={"query": {"pages": {"1": {"index": 1, "title": f"File:{name}.jpg", "imageinfo": [{"mime": "image/jpeg", "width": 3000, "height": 2000, "thumburl": "https://upload.wikimedia.org/t/" + ("right" if "Shubra" in name else "wrong") + ".jpg", "url": "x", "extmetadata": {"Artist": {"value": "<b>Sami P.</b>"}, "LicenseShortName": {"value": "CC BY-SA 4.0"}}}]}}}})
+            shots = []
+            async def upload(r): shots.append(r.request.url); await r.fulfill(headers=cors, content_type="image/jpeg", body=base64.b64decode(await pg.evaluate("(() => { const c = document.createElement('canvas'); c.width = 960; c.height = 640; const g = c.getContext('2d'); g.fillStyle = '#58806a'; g.fillRect(0, 0, 960, 640); return c.toDataURL('image/jpeg').split(',')[1]; })()")))
+            await c.route("https://commons.wikimedia.org/**", commons); await c.route("https://upload.wikimedia.org/**", upload)
             await pg.goto(BASE); await pg.wait_for_timeout(1500)
             await pg.evaluate("window.__sent = []; JN.callServer = async o => { __sent.push(o); return window.__next(o); }; 1")
             nxt = lambda o: pg.evaluate("o => { window.__next = () => ({ stop: 'STOP', text: JSON.stringify(o) }); }", o)
@@ -55,9 +74,17 @@ async def main():
             raw = base64.b64decode(f["b"])
             if OUT: open(f"{OUT}/guide-{lang}.pdf", "wb").write(raw)
             xref = int(re.search(rb"startxref\n(\d+)", raw)[1]); objs = [int(x) for x in re.findall(rb"(\d{10}) 00000 n", raw)]
-            check(raw.startswith(b"%PDF-1.4") and raw[xref:xref + 4] == b"xref" and all(re.match(rb"%d 0 obj" % (i + 1), raw[o:o + 12]) for i, o in enumerate(objs)), f"{lang}: a sound PDF file")
+            check(raw.startswith(b"%PDF-1.5") and raw[xref:xref + 4] == b"xref" and all(re.match(rb"%d 0 obj" % (i + 1), raw[o:o + 12]) for i, o in enumerate(objs)), f"{lang}: a sound PDF file")
             check(f["n"] == f["saved"] and f["n"] >= 2 and raw.count(b"/Type /Page ") == f["n"] and len(raw) < 700_000 * f["n"], f"{lang}: {f['n']} pages, {len(raw) // 1024} KB")
             check(b"/URI (https://example.org/hotels/taif-hotels-list-6049/)" in raw and b"made-up" not in raw and "False" not in f["html"], f"{lang}: its links work, and an invented link is left out")
+            # the shape of the file: phone pages, a cover, contents that jump, bookmarks, cards, a real photo with its credit, words to search
+            w = words(raw); every = " ".join(w); place = "Shubra" ; town = "Taif" if lang == "en" else "الطائف"
+            check(raw.count(b"/MediaBox [0 0 360 640]") >= 1 and b"595" not in b"".join(re.findall(rb"/MediaBox \[[^\]]*\]", raw)), f"{lang}: pages the size of a phone")
+            check(b"/Outlines" in raw and raw.count(b"/Dest") >= 10, f"{lang}: bookmarks, and a contents page that jumps ({raw.count(b'/Dest')})")
+            check(len(w) == f["n"] and town in every and place in every, f"{lang}: the words of every page can be searched ({len(w)})")
+            check(raw.count(b"google.com/maps/search") == 3, f"{lang}: each place and hotel opens on the map ({raw.count(b'google.com/maps/search')})")
+            check(shots and all("right" in u for u in shots) and "CC BY-SA 4.0" in every and "Sami" in every, f"{lang}: only a photo that names the place, with its credit ({shots})")
+            check(not any("Awaliv" in q or "عوالف" in q for q in asked), f"{lang}: no photo is guessed for a hotel ({asked})")
             await pg.wait_for_timeout(900); cb, dock = await pg.locator(".pd-card").bounding_box(), await pg.locator(".as-input").bounding_box()
             check(cb["y"] > 0 and cb["y"] + cb["height"] <= dock["y"] + 1, f"{lang}: the file is seen at once, above the writing box ({cb['y']:.0f}+{cb['height']:.0f}, {dock['y']:.0f})")
             pale = await pg.evaluate("h => { const e = document.createElement('div'); e.className = 'pd-col'; e.innerHTML = h; document.body.append(e); const l = [...e.querySelectorAll('*')].filter(x => x.textContent.trim() && getComputedStyle(x).color.match(/\\d+/g).slice(0, 3).reduce((s, v) => s + +v, 0) > 460).map(x => x.tagName); e.remove(); return l; }", f["html"])
@@ -96,6 +123,13 @@ async def main():
         await pg.evaluate("JN.serverFetch = async (p, i) => { __q.push(JSON.parse(i?.body || '{}').context || ''); return new Response(JSON.stringify({ text: 'لا أستطيع إنشاء ملف PDF هنا، لكن انسخ الجدول. الأسعار تقريبية.\\n\\n1. فندق النسيم: ٣١١ ريالًا لليلة، وفيه موقف وإفطار وهو قريب من وسط المدينة.\\n2. فندق الجبل: ٢٩٢ ريالًا لليلة، وهو هادئ وبعيد عن الزحام.', sources: [] }), { status: 200 }); }; JN.callServer = async () => ({ stop: 'STOP', text: JSON.stringify({ reply: 'أبحث لك', actions: [{ do: 'research', q: 'أسعار فنادق أبها' }] }) }); 1")
         await say(pg, "أعطني أسعار فنادق أبها لليلتين في ملف PDF"); await pg.wait_for_function("document.querySelectorAll('.pd-card').length === 3", timeout=15000); t = await last(pg).inner_text()
         check("لا أستطيع" not in t and "الأسعار تقريبية" in t and "٣١١" in t and "أسعار فنادق أبها لليلتين" in await pg.locator(".pd-card").last.inner_text() and "puts your answer in a PDF" in await pg.evaluate("__q.at(-1)"), f"from the web into a PDF, with its own name ({t[:80]!r})")
+        # 8. his own notes: a "Place" column in minutes is no guide and is sent nowhere; A4 when he wants to print
+        gone = []; await c.route("https://commons.wikimedia.org/**", lambda r: (gone.append(1), r.abort())[1])
+        r = await pg.evaluate("""async () => { const t = (h, r) => '<div class="md"><div class="md-tw"><table><thead><tr>' + h.map(x => `<th>${x}</th>`).join('') + '</tr></thead><tbody><tr>' + r.map(x => `<td>${x}</td>`).join('') + '</tr></tbody></table></div></div>';
+          const see = async o => { const f = await JundPdf.make({ title: 'x', lang: 'en', ...o }); return new TextDecoder('latin1').decode(await f.blob.arrayBuffer()); };
+          const a = await see({ html: t(['Date', 'Subject', 'Who', 'Place'], ['3 May', 'Budget', 'Sami', 'Room 4']) }), b = await see({ html: t(['Place', 'Why'], ['Shubra Palace', 'old']) }), c = await see({ size: 'a4', html: '<div class="md"><p>hello</p></div>' });
+          return [a.includes('google.com/maps'), b.includes('google.com/maps'), /MediaBox \\[0 0 59/.test(c)]; }""")
+        check(r == [False, True, True] and not gone, f"minutes stay minutes, private names are not looked up, and A4 is there for printing ({r}, {len(gone)})")
         yes = ["Add all of them to a pdf file and make it professional and focused", "make a pdf", "turn this chat into a PDF", "حوّلها إلى PDF", "أبغى ملف بي دي اف", "send me that as pdf"]
         no = ["summarize this pdf", "How do I open a PDF?", "read the pdf I attached", "لخص هذا ملف PDF", "what do I have today", "don't make a pdf"]
         r = await pg.evaluate("([a, b]) => [a.filter(x => !JundBrain.pdf(x)), b.filter(x => JundBrain.pdf(x))]", [yes, no]); check(r == [[], []], f"it knows when a PDF is wanted ({r})")

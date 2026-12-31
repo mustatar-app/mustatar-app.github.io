@@ -55,28 +55,34 @@ function cards(box, p, lang) {
 const COMMON = new Set('the of in at and al el park national museum mountain mount jabal jebel wadi valley lake island islands beach corniche waterfall waterfalls village palace castle fort mosque forest road center centre old city town heritage dam crater mountains rock farm farms garden gardens zoo market souq'.split(' '));
 // «AlUla», «Al-'Ula» and «Al Ula» are one name; so are أ and ا, ة and ه
 const words = s => String(s).replace(/['’‘`ʿʾ]/g, '').replace(/\bA[lL][-\s]?(?=[A-Z])/g, ' ').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f\u064B-\u0655\u0670]/g, '').replace(/ة/g, 'ه').replace(/(^|[^\p{L}])(?:وال|ال)(?=\p{L}{3})/gu, '$1').replace(/\bal[-\s]/g, ' ').split(/[^\p{L}\p{N}]+/u).filter(x => x.length > 2);
-const fits = (name, file) => { const f = new Set(words(file)), own = words(name).filter(x => !COMMON.has(x)); return own.length > 0 && own.every(x => f.has(x)); };
+// Almaa and Alma, Wahbah and Wahba, Disah1 and Disah are written both ways
+const same = x => x.replace(/\d+$/, '').replace(/(\p{L})\1/gu, '$1').replace(/([a-z]{3})h$/, '$1');
+const SMALL = new Set('the of in at and for national old new city town heritage'.split(' '));
+// every word of the place's name stands in the photo's name («Abha Dam» is not just any picture of Abha)
+const fits = (name, file) => { const f = new Set(words(file).map(same)), own = words(name).filter(x => !SMALL.has(x)).map(same); return own.length > 0 && own.every(x => f.has(x)); };
 const NOT = /\b(map|logo|flag|diagram|plan|sign|portrait|selfie|people|woman|women|man|men|girl|boy|children|stamp|coin|poster|location|space|satellite|iss\d+|banner|graph|panoramio|profiles?|hotel|road|street|airport)\b|خريطة|شعار|فندق|مطار/i;
 // the same name stands in many countries (there is a «جبل الفيل» in Chad): the photo's own words must agree with the town or the country of the guide
 let LANDS = null;
 const landsIn = s => {
   if (!LANDS) { LANDS = []; try { const n = ['en', 'ar'].map(l => new Intl.DisplayNames([l], { type: 'region' })); for (let a = 65; a < 91; a++) for (let b = 65; b < 91; b++) { const c = String.fromCharCode(a, b); for (const d of n) { const x = d.of(c); if (x && x !== c && x.length > 3 && !/unknown|غير معروف/i.test(x)) LANDS.push([c, ' ' + words(x).join(' ') + ' ']); } } } catch {} LANDS.push(['SA', ' saudi '], ['SA', ' سعوديه ']); }
-  const t = ' ' + words(s).join(' ') + ' ', out = new Set(LANDS.filter(([, w]) => w.trim() && t.includes(w)).map(x => x[0])); if (/\bSAR\b/.test(s)) out.add('SA'); if (!out.size && /ريال(?!ا?ً?ا?\s*(?:عماني|قطري|يمني|إيراني))/.test(s)) out.add('SA'); for (const [c, w] of [['TD', 'تشاد'], ['YE', 'اليمن'], ['LB', 'لبنان'], ['MA', 'المغرب']]) if (new RegExp(`(^|[^\\p{L}])[بفل]?${w}`, 'u').test(s)) out.add(c); return out;
+  const t = ' ' + words(s).join(' ') + ' ', out = new Set(LANDS.filter(([, w]) => w.trim() && t.includes(w)).map(x => x[0])); if (/SAR\b/.test(s)) out.add('SA'); if (!out.size && /ريال(?!ا?ً?ا?\s*(?:عماني|قطري|يمني|إيراني))/.test(s)) out.add('SA'); for (const [c, w] of [['TD', 'تشاد'], ['YE', 'اليمن'], ['LB', 'لبنان'], ['MA', 'المغرب']]) if (new RegExp(`(^|[^\\p{L}])[بفل]?${w}`, 'u').test(s)) out.add(c); return out;
 };
-const agrees = (about, near, lands) => { const t = new Set(words(about)), town = words(near).filter(x => !COMMON.has(x)), of = landsIn(about); if ([...of].some(x => lands.has(x))) return true; if (of.size) return false; return town.some(x => t.has(x)); };
+const agrees = (about, near, lands) => { const t = new Set(words(about)), town = words(near).filter(x => !COMMON.has(x)), of = landsIn(about); return [...of].some(x => lands.has(x)) || town.some(x => t.has(x)); };
 const plain = h => { const d = new DOMParser().parseFromString(String(h || ''), 'text/html'); return d.body.textContent.replace(/\s+/g, ' ').trim(); };
 // «جبل السودة (Jabal Sawda)»: the name in brackets is looked for too, first the one in Latin letters
 const namesOf = n => { const in_ = /\(([^)]{3,50})\)/.exec(n)?.[1], out_ = n.replace(/\(.*?\)/g, ' ').replace(/\s+/g, ' ').trim(); return [in_, out_].filter(Boolean).sort((a, b) => /[a-z]/i.test(b) - /[a-z]/i.test(a)); };
-async function find(full, near, lands, used) { const l = namesOf(full); for (const n of near && !full.includes(near) ? [`${l[0]} ${near}`, ...l] : l) { const f = await findOne(n, near, lands, used); if (f) return f; } return null; }
-async function findOne(name, near, lands, used) {
+async function find(full, near, lands, used) { for (const n of namesOf(full)) for (const q of near && !n.includes(near) ? [`${n} ${near}`, n] : [n]) { const f = await findOne(n, q, near, lands, used); if (f) return f; } return null; }
+async function findOne(name, q0, near, lands, used) {
   if (!words(name).some(x => !COMMON.has(x))) return null;
-  const q = new URLSearchParams({ action: 'query', format: 'json', origin: '*', generator: 'search', gsrnamespace: 6, gsrlimit: 10, gsrsearch: name, prop: 'imageinfo', iiprop: 'url|size|mime|extmetadata', iiurlwidth: 960, iiextmetadatafilter: 'Artist|LicenseShortName|ImageDescription|Categories' });
+  const q = new URLSearchParams({ action: 'query', format: 'json', origin: '*', generator: 'search', gsrnamespace: 6, gsrlimit: 10, gsrsearch: q0, prop: 'imageinfo', iiprop: 'url|size|mime|extmetadata', iiurlwidth: 960, iiextmetadatafilter: 'Artist|LicenseShortName|ImageDescription|Categories' });
   let r; for (let i = 0; i < 3; i++) { r = await fetch('https://commons.wikimedia.org/w/api.php?' + q, { signal: AbortSignal.timeout(6000) }); if (r.status !== 429 && r.status !== 503) break; await new Promise(y => setTimeout(y, 1500 * (i + 1))); }   // it asks to go slower
   if (!r.ok) throw new Error('commons ' + r.status);
   const all = Object.values((await r.json()).query?.pages || {}).sort((a, b) => a.index - b.index);
-  for (const x of all) {
-    const i = x.imageinfo?.[0], title = x.title.replace(/^File:/, '').replace(/\.\w+$/, ''); if (!i || i.mime !== 'image/jpeg' || i.width < 900 || i.width < i.height * 1.15 || NOT.test(title) && !NOT.test(name) || !fits(name, title) || used.has(x.title)) continue;
-    if (!agrees(`${title} | ${plain(i.extmetadata?.ImageDescription?.value).slice(0, 600)} | ${plain(i.extmetadata?.Categories?.value)}`, near, lands)) continue;
+  // first a photo whose own name says the place, then one that is filed under it
+  for (const byTitle of [true, false]) for (const x of all) {
+    const i = x.imageinfo?.[0], title = x.title.replace(/^File:/, '').replace(/\.\w+$/, ''); if (!i || i.mime !== 'image/jpeg' || i.width < 900 || i.width < i.height || NOT.test(title) && !NOT.test(name) || used.has(x.title)) continue;
+    const cats = plain(i.extmetadata?.Categories?.value); if (byTitle ? !fits(name, title) : !cats.split('|').some(c => fits(name, c) && words(c).length <= words(name).length + 2)) continue;
+    if (!agrees(`${title} | ${plain(i.extmetadata?.ImageDescription?.value).slice(0, 600)} | ${cats}`, near, lands)) continue;
     const lic = plain(i.extmetadata?.LicenseShortName?.value); if (!/^(cc|public domain|pd)/i.test(lic)) continue;
     used.add(x.title); return { u: i.thumburl || i.url, by: `${plain(i.extmetadata?.Artist?.value).replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').slice(0, 40) || 'Wikimedia Commons'} · ${lic} · Wikimedia Commons` };
   }
@@ -90,7 +96,7 @@ async function picture(u) {
 async function photos(list, have, about) {
   const out = new Map(), chosen = {}; if (navigator.onLine === false) return { out, chosen: have || {} };
   const want = have ? list.filter(x => have[x.name]) : list.slice(0, 24), lands = have ? null : landsIn(about), used = new Set(), stop = Date.now() + 25000; let got = 0;
-  await Promise.all([0, 1].map(async () => { for (let x; (x = want.shift());) { if (got >= 12 || Date.now() > stop) return; try { const f = have?.[x.name] || await find(x.name, x.near, lands, used); if (!f || !/^https:\/\/upload\.wikimedia\.org\//.test(f.u)) continue; out.set(x.name, { im: await picture(f.u), by: f.by }); chosen[x.name] = f; got++; } catch (e) { console.warn('photo', x.name, String(e?.message || e)); } } }));
+  await Promise.all([0, 1].map(async () => { for (let x; (x = want.shift());) { if (got >= 12 || Date.now() > stop) return; try { const f = have?.[x.name] || await find(x.name, x.near, lands, used); if (!f || !/^https:\/\/(?:upload|thumb)\.wikimedia\.org\//.test(f.u)) continue; out.set(x.name, { im: await picture(f.u), by: f.by }); chosen[x.name] = f; got++; } catch (e) { console.warn('photo', x.name, String(e?.message || e)); } } }));
   return { out, chosen: have || chosen };
 }
 
@@ -103,8 +109,9 @@ function shell(p, lang, cls = '') {
 function neat(box, lang) {
   for (const q of box.querySelectorAll('.md > p')) {
     const a = [...q.querySelectorAll('a')]; if (a.length < 2 || q.textContent.replace(/\s+/g, '').length > a.reduce((n, x) => n + x.textContent.replace(/\s+/g, '').length, 0) + a.length) continue;
-    const ul = el('ul'); a.forEach(x => { const li = el('li'); li.append(x); ul.append(li); }); if (!q.previousElementSibling?.matches('.md-h')) q.before(Object.assign(document.createElement('h4'), { className: 'md-h', textContent: isRtl(lang) ? 'المصادر' : 'Sources' })); q.replaceWith(ul);
+    const ul = el('ul'); a.forEach(x => { const li = el('li'); x.dir = 'auto'; li.append(x); ul.append(li); }); if (!q.previousElementSibling?.matches('.md-h')) q.before(Object.assign(document.createElement('h4'), { className: 'md-h', textContent: isRtl(lang) ? 'المصادر' : 'Sources' })); q.replaceWith(ul);
   }
+  box.querySelectorAll('li > a').forEach(x => { x.dir = 'auto'; });
   for (const q of box.querySelectorAll('blockquote')) { const w = document.createTreeWalker(q, NodeFilter.SHOW_TEXT); for (let n; (n = w.nextNode());) n.data = n.data.replace(/^(\s*)- /, '$1• '); }
 }
 function column({ title, html, lang, date }, p) {
@@ -242,7 +249,7 @@ async function make(doc) {
   try {
     const count = cards(box, p, lang), its = [...box.querySelectorAll('.pd-it[data-kind="place"]')];
     // only a guide made from the web (it has its sources) looks for photos: the names in his own notes and minutes go nowhere
-    const web = /<a [^>]*href="https?:/i.test(html), ph = its.length && web ? await photos(its.map(x => ({ name: x.dataset.name, near: x.dataset.near })), doc.photos, `${title} ${box.textContent}`) : { out: pics, chosen: {} }; pics = ph.out;
+    const web = /<a [^>]*href="https?:/i.test(html), ph = its.length && web ? await photos(its.map(x => ({ name: x.dataset.name, near: x.dataset.near })), doc.photos, `${title} ${html.replace(/<[^>]+>/g, ' ')}`) : { out: pics, chosen: {} }; pics = ph.out;
     for (const it of its) { const f = pics.get(it.dataset.name); if (!f) continue; const im = el('div', 'pd-ph'); im.pic = f.im; const by = el('small', 'pd-by'); by.dir = 'ltr'; by.textContent = f.by; it.firstChild.after(im, by); }
     // a long document: a cover and a page of contents in front, and each part a bookmark
     let heads = [...box.querySelectorAll('h4.md-h')]; if (heads.length < 2) heads = [...box.querySelectorAll('h3.md-h')];

@@ -45,10 +45,10 @@ async def main():
             async def commons(r):
                 q = parse_qs(urlparse(r.request.url).query)["gsrsearch"][0]; asked.append(q)
                 name = {"Shubra Palace": "Shubra Palace, Taif", "Al Rudaf Park": "A garden in another town"}.get(q, "Something else")
-                await r.fulfill(headers=cors, json={"query": {"pages": {"1": {"index": 1, "title": f"File:{name}.jpg", "imageinfo": [{"mime": "image/jpeg", "width": 3000, "height": 2000, "thumburl": "https://upload.wikimedia.org/t/" + ("right" if "Shubra" in name else "wrong") + ".jpg", "url": "x", "extmetadata": {"Artist": {"value": "<b>Sami P.</b>"}, "Categories": {"value": "Palaces in Saudi Arabia"}, "LicenseShortName": {"value": "CC BY-SA 4.0"}}}]}}}})
+                await r.fulfill(headers=cors, json={"query": {"pages": {"1": {"index": 1, "title": f"File:{name}.jpg", "imageinfo": [{"mime": "image/jpeg", "width": 3000, "height": 2000, "thumburl": "https://thumb.wikimedia.org/t/" + ("right" if "Shubra" in name else "wrong") + ".jpg", "url": "x", "extmetadata": {"Artist": {"value": "<b>Sami P.</b>"}, "Categories": {"value": "Palaces in Saudi Arabia"}, "LicenseShortName": {"value": "CC BY-SA 4.0"}}}]}}}})
             shots = []
             async def upload(r): shots.append(r.request.url); await r.fulfill(headers=cors, content_type="image/jpeg", body=base64.b64decode(await pg.evaluate("(() => { const c = document.createElement('canvas'); c.width = 960; c.height = 640; const g = c.getContext('2d'); g.fillStyle = '#58806a'; g.fillRect(0, 0, 960, 640); return c.toDataURL('image/jpeg').split(',')[1]; })()")))
-            await c.route("https://commons.wikimedia.org/**", commons); await c.route("https://upload.wikimedia.org/**", upload)
+            await c.route("https://commons.wikimedia.org/**", commons); await c.route("https://thumb.wikimedia.org/**", upload)
             await pg.goto(BASE); await pg.wait_for_timeout(1500)
             await pg.evaluate("window.__sent = []; JN.callServer = async o => { __sent.push(o); return window.__next(o); }; 1")
             nxt = lambda o: pg.evaluate("o => { window.__next = () => ({ stop: 'STOP', text: JSON.stringify(o) }); }", o)

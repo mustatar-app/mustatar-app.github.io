@@ -1072,6 +1072,10 @@ async function send({ retryNotes = false, quiet = false, tries = 0 } = {}) {
     }
     if (typeof out?.reply !== 'string' || !out.reply.trim() || (out.actions != null && !Array.isArray(out.actions))) throw new Error('no json');
     if (deep && bestLesson && !/لم أجد|did not find/i.test(out.reply) && !out.reply.includes(bestLesson)) out.reply += (B.lang(t) === 'en' ? `\n\n(From your lesson: “${bestLesson}”)` : `\n\n(من درسك: «${bestLesson}»)`);
+    // prices from its memory are not an answer: they are thrown away, and the web is asked
+    if (!att && !religion && !out.actions?.some(a => a?.do === 'research') && B.madeUpPrices(out.reply, t, user)) {
+      const en = B.lang(t) !== 'ar'; out = { ...out, ask: '', reply: en ? 'I am looking up the real prices and times now, not from memory.' : 'أبحث الآن عن الأسعار والمواعيد الحقيقية، لا من الذاكرة.', actions: [...(out.actions || []).filter(a => a?.do !== 'note'), { do: 'research', q: t.slice(0, 500) }] };
+    }
     // only he gives orders: an action that comes from the words of a note or a file, not from his own, is left out
     const own = B.his(B.wanted(out.actions, t).filter(action => typeof action?.do === 'string'), t, att || scope.length ? 2 : ctx.includes('<<TEXT ') ? 1 : 0), acts = own.acts;
     if (own.left.length) out.reply = B.leftOut(out.reply, t, acts.length > 0);

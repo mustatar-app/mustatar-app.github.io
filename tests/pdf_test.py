@@ -86,6 +86,12 @@ async def main():
         await pg.evaluate("JN.callServer = async () => { throw Object.assign(new Error('x'), { code: 'ai_busy' }); }; 1")
         await say(pg, "put it in a pdf"); await pg.wait_for_function("document.querySelectorAll('.pd-card').length === 2", timeout=15000)
         check("as they stand above" in await last(pg).inner_text(), "with no AI at all he still gets the file, with the answers as they are, and is told so")
+        # 6. prices out of the AI's memory never reach him: the web is asked instead
+        await pg.evaluate("JundLater.ready.then(() => { window.__q = []; JN.serverFetch = async (p, i) => { __q.push([p, JSON.parse(i?.body || '{}').q]); return new Response(JSON.stringify({ text: 'Real: SAR 415 a night', sources: [] }), { status: 200 }); }; JN.callServer = async () => ({ stop: 'STOP', text: JSON.stringify({ reply: '**Abha Palace** ~650 SAR/night, open 09:00', actions: [] }) }); })")
+        await say(pg, "Which hotels in Abha are good, with prices?"); await pg.wait_for_function("document.querySelector('#as-log').innerText.includes('SAR 415')", timeout=10000)
+        t = await pg.inner_text("#as-log"); check("650" not in t and "not from memory" in t, "invented prices are thrown away and looked up")
+        r = await pg.evaluate("[JundBrain.madeUpPrices('It was 415 SAR', 'what was the hotel price?', 'SAR 415 a night'), JundBrain.madeUpPrices('Each pays 125 SAR', 'split 500 SAR between 4', '500 4'), JundBrain.madeUpPrices('نحو ٦٥٠ ريالًا', 'كم سعر الفندق', '')]")
+        check(r == [False, False, True], f"a price that stands in the chat, or a sum, is left alone ({r})")
         yes = ["Add all of them to a pdf file and make it professional and focused", "make a pdf", "turn this chat into a PDF", "حوّلها إلى PDF", "أبغى ملف بي دي اف", "send me that as pdf"]
         no = ["summarize this pdf", "How do I open a PDF?", "read the pdf I attached", "لخص هذا ملف PDF", "what do I have today", "don't make a pdf"]
         r = await pg.evaluate("([a, b]) => [a.filter(x => !JundBrain.pdf(x)), b.filter(x => JundBrain.pdf(x))]", [yes, no]); check(r == [[], []], f"it knows when a PDF is wanted ({r})")

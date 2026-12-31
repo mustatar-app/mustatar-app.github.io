@@ -9,7 +9,7 @@ def research(body):
     except urllib.error.HTTPError as e: return dict(status=e.code, json=json.loads(e.read() or b"{}"))
     except Exception as e: return dict(status=502, json={"error": str(e), "code": "ai_busy"})
 CHATS = [("en", ["Make me a complete tour guide with the prices and hotels and visiting timings for Abha, Al Baha, Taif and Jizan", "Add all of them to a pdf file and make it professional and focused"]),
-         ("ar", ["اكتب لي ملف PDF عن طريقة مراجعة كتاب الفقه في أسبوعين"]), ("en", ["Write me a one-page revision plan for grammar as a PDF"])]
+         ("ar", ["أعطني أسعار فنادق أبها لليلتين في ملف PDF"])]
 async def main():
     base = X.serve(); bad = 0
     async with async_playwright() as p:

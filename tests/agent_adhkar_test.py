@@ -32,7 +32,7 @@ async def main():
           JN.callServer = async () => ({ stop: 'STOP', text: JSON.stringify({ reply: 'أبحث لك الآن وأتابع الأسعار', actions: [{ do: 'research', q: 'لابتوب للدراسة بميزانية ٥٠٠٠ ريال في مكة' }, { do: 'watch', q: 'سعر لابتوب للدراسة أقل من ٤٥٠٠ ريال', what: 'سعر أقل', every: 8, days: 7 }] }) }); 1""")
         await pg.fill('#as-text', 'ابحث لي عن لابتوب وتابع لي الأسعار'); await pg.click('#as-send'); await pg.wait_for_timeout(1500)
         txt = await pg.evaluate("[...document.querySelectorAll('.msg.ai')].map(m => m.innerText).join('\\n')")
-        check('جرير' in txt and 'jarir.com' in txt, "web research shows its answer with sources")
+        check('جرير' in txt and await pg.locator('.msg.ai a[href="https://www.jarir.com/x"]').count() == 1, "web research shows its answer with sources")
         check('سأتابع هذا بنفسي' in txt and '/watch/add' in await pg.evaluate("window.__paths"), "a follow-up is set: it will keep checking by itself")
         # 3. news found while away comes into the chat
         await pg.evaluate("window.__found = [{ id: 'W1-2', q: 'سعر لابتوب', at: Date.now(), headline: 'نزل السعر', text: 'نزل السعر إلى ٤٢٩٩ ريال في أمازون', sources: [] }]; JundWatch.news(); 1"); await pg.wait_for_timeout(600)

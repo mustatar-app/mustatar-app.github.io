@@ -224,6 +224,13 @@ const PDF = /\bpdf\b|بي ?دي ?[إا]ف/i, THE_PDF = /(?:\b(?:this|that|the|my
 const pdf = q => { const t = String(q); if (!PDF.test(t) || /(?:how (?:do|can|to)|كيف|what is|ما هو|don'?t|do not|لا ت|بدون)/i.test(t)) return false; if (/\b(?:to|into|as|in)\s+(?:a|an|one)?\s*(?:\w+\s+)?pdf\b|(?:إلى|الى|على شكل|بصيغة|في ملف)\s*(?:ملف\s+)?(?:pdf|بي)/i.test(t)) return true; return !THE_PDF.test(t); };
 // … and of what is already in the chat ("add all of them to a pdf", «حوّلها إلى PDF»)
 const earlier = q => /\b(?:it|them|this|that|these|those|all|above|everything|chat|conversation|previous|last answer)\b|(?:ها|هم)(?![\p{L}])|هذا|هذه|ذلك|السابق|سبق|أعلاه|المحادثة|كل شيء|الكل/iu.test(String(q)) || String(q).trim().split(/\s+/).length < 5;
+// prices, hotels, tickets and opening hours change: an answer that gives prices nobody showed it is made up, and the web is asked
+const FRESH = /\b(?:prices?|costs?|cheap(?:est)?|hotels?|flights?|tickets?|fares?|fees?|rent(?:al)?|book(?:ing)?|offers?|tours?|trip|travel|timings?|opening hours|buy)\b|سعر|[أا]سعار|بكم|كم (?:يكلف|تكلف|سعر)|تكلف[ةه]|فندق|فنادق|طيران|رحل[ةه]|تذ(?:كر[ةه]|اكر)|عروض|رسوم|إيجار|ايجار|حجز|[أا]شتري|سياح/i;
+const MONEY = /(?:SAR|SR|USD|AED|INR|EUR|GBP|Rs\.?|[$€£₹]|ر\.س)\s*([\d٠-٩][\d٠-٩.,٬]*)|([\d٠-٩][\d٠-٩.,٬]*)\s*(?:(?:[-–]|to|إلى)\s*[\d٠-٩.,٬]+\s*)?(?:SAR|SR\b|USD|AED|INR|EUR|GBP|[€£₹$]|riyals?|dollars?|dirhams?|rupees?|ريال|دولار|درهم|روبي[ةه]|جنيه|ر\.س)/gi;
+const madeUpPrices = (reply, q, seen) => {
+  if (!FRESH.test(String(q)) || /%|٪/.test(q)) return false; const n = s => String(s).replace(/[٠-٩]/g, d => d.charCodeAt(0) - 0x660).replace(/[,٬]/g, '').replace(/\.$/, ''), have = new Set((n(seen).match(/\d+(?:\.\d+)?/g) || []));
+  return [...String(reply).matchAll(MONEY)].some(m => { const x = n(m[1] || m[2] || ''); return x && !have.has(x); });
+};
 // he wants the whole of it, not a short answer
 const long = q => pdf(q) || /\b(?:guide|complete|full|detailed|itinerary|report|everything|comprehensive|step by step)\b|دليل|كامل|شامل|مفص[ّ]?ل|بالتفصيل|تقرير|برنامج/i.test(String(q || ''));
 const minutes = q => /(?:اكتب|سج[ّ]?ل|حر[ّ]?ر|جه[ّ]?ز|سو[ِّ]*|اعمل|أعد)[^\n]{0,24}محضر|محضر\s+(?:اجتماع|جلسة)[^\n]{0,20}[:：]|\b(?:write|make|draft|prepare)\b[^\n]{0,24}\bminutes\b|meeting minutes\s*:/i.test(String(q));
@@ -253,5 +260,5 @@ function finished(q, acts) {
   const t = window.JundCal?.today?.() || '', open = (window.JundCal?.events?.() || []).filter(e => !e.done && !e.ext && e.repeat !== 'weekly' && e.date && e.date <= t).map(e => { const x = w(e.title); return { e, n: x.filter(y => said.has(y)).length / (x.length || 1) }; }).filter(x => x.n >= .6).sort((a, b) => b.n - a.n);
   return open.length && !(open[1] && open[1].n === open[0].n) ? { do: 'done', id: open[0].e.id } : null;
 }
-window.JundBrain = { pdf, earlier, long, fence, his, leftOut, over, honest, looping, finished, undone, strangeTimes, dayQuestion, system, days, prayers, lang, tidy, wanted, say, writing, feeling, minutes, wrongLang };
+window.JundBrain = { pdf, earlier, long, madeUpPrices, fence, his, leftOut, over, honest, looping, finished, undone, strangeTimes, dayQuestion, system, days, prayers, lang, tidy, wanted, say, writing, feeling, minutes, wrongLang };
 })();

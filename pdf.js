@@ -10,7 +10,7 @@
 (() => {
 'use strict';
 const SIZE = { phone: { W: 360, H: 640, M: 24, TOP: 40, BOTTOM: 48, K: 3, phone: true }, a4: { W: 595, H: 842, M: 54, TOP: 58, BOTTOM: 62, K: 2.5 } };
-const FONT = "'Inter', 'Vazirmatn', 'Amiri', sans-serif";
+const FONT = "'Doc Text', 'Inter', 'Vazirmatn', 'Amiri', sans-serif";
 const AR = '\\u0600-\\u06FF\\u0750-\\u077F\\u08A0-\\u08FF\\uFB50-\\uFDFF\\uFE70-\\uFEFF';
 // a word, a number or one sign: pieces that the browser never lays out in two directions
 const PIECE = new RegExp(`[${AR}\\u200c\\u200d]+|[^\\s${AR}()\\[\\]{}«»<>.,;:!?،؛؟"'“”‘’/\\\\-]+|[^\\s]`, 'gu');
@@ -244,7 +244,8 @@ function file(pages, title, lang, marks, { W, H }) {
 }
 async function make(doc) {
   const { title, html, lang = 'en', date = '' } = doc, p = SIZE[doc.size] || SIZE.phone, rtl = isRtl(lang), num = x => rtl ? x.toLocaleString('ar-EG') : String(x);
-  try { await Promise.all(['400', '600', '700'].flatMap(w => [document.fonts.load(`${w} 12px Inter`, 'Aé'), document.fonts.load(`${w} 12px Vazirmatn`, 'ا')])); if (/﴿/.test(html)) await document.fonts.load("20px 'Mustatar Quran'", 'ا'); } catch {}
+  // the PDF's own letters; with no internet the first time, the app's letters stand in for them
+  try { await Promise.race([Promise.all([['Inter', 'Vazirmatn'], ['Doc Text', 'Doc Text'], ['Doc Head', 'Doc Head']].flatMap(([a, b]) => ['400', '600'].flatMap(w => [document.fonts.load(`${w} 12px '${a}'`, 'Aé'), document.fonts.load(`${w} 12px '${b}'`, 'ا')])).map(x => x.catch(() => {}))), new Promise(y => setTimeout(y, 8000))]); if (/﴿/.test(html)) await document.fonts.load("20px 'Mustatar Quran'", 'ا'); } catch {}
   const box = column({ title, html, lang, date }, p), made = [box]; let pics = new Map();
   try {
     const count = cards(box, p, lang), its = [...box.querySelectorAll('.pd-it[data-kind="place"]')];

@@ -231,6 +231,8 @@ const madeUpPrices = (reply, q, seen) => {
   if (!FRESH.test(String(q)) || /%|٪/.test(q)) return false; const n = s => String(s).replace(/[٠-٩]/g, d => d.charCodeAt(0) - 0x660).replace(/[,٬]/g, '').replace(/\.$/, ''), have = new Set((n(seen).match(/\d+(?:\.\d+)?/g) || []));
   return [...String(reply).matchAll(MONEY)].some(m => { const x = n(m[1] || m[2] || ''); return x && !have.has(x); });
 };
+// «I don't have the current information» is no answer to a question the web can answer
+const gaveUp = (reply, q) => String(reply).length < 500 && (FRESH.test(String(q)) || long(q)) && /\b(?:don['’]t|do not|no) (?:currently )?(?:have|access)(?: (?:to|access to|any|the))*\s*(?:current|live|real[- ]?time|up[- ]to[- ]date|latest|specific|information|data|details)|(?:unable|not able) to (?:access|browse|look up|provide (?:current|live|real))|(?:لا أملك|لا تتوفر لدي|ليس لدي|ليست لدي|لا توجد لدي)[^.\n]{0,40}(?:معلومات|بيانات|أسعار|مواعيد|محد[ّ]?ثة|حالية)|لا أستطيع (?:الوصول|البحث|تصفح)/i.test(String(reply));
 // he wants the whole of it, not a short answer
 const long = q => pdf(q) || /\b(?:guide|complete|full|detailed|itinerary|report|everything|comprehensive|step by step)\b|دليل|كامل|شامل|مفص[ّ]?ل|بالتفصيل|تقرير|برنامج/i.test(String(q || ''));
 const minutes = q => /(?:اكتب|سج[ّ]?ل|حر[ّ]?ر|جه[ّ]?ز|سو[ِّ]*|اعمل|أعد)[^\n]{0,24}محضر|محضر\s+(?:اجتماع|جلسة)[^\n]{0,20}[:：]|\b(?:write|make|draft|prepare)\b[^\n]{0,24}\bminutes\b|meeting minutes\s*:/i.test(String(q));
@@ -260,5 +262,5 @@ function finished(q, acts) {
   const t = window.JundCal?.today?.() || '', open = (window.JundCal?.events?.() || []).filter(e => !e.done && !e.ext && e.repeat !== 'weekly' && e.date && e.date <= t).map(e => { const x = w(e.title); return { e, n: x.filter(y => said.has(y)).length / (x.length || 1) }; }).filter(x => x.n >= .6).sort((a, b) => b.n - a.n);
   return open.length && !(open[1] && open[1].n === open[0].n) ? { do: 'done', id: open[0].e.id } : null;
 }
-window.JundBrain = { pdf, earlier, long, madeUpPrices, fence, his, leftOut, over, honest, looping, finished, undone, strangeTimes, dayQuestion, system, days, prayers, lang, tidy, wanted, say, writing, feeling, minutes, wrongLang };
+window.JundBrain = { pdf, earlier, long, madeUpPrices, gaveUp, fence, his, leftOut, over, honest, looping, finished, undone, strangeTimes, dayQuestion, system, days, prayers, lang, tidy, wanted, say, writing, feeling, minutes, wrongLang };
 })();

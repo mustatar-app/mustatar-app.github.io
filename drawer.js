@@ -103,7 +103,7 @@ function paintChats() {
   const day = t => new Date(t).toLocaleDateString(AR ? 'ar-SA' : 'en-GB', { day: 'numeric', month: 'short' });
   $('#dr-chats', el).innerHTML = cs.length
     ? cs.map(c => { const tip = [c.summary, [...(c.log || [])].reverse().find(m => m.who !== 'me' && m.text && !m.working)?.text].find(x => x && !/interrupted before it|did not finish|قوطع|لم يكتمل/i.test(x)) || '';   // what the chat is about, never a line about a fault
-        return `<div class="dr-row${c.id === cur ? ' on' : ''}"><button type="button" class="dr-item dr-chat" data-c="${esc(c.id)}"><span class="dr-t"><b dir="auto">${esc(A()?.titleOf?.(c.title) || c.title)}</b>${tip ? `<small dir="auto">${esc(String(tip).replace(/[*#_`]/g, '').replace(/\s+/g, ' ').slice(0, 90))}</small>` : ''}</span><small class="dr-day">${day(c.t)}</small></button><button type="button" class="dr-del" data-d="${esc(c.id)}" aria-label="${L('Delete', 'حذف')}">✕</button></div>`; }).join('')
+        return `<div class="dr-row${c.id === cur ? ' on' : ''}"><button type="button" class="dr-item dr-chat" data-c="${esc(c.id)}"><span class="dr-t"><b dir="auto">${esc(A()?.titleOf?.(c.title) || c.title)}</b>${tip ? `<small dir="auto">${esc(String(tip).replace(/[*#_`]/g, '').replace(/\s+/g, ' ').slice(0, 90))}</small>` : ''}</span>${{ go: `<i class="dr-dot go" role="img" aria-label="${L('Working on it', 'يعمل الآن')}"></i>`, new: `<i class="dr-dot" role="img" aria-label="${L('New answer', 'جواب جديد')}"></i>` }[A()?.chatState?.(c.id)] || ''}<small class="dr-day">${day(c.t)}</small></button><button type="button" class="dr-del" data-d="${esc(c.id)}" aria-label="${L('Delete', 'حذف')}">✕</button></div>`; }).join('')
     : `<div class="dr-empty">${q ? L('No chat has that.', 'لا محادثة فيها ذلك.') : L('Your chats will be kept here.', 'ستُحفظ محادثاتك هنا.')}</div>`;
   el.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { A()?.openChat(b.dataset.c); J.show('assistant'); close(); });
   el.querySelectorAll('[data-d]').forEach(b => b.onclick = async () => { if (await window.JundConfirm(L('Delete this chat?', 'حذف هذه المحادثة؟'), { danger: true, yes: L('Delete', 'حذف') })) { A()?.deleteChat(b.dataset.d); paintChats(); } });
@@ -119,6 +119,7 @@ function dock() {
   if (docked()) { open(); document.body.classList.remove('vx-open'); } else if (el && !el.hidden && el.classList.contains('in') && !document.body.classList.contains('vx-open')) { el.classList.remove('in'); el.hidden = true; }
 }
 
+window.addEventListener('mustatar-chats', () => { if (el && !el.hidden) paintChats(); });
 build();
 wide.addEventListener?.('change', dock);
 setTimeout(dock, 300);

@@ -215,6 +215,25 @@ check(limits['openai/gpt-oss-20b']?.tokensMin === 6000 && last17.max_completion_
 const report = await AI.meterReport(env);
 check(report.free.groqHearReq === 200 && report.free.groqAudioSec === 14400 && report.free.groqWriteReq === 300, "the owner's page shows what Groq really gives now: 200 pieces, 4 hours, 300 answers");
 
+// 18. a search on the web tells its steps while it works, carries on after a pause, and gives the same answer as before
+{
+  const real = globalThis.fetch, asked = [], sse = es => new Response(es.map(e => `event: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`).join(''), { status: 200 });
+  const start = (index, content_block) => ({ type: 'content_block_start', index, content_block }), delta = (index, d) => ({ type: 'content_block_delta', index, delta: d }), end = index => ({ type: 'content_block_stop', index });
+  const first = [{ type: 'message_start', message: { usage: { input_tokens: 9 } } }, start(0, { type: 'server_tool_use', id: 's1', name: 'web_search', input: {} }), delta(0, { type: 'input_json_delta', partial_json: '{"query":"hotels in' }), delta(0, { type: 'input_json_delta', partial_json: ' Abha price"}' }), end(0),
+    start(1, { type: 'web_search_tool_result', tool_use_id: 's1', content: [{ type: 'web_search_result', url: 'https://a.example', title: 'A', encrypted_content: 'x' }, { type: 'web_search_result', url: 'https://b.example', title: 'B', encrypted_content: 'y' }] }), end(1), { type: 'message_delta', delta: { stop_reason: 'pause_turn' }, usage: { server_tool_use: { web_search_requests: 1 } } }, { type: 'message_stop' }];
+  const second = [{ type: 'message_start', message: { usage: {} } }, start(0, { type: 'text', text: '' }), delta(0, { type: 'text_delta', text: '# Guide\n\n## Ab' }), delta(0, { type: 'text_delta', text: 'ha\nFrom SAR 164' }), delta(0, { type: 'citations_delta', citation: { url: 'https://a.example', title: 'A' } }), end(0), { type: 'message_delta', delta: { stop_reason: 'end_turn' }, usage: { server_tool_use: { web_search_requests: 1 } } }, { type: 'message_stop' }];
+  let cut = false;
+  globalThis.fetch = async (u, i) => { asked.push(JSON.parse(i.body)); return cut ? sse(first.slice(0, 4)) : sse(asked.length === 1 ? first : second); };
+  const steps = [], e2 = { ANTHROPIC_API_KEY: 'k' }, a = await AI.research(e2, { question: 'q', lang: 'en', full: true, maxUses: 8, onStep: x => steps.push(x) });
+  check(a.ok && a.text === '# Guide\n\n## Abha\nFrom SAR 164' && a.sources.length === 1 && a.searches === 2, `the streamed answer is whole, with its sources (${a.text.length}, ${a.searches} searches)`);
+  check(JSON.stringify(steps) === JSON.stringify([{ search: 'hotels in Abha price' }, { found: 2 }, { write: 'Guide' }, { write: 'Abha' }]), `the steps are the real ones (${JSON.stringify(steps)})`);
+  check(asked[0].stream === true && asked[0].tools[0].max_uses === 8 && asked[1].messages[1].role === 'assistant' && asked[1].messages[1].content[0].input.query === 'hotels in Abha price' && asked[1].messages[1].content[1].content[0].encrypted_content === 'x', 'after a pause it carries on from what it had');
+  cut = true; const b = await AI.research(e2, { question: 'q', onStep: () => {} }); check(!b.ok && b.status === 502, 'an answer that is cut off is never shown as a whole one');
+  globalThis.fetch = async (u, i) => { asked.push(JSON.parse(i.body)); return new Response(JSON.stringify({ content: [{ type: 'text', text: 'Hi', citations: [] }], stop_reason: 'end_turn', usage: {} }), { status: 200 }); };
+  const c = await AI.research(e2, { question: 'q' }); check(c.ok && c.text === 'Hi' && !asked.at(-1).stream && asked.at(-1).tools[0].max_uses === 4, 'without steps it works as before');
+  globalThis.fetch = real;
+}
+
 // 15. Nothing set up at all → "nokey"
 const bare = { ACCOUNTS: env.ACCOUNTS };
 resp = await AI.talk(bare, ctx, h, { user: 'x' });

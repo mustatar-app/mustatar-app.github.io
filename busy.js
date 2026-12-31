@@ -1,6 +1,5 @@
 /* Mustatar — "it's working" everywhere. Any status that starts with ⏳ (transcribing, reading, making notes…)
-   becomes a moving spinner with shimmering text and a seconds counter, so you can see it is not stuck.
-   And while the app is talking to the AI, a thin line moves across the top of the screen. */
+   becomes a moving spinner with shimmering text and a seconds counter, so you can see it is not stuck. (No line at the top of the screen: his wish of 31 December.) */
 (() => {
 'use strict';
 const HG = /^\s*⏳\s*/;
@@ -34,22 +33,4 @@ setInterval(() => {
   for (const el of live) { const s = Math.round((Date.now() - el.dataset.w0) / 1000); if (s >= 3) el.dataset.sec = s < 60 ? s + 's' : Math.floor(s / 60) + 'm ' + String(s % 60).padStart(2, '0') + 's'; }
 }, 1000);
 
-// a moving line at the top while any request to the AI is running
-const bar = document.createElement('div'); bar.className = 'net-bar'; bar.setAttribute('aria-hidden', 'true'); document.body.appendChild(bar);
-let n = 0, t = null;
-const on = () => { n++; clearTimeout(t); t = setTimeout(() => n > 0 && document.body.classList.add('net-busy'), 350); };
-const off = () => { n = Math.max(0, n - 1); if (!n) { clearTimeout(t); document.body.classList.remove('net-busy'); } };
-const f0 = window.fetch.bind(window);
-window.fetch = (input, init) => {
-  const m = (init?.method || input?.method || 'GET').toUpperCase();
-  if (m === 'GET') return f0(input, init);
-  on();
-  return f0(input, init).then(r => {
-    if (!r.body || r.status < 200 || r.type === 'opaque') { off(); return r; }
-    // streamed answers: keep the line moving until the stream ends
-    const [a, b] = r.body.tee(); const rd = b.getReader();
-    (async () => { try { while (!(await rd.read()).done); } catch {} off(); })();
-    return new Response(a, { status: r.status, statusText: r.statusText, headers: r.headers });
-  }, e => { off(); throw e; });
-};
 })();

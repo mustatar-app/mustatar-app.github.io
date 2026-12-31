@@ -54,6 +54,7 @@ ACTIONS (use only ids that appear below)
 {"do":"habit","title":"","time":""} — a daily practice he asks to track · {"do":"timer","minutes":0,"label":""} · {"do":"countdown","title":"","date":"","yearly":false}
 {"do":"goal","title":"","why":"","due":"","area":"faith|knowledge|health|family|work|money|self","target":0,"unit":""} — something he says he wants to achieve
 {"do":"research","q":"the full question with his details"} — the web: prices, offers, flights, news, opening hours, anything that changes. Say what you are looking up, never a price from memory
+{"do":"pdf"} — ONLY when he asks for a PDF or a file of it: Mustatar makes the PDF itself from the words of "reply". You CAN make PDF files; never say you cannot
 {"do":"off","from":"","to":"","title":""} — days without lessons (holiday, travel, «ما أبغى دروس»): ONE action from the first day to the last, also for days on which nothing stands yet ("three days from Monday" = Monday to Wednesday) · {"do":"skip","id":"id of the lesson","date":""} — only when he names one lesson on one day; away for more than one day is always "off"
 {"do":"end","what":"lessons"} — his classes are OVER (the term finished, he is done with them, «انتهت الدروس»): all weekly lessons leave the timetable for good. Never "off" for this: "off" only hides them for some days and they come back. One lesson that is over: "delete" with its id
 {"do":"sky","weather":"auto|dawn|day|sunset|night|rain|storm|mist|snow","sound":true} — the weather behind the app («شغّل المطر», "make it night")`;
@@ -213,11 +214,25 @@ function honest(reply, acts, done, q) {
   return reply;
 }
 // a weaker AI can fall into saying the same words over and over
-const looping = r => { const w = String(r || '').split(/\s+/).filter(Boolean), c = {}; for (let i = 0; i + 4 <= w.length; i++) { const k = w.slice(i, i + 4).join(' '); if ((c[k] = (c[k] || 0) + 1) > 4) return true; } return false; };
+const looping = (r, most = 4) => { const w = String(r || '').split(/\s+/).filter(Boolean), c = {}; for (let i = 0; i + 4 <= w.length; i++) { const k = w.slice(i, i + 4).join(' '); if ((c[k] = (c[k] || 0) + 1) > most) return true; } return false; };
 const say = l => ({ ar: 'Arabic', en: 'English', ul: 'Roman Urdu', ur: 'Urdu', hi: 'Hindi', bn: 'Bengali', tr: 'Turkish', fa: 'Persian' })[l] || '';
 const writing = q => WRITES.test(String(q));
 // he speaks about how he feels
 const feeling = q => /تعبان|تعبت|حزين|ضايق|مهموم|مكتئب|زعلان|قلق|خايف|خائف|ملل|طفشان|محبط|[أا]شعر|[أا]حس\s|\b(?:tired|sad|stressed|overwhelmed|anxious|worried|lonely|depressed|burn(?:ed|t) out|i feel)\b/i.test(String(q)) && String(q).length < 400;
+// he asks for a PDF to be made (not: about a PDF he has)
+const PDF = /\bpdf\b|بي ?دي ?[إا]ف/i, THE_PDF = /(?:\b(?:this|that|the|my|attached|from (?:a|the)|of the|in the)\s+(?:[\w-]+\s+)?pdf\b(?!\s+(?:version|format|file\s+(?:for|of|with)))|\b(?:read|open|summari[sz]e|translate)\b[^.\n]{0,30}\bpdf\b|(?:هذا|من|لخص|اقرأ|افتح|المرفق)\s+(?:ال)?(?:ملف\s+)?(?:ال)?(?:pdf|بي ?دي ?[إا]ف))/i;
+const pdf = q => { const t = String(q); if (!PDF.test(t) || /(?:how (?:do|can|to)|كيف|what is|ما هو|don'?t|do not|لا ت|بدون)/i.test(t)) return false; if (/\b(?:to|into|as|in)\s+(?:a|an|one)?\s*(?:\w+\s+)?pdf\b|(?:إلى|الى|على شكل|بصيغة|في ملف)\s*(?:ملف\s+)?(?:pdf|بي)/i.test(t)) return true; return !THE_PDF.test(t); };
+// … and of what is already in the chat ("add all of them to a pdf", «حوّلها إلى PDF»)
+const earlier = q => /\b(?:it|them|this|that|these|those|all|above|everything|chat|conversation|previous|last answer)\b|(?:^|\s)[وف]?(?:ضع|حو[ّ]?ل|اجعل|اجمع|[أا]ضف|احفظ|[أا]رسل|اكتب|رت[ّ]?ب|سو[ّ]?ي?|خل[ّ]?ي?|نس[ّ]?ق|حط[ّ]?|صد[ّ]?ر|كل|جميع)(?:ها|هم|ه)(?![\p{L}])|هذا|هذه|ذلك|السابق|سبق|أعلاه|المحادثة|كل شيء|الكل/iu.test(String(q)) || String(q).trim().split(/\s+/).length < 5;
+// prices, hotels, tickets and opening hours change: an answer that gives prices nobody showed it is made up, and the web is asked
+const FRESH = /\b(?:prices?|costs?|cheap(?:est)?|hotels?|flights?|tickets?|fares?|fees?|rent(?:al)?|book(?:ing)?|offers?|tours?|trip|travel|timings?|opening hours|buy)\b|سعر|[أا]سعار|بكم|كم (?:يكلف|تكلف|سعر)|تكلف[ةه]|فندق|فنادق|طيران|رحل[ةه]|تذ(?:كر[ةه]|اكر)|عروض|رسوم|إيجار|ايجار|حجز|[أا]شتري|سياح/i;
+const MONEY = /(?:SAR|SR|USD|AED|INR|EUR|GBP|Rs\.?|[$€£₹]|ر\.س)\s*([\d٠-٩][\d٠-٩.,٬]*)|([\d٠-٩][\d٠-٩.,٬]*)\s*(?:(?:[-–]|to|إلى)\s*[\d٠-٩.,٬]+\s*)?(?:SAR|SR\b|USD|AED|INR|EUR|GBP|[€£₹$]|riyals?|dollars?|dirhams?|rupees?|ريال|دولار|درهم|روبي[ةه]|جنيه|ر\.س)/gi;
+const madeUpPrices = (reply, q, seen) => {
+  if (!FRESH.test(String(q)) || /%|٪/.test(q)) return false; const n = s => String(s).replace(/[٠-٩]/g, d => d.charCodeAt(0) - 0x660).replace(/[,٬]/g, '').replace(/\.$/, ''), have = new Set((n(seen).match(/\d+(?:\.\d+)?/g) || []));
+  return [...String(reply).matchAll(MONEY)].some(m => { const x = n(m[1] || m[2] || ''); return x && !have.has(x); });
+};
+// he wants the whole of it, not a short answer
+const long = q => pdf(q) || /\b(?:guide|complete|full|detailed|itinerary|report|everything|comprehensive|step by step)\b|دليل|كامل|شامل|مفص[ّ]?ل|بالتفصيل|تقرير|برنامج/i.test(String(q || ''));
 const minutes = q => /(?:اكتب|سج[ّ]?ل|حر[ّ]?ر|جه[ّ]?ز|سو[ِّ]*|اعمل|أعد)[^\n]{0,24}محضر|محضر\s+(?:اجتماع|جلسة)[^\n]{0,20}[:：]|\b(?:write|make|draft|prepare)\b[^\n]{0,24}\bminutes\b|meeting minutes\s*:/i.test(String(q));
 // Arabic asked and English answered, or the other way round (quotations, and texts he wants in another language, do not count)
 function wrongLang(reply, q) {
@@ -245,5 +260,5 @@ function finished(q, acts) {
   const t = window.JundCal?.today?.() || '', open = (window.JundCal?.events?.() || []).filter(e => !e.done && !e.ext && e.repeat !== 'weekly' && e.date && e.date <= t).map(e => { const x = w(e.title); return { e, n: x.filter(y => said.has(y)).length / (x.length || 1) }; }).filter(x => x.n >= .6).sort((a, b) => b.n - a.n);
   return open.length && !(open[1] && open[1].n === open[0].n) ? { do: 'done', id: open[0].e.id } : null;
 }
-window.JundBrain = { fence, his, leftOut, over, honest, looping, finished, undone, strangeTimes, dayQuestion, system, days, prayers, lang, tidy, wanted, say, writing, feeling, minutes, wrongLang };
+window.JundBrain = { pdf, earlier, long, madeUpPrices, fence, his, leftOut, over, honest, looping, finished, undone, strangeTimes, dayQuestion, system, days, prayers, lang, tidy, wanted, say, writing, feeling, minutes, wrongLang };
 })();

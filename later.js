@@ -4,7 +4,7 @@
    A new file that Today does not need belongs here and in sw.js, not in index.html. JundLater.ready: when all have run. */
 (() => {
 'use strict';
-const FILES = ['vendor/mp4box.all.min.js', 'mp4fix.js', 'mp4make.js', 'studio.js', 'translate.js', 'import.js', 'proof.js', 'goals.js', 'islam.js', 'vendor/geomag.js', 'qibla.js', 'mushaf.js', 'checkin.js', 'search.js', 'drive.js', 'study.js', 'voice.js', 'dictate.js', 'ical.js'];
+const FILES = ['vendor/mp4box.all.min.js', 'mp4fix.js', 'mp4make.js', 'pdf.js', 'studio.js', 'translate.js', 'import.js', 'proof.js', 'goals.js', 'islam.js', 'vendor/geomag.js', 'qibla.js', 'mushaf.js', 'checkin.js', 'search.js', 'drive.js', 'study.js', 'voice.js', 'dictate.js', 'ical.js'];
 let done; const ready = new Promise(r => { done = r; });
 const add = src => new Promise(r => { const s = document.createElement('script'); s.src = src; s.async = false; s.onload = s.onerror = r; document.head.appendChild(s); });
 const go = () => Promise.all(FILES.map(add)).then(() => { window.JundLater.all = true; done(); dispatchEvent(new Event('mustatar-later')); });

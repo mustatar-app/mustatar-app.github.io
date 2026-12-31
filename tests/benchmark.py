@@ -23,7 +23,7 @@ async def main():
                 t = time.time(); body = json.loads(r.request.post_data); a = await asyncio.to_thread(research, body); print("RESEARCH", a["status"], round(time.time() - t, 1), "s", json.dumps(body, ensure_ascii=False)[:300], len(a["json"].get("text", "")), a["json"].get("searches"), a["json"].get("error"), flush=True)
                 await r.fulfill(status=a["status"], headers={"access-control-allow-origin": "*"}, json=a["json"])
             await c.route("**/research", res)
-            await c.route(X.re.compile(r"^https://(commons|upload)\.wikimedia\.org/"), lambda r: r.continue_())
+            await c.route(X.re.compile(r"^https://(commons|upload|thumb)\.wikimedia\.org/"), lambda r: r.continue_())
             pg = await c.new_page()
             pg.on("console", lambda m: print("LOG", m.text[:300]) if "photo" in m.text else None); pg.on("requestfailed", lambda r: print("FAILED", r.url[:200], r.failure) if "wiki" in r.url else None)
             async def ask(body):

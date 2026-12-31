@@ -460,7 +460,7 @@ export default {
       const b = await req.json().catch(() => ({}));
       const q = String(b.q || '').trim().slice(0, 600); if (!q) return json({ error: 'empty', code: 'bad' }, 400, h);
       if (!await spend(env, 'research', 150)) return json({ error: 'Daily web search limit reached. Try again tomorrow.', code: 'limit' }, 429, h);
-      const r = await AI.research(env, { question: q, lang: b.lang === 'en' ? 'en' : 'ar', context: String(b.context || '').slice(0, 4000) });
+      const r = await AI.research(env, { question: q, lang: b.lang === 'en' ? 'en' : 'ar', context: String(b.context || '').slice(0, 4000), full: b.full === true });
       if (!r.ok) return json({ error: r.code === 'noclaude' ? 'Web search needs the Claude key.' : 'The web search did not answer. Try again.', code: r.code || 'ai_busy', detail: r.detail }, r.code === 'noclaude' ? 501 : 502, h);
       return json({ text: r.text, sources: r.sources, searches: r.searches }, 200, h);
     }

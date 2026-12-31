@@ -99,6 +99,7 @@ async def main():
         yes = ["Add all of them to a pdf file and make it professional and focused", "make a pdf", "turn this chat into a PDF", "حوّلها إلى PDF", "أبغى ملف بي دي اف", "send me that as pdf"]
         no = ["summarize this pdf", "How do I open a PDF?", "read the pdf I attached", "لخص هذا ملف PDF", "what do I have today", "don't make a pdf"]
         r = await pg.evaluate("([a, b]) => [a.filter(x => !JundBrain.pdf(x)), b.filter(x => JundBrain.pdf(x))]", [yes, no]); check(r == [[], []], f"it knows when a PDF is wanted ({r})")
+        r = await pg.evaluate("[JundBrain.earlier('حوّلها إلى ملف PDF مرتب من فضلك'), JundBrain.earlier('أعطني أسعار فنادق أبها لليلتين في ملف')]"); check(r == [True, False], f"the city Abha is not the word \"them\" ({r})")
         await b.close()
     print("ALL PASSED" if not fails else f"{len(fails)} FAILED: {fails}"); sys.exit(bool(fails))
 asyncio.run(main())

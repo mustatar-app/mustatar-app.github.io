@@ -578,11 +578,11 @@ async function runWeb(acts, said, wantPdf = false) {
       if (a.do === 'research' || !acts.some(x => x.do === 'research')) {
         const ql = /[\u0600-\u06FF]/.test(said || '') ? 'ar' : /[A-Za-z]/.test(said || '') ? 'en' : (A ? 'ar' : 'en');
         const before = [...log].slice(0, -2).reverse().find(m => m.who !== 'me' && String(m.text).length > 200)?.text || '';
-        const body = { q: a.q, lang: ql, full: !!window.JundBrain?.long(said), context: `Today: ${new Date().toDateString()}. His exact words (they may be typed fast or dictated by voice, so a letter can be wrong): ${String(said || '').slice(0, 600)}${before ? `\nWhat was said before in this chat: ${before.slice(0, 1800)}` : ''}` };
+        const body = { q: a.q, lang: ql, full: !!window.JundBrain?.long(said), context: `Today: ${new Date().toDateString()}. ${wantPdf ? 'The app itself puts your answer in a PDF file: write the content only, begin with a # title, and say nothing about files or PDF. ' : ''}His exact words (they may be typed fast or dictated by voice, so a letter can be wrong): ${String(said || '').slice(0, 600)}${before ? `\nWhat was said before in this chat: ${before.slice(0, 1800)}` : ''}` };
         // a search that failed quickly is asked once more by itself
         const t0 = Date.now(), r = await webFetch('/research', body).catch(e => { if (['limit', 'noclaude', 'signin', 'offline', 'bad'].includes(e.code) || Date.now() - t0 > 40000) throw e; S.note(st, A ? 'محاولة ثانية…' : 'trying again…'); return webFetch('/research', body); });
-        first = r.text;
-        msg.text = r.text + (r.sources?.length ? `\n\n**${A ? 'المصادر' : 'Sources'}**\n${srcList(r.sources)}` : '');
+        first = noFile(r.text);
+        msg.text = first + (r.sources?.length ? `\n\n**${A ? 'المصادر' : 'Sources'}**\n${srcList(r.sources)}` : '');
       } else msg.text = '';
       if (a.do === 'watch') {
         const w = await webFetch('/watch/add', { dev: devId(), pushId: store.get('pushId') || '', q: a.q, what: a.what || '', every: a.every || 8, days: a.days || 7, lang: A ? 'ar' : 'en', first });
@@ -597,7 +597,7 @@ async function runWeb(acts, said, wantPdf = false) {
         : e.code === 'limit' ? (A ? 'وصلت إلى الحد: ' : 'Limit reached: ') + e.message : (A ? 'تعذّر البحث الآن. حاول مرة أخرى.' : 'The search did not work. Try again.'));
     }
     if (ok && first) last.push(msg.text);
-    if (wantPdf && last.length && a === acts.at(-1)) try { await pdfOf(msg, S, { title: B_title(last.join('\n\n'), said), text: last.join('\n\n---\n\n'), said }); } catch (e) { console.warn('pdf', e); msg.text += '\n\n' + (A ? 'لم يُنشأ ملف PDF. قل: «ضعها في PDF».' : 'The PDF was not made. Say: “put it in a PDF”.'); }
+    if (wantPdf && last.length && a === acts.at(-1)) try { await pdfOf(msg, S, { title: B_title(last.join('\n\n'), said, acts[0].q), text: last.join('\n\n---\n\n'), said }); } catch (e) { console.warn('pdf', e); msg.text += '\n\n' + (A ? 'لم يُنشأ ملف PDF. قل: «ضعها في PDF».' : 'The PDF was not made. Say: “put it in a PDF”.'); }
     msg.working = false; msg.ms = Date.now() - msg.t0; delete msg.acts; persist(); render();
   }
 }
@@ -605,8 +605,11 @@ async function runWeb(acts, said, wantPdf = false) {
 const PDF_IC = '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path fill="currentColor" fill-opacity=".16" d="M6 3.5h8L19 8.5v11a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-15a1 1 0 0 1 1-1z"/><path d="M14 3.5V8.5h5M8.5 13h7M8.5 16.5h4.5"/></svg>';
 const pdfCard = m => { const A = AR_(), n = m.pdf.n || 1; return `<button type="button" class="pd-card">${PDF_IC}<span><b dir="auto">${esc(m.pdf.title)}</b><small>PDF · ${A ? (n === 1 ? 'صفحة واحدة' : n === 2 ? 'صفحتان' : `${n.toLocaleString('ar-EG')} ${n < 11 ? 'صفحات' : 'صفحة'}`) : `${n} page${n > 1 ? 's' : ''}`} · ${A ? 'افتح، شارك، احفظ' : 'open, share, save'}</small></span></button>`; };
 // the name of the document: its own title, else what he asked for («Make me a complete tour guide» → "Complete tour guide")
-const asTitle = q => { const x = String(q || '').split(/[\n.!?؟]/)[0].replace(/\s*\b(?:as|in|into|to)\s+an?\s+(?:\w+\s+)?pdf\b.*$/i, '').replace(/^\s*(?:please\s+)?(?:(?:can|could) you\s+)?(?:make|write|create|give|prepare|generate|send|find)\s+(?:me\s+)?(?:an?\s+|the\s+)?/i, '').replace(/^\s*(?:من فضلك\s+)?(?:اعمل|اكتب|سو|جهز|أعطني|اعطني|ابحث|حضر)\s+(?:لي\s+)?(?:عن\s+)?/, '').trim(); return /\bpdf\b|بي ?دي ?[إا]ف/i.test(x) ? '' : x.charAt(0).toUpperCase() + x.slice(1); };
-const B_title = (text, said) => { const heads = [...String(text).matchAll(/^\s*(#{1,3})\s+(.{3,90})$/gm)], top = heads.find(h => h[1] === '#') || (heads.length === 1 ? heads[0] : null); return (top?.[2] || asTitle(said) || heads[0]?.[2] || (AR_() ? 'من مستطر' : 'From Mustatar')).replace(/[*_`#🔎]/gu, '').trim().slice(0, 90); };
+const asTitle = q => { const x = String(q || '').split(/[\n.!?؟]/)[0].replace(/\s*\b(?:as|in|into|to)\s+an?\s+(?:\w+\s+)?pdf\b.*$/i, '').replace(/\s*(?:في|إلى|الى|على شكل|بصيغة)\s+(?:ملف\s+)?(?:pdf|بي ?دي ?[إا]ف)[\s\S]*$/i, '').replace(/^\s*(?:please\s+)?(?:(?:can|could) you\s+)?(?:make|write|create|give|prepare|generate|send|find)\s+(?:me\s+)?(?:an?\s+|the\s+)?/i, '').replace(/^\s*(?:من فضلك\s+)?(?:اعمل|اكتب|سو|جهز|أعطني|اعطني|ابحث|حضر)\s+(?:لي\s+)?(?:عن\s+)?/, '').trim(); return /\bpdf\b|بي ?دي ?[إا]ف/i.test(x) ? '' : x.charAt(0).toUpperCase() + x.slice(1); };
+// an AI that says it cannot make a file (the app does it): that sentence is left out
+const NOPDF = /(?:unable|can(?:no|')t|can’t|not able|لا (?:أستطيع|يمكنني|أقدر)|لا يمكن)[^\n]{0,60}(?:pdf|file|ملف)/i;
+const noFile = x => String(x || '').replace(/^[^\n]*$/m, l => NOPDF.test(l) ? l.split(/(?<=[.!?؟])\s+/).filter(y => !NOPDF.test(y)).join(' ') : l).trim();
+const B_title = (text, said, q = '') => { const heads = [...String(text).matchAll(/^\s*(#{1,3})\s+(.{3,90})$/gm)], top = heads.find(h => h[1] === '#') || (heads.length === 1 ? heads[0] : null); return (top?.[2] || asTitle(said) || heads[0]?.[2] || String(q).slice(0, 80) || (AR_() ? 'من مستطر' : 'From Mustatar')).replace(/[*_`#🔎]/gu, '').trim().slice(0, 90); };
 async function pdfOf(m, S, { title, text, said }) {
   const A = AR_(), st = S.start(A ? 'أُنشئ ملف PDF' : 'Making the PDF');
   try {
@@ -1027,7 +1030,6 @@ async function send({ retryNotes = false, quiet = false, tries = 0 } = {}) {
     let out = null;
     // a finished answer is read the forgiving way (a stray fence or word around the JSON is fine); a cut-off one is asked again
     const readOut = x => { try { if (x && x.stop === 'STOP') { const o = J.parseJSON(x.text); return o && typeof o.reply === 'string' ? o : null; } } catch {} return null; };
-    const NOPDF = /(?:unable|can(?:no|')t|can’t|not able|لا (?:أستطيع|يمكنني|أقدر)|لا يمكن)[^\n]{0,60}(?:pdf|file|ملف)/i;
     out = readOut(r); if (out && (B.looping(out.reply) || wantPdf && NOPDF.test(out.reply))) out = null;   // the same words over and over: not an answer
     if (!out && !att) {
       // cut off or not readable: one quiet second try, asking for a shorter answer

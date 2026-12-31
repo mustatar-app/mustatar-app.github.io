@@ -92,9 +92,14 @@ async def main():
         t = await pg.inner_text("#as-log"); check("650" not in t and "not from memory" in t, "invented prices are thrown away and looked up")
         r = await pg.evaluate("[JundBrain.madeUpPrices('It was 415 SAR', 'what was the hotel price?', 'SAR 415 a night'), JundBrain.madeUpPrices('Each pays 125 SAR', 'split 500 SAR between 4', '500 4'), JundBrain.madeUpPrices('نحو ٦٥٠ ريالًا', 'كم سعر الفندق', '')]")
         check(r == [False, False, True], f"a price that stands in the chat, or a sum, is left alone ({r})")
+        # 7. straight from the web into a PDF, and a search that says it cannot make one
+        await pg.evaluate("JN.serverFetch = async (p, i) => { __q.push(JSON.parse(i?.body || '{}').context || ''); return new Response(JSON.stringify({ text: 'لا أستطيع إنشاء ملف PDF هنا، لكن انسخ الجدول. الأسعار تقريبية.\\n\\n1. فندق النسيم: ٣١١ ريالًا لليلة، وفيه موقف وإفطار وهو قريب من وسط المدينة.\\n2. فندق الجبل: ٢٩٢ ريالًا لليلة، وهو هادئ وبعيد عن الزحام.', sources: [] }), { status: 200 }); }; JN.callServer = async () => ({ stop: 'STOP', text: JSON.stringify({ reply: 'أبحث لك', actions: [{ do: 'research', q: 'أسعار فنادق أبها' }] }) }); 1")
+        await say(pg, "أعطني أسعار فنادق أبها لليلتين في ملف PDF"); await pg.wait_for_function("document.querySelectorAll('.pd-card').length === 3", timeout=15000); t = await last(pg).inner_text()
+        check("لا أستطيع" not in t and "الأسعار تقريبية" in t and "٣١١" in t and "أسعار فنادق أبها لليلتين" in await pg.locator(".pd-card").last.inner_text() and "puts your answer in a PDF" in await pg.evaluate("__q.at(-1)"), f"from the web into a PDF, with its own name ({t[:80]!r})")
         yes = ["Add all of them to a pdf file and make it professional and focused", "make a pdf", "turn this chat into a PDF", "حوّلها إلى PDF", "أبغى ملف بي دي اف", "send me that as pdf"]
         no = ["summarize this pdf", "How do I open a PDF?", "read the pdf I attached", "لخص هذا ملف PDF", "what do I have today", "don't make a pdf"]
         r = await pg.evaluate("([a, b]) => [a.filter(x => !JundBrain.pdf(x)), b.filter(x => JundBrain.pdf(x))]", [yes, no]); check(r == [[], []], f"it knows when a PDF is wanted ({r})")
+        r = await pg.evaluate("[JundBrain.earlier('حوّلها إلى ملف PDF مرتب من فضلك'), JundBrain.earlier('أعطني أسعار فنادق أبها لليلتين في ملف')]"); check(r == [True, False], f"the city Abha is not the word \"them\" ({r})")
         await b.close()
     print("ALL PASSED" if not fails else f"{len(fails)} FAILED: {fails}"); sys.exit(bool(fails))
 asyncio.run(main())

@@ -45,7 +45,7 @@ async def main():
             async def commons(r):
                 q = parse_qs(urlparse(r.request.url).query)["gsrsearch"][0]; asked.append(q)
                 name = {"Shubra Palace": "Shubra Palace, Taif", "Al Rudaf Park": "A garden in another town"}.get(q, "Something else")
-                await r.fulfill(headers=cors, json={"query": {"pages": {"1": {"index": 1, "title": f"File:{name}.jpg", "imageinfo": [{"mime": "image/jpeg", "width": 3000, "height": 2000, "thumburl": "https://upload.wikimedia.org/t/" + ("right" if "Shubra" in name else "wrong") + ".jpg", "url": "x", "extmetadata": {"Artist": {"value": "<b>Sami P.</b>"}, "LicenseShortName": {"value": "CC BY-SA 4.0"}}}]}}}})
+                await r.fulfill(headers=cors, json={"query": {"pages": {"1": {"index": 1, "title": f"File:{name}.jpg", "imageinfo": [{"mime": "image/jpeg", "width": 3000, "height": 2000, "thumburl": "https://upload.wikimedia.org/t/" + ("right" if "Shubra" in name else "wrong") + ".jpg", "url": "x", "extmetadata": {"Artist": {"value": "<b>Sami P.</b>"}, "Categories": {"value": "Palaces in Saudi Arabia"}, "LicenseShortName": {"value": "CC BY-SA 4.0"}}}]}}}})
             shots = []
             async def upload(r): shots.append(r.request.url); await r.fulfill(headers=cors, content_type="image/jpeg", body=base64.b64decode(await pg.evaluate("(() => { const c = document.createElement('canvas'); c.width = 960; c.height = 640; const g = c.getContext('2d'); g.fillStyle = '#58806a'; g.fillRect(0, 0, 960, 640); return c.toDataURL('image/jpeg').split(',')[1]; })()")))
             await c.route("https://commons.wikimedia.org/**", commons); await c.route("https://upload.wikimedia.org/**", upload)
@@ -123,6 +123,18 @@ async def main():
         await pg.evaluate("JN.serverFetch = async (p, i) => { __q.push(JSON.parse(i?.body || '{}').context || ''); return new Response(JSON.stringify({ text: 'لا أستطيع إنشاء ملف PDF هنا، لكن انسخ الجدول. الأسعار تقريبية.\\n\\n1. فندق النسيم: ٣١١ ريالًا لليلة، وفيه موقف وإفطار وهو قريب من وسط المدينة.\\n2. فندق الجبل: ٢٩٢ ريالًا لليلة، وهو هادئ وبعيد عن الزحام.', sources: [] }), { status: 200 }); }; JN.callServer = async () => ({ stop: 'STOP', text: JSON.stringify({ reply: 'أبحث لك', actions: [{ do: 'research', q: 'أسعار فنادق أبها' }] }) }); 1")
         await say(pg, "أعطني أسعار فنادق أبها لليلتين في ملف PDF"); await pg.wait_for_function("document.querySelectorAll('.pd-card').length === 3", timeout=15000); t = await last(pg).inner_text()
         check("لا أستطيع" not in t and "الأسعار تقريبية" in t and "٣١١" in t and "أسعار فنادق أبها لليلتين" in await pg.locator(".pd-card").last.inner_text() and "puts your answer in a PDF" in await pg.evaluate("__q.at(-1)"), f"from the web into a PDF, with its own name ({t[:80]!r})")
+        # "I don't have the current information" is no answer: the web is asked
+        r = await pg.evaluate("[JundBrain.gaveUp('I’m sorry, I don’t have the current information on prices, hotels, and visiting timings for Abha.', 'Make me a complete tour guide with the prices and hotels'), JundBrain.gaveUp('عذرًا، ليس لدي معلومات حالية عن الأسعار.', 'كم سعر فندق في أبها'), JundBrain.gaveUp('You have no tasks today.', 'what do I have today'), JundBrain.gaveUp('Water boils at 100 degrees.', 'explain boiling')]")
+        check(r == [True, True, False, False], f"an AI that gives up on prices or a guide sends the question to the web ({r})")
+        # the same name in another country (a real one: there is a «جبل الفيل» in Chad) is never shown
+        async def two(r): await r.fulfill(headers={"access-control-allow-origin": "*"}, json={"query": {"pages": {str(i): {"index": i, "title": f"File:{t}.jpg", "imageinfo": [{"mime": "image/jpeg", "width": 2000, "height": 1300, "thumburl": f"https://upload.wikimedia.org/{i}.jpg", "url": "x", "extmetadata": {"Artist": {"value": "A"}, "LicenseShortName": {"value": "CC0"}, "Categories": {"value": cat}}}]} for i, t, cat in ((1, "جبل الفيل بتشاد", "Mountains of Chad"), (2, "جبل الفيل", "Rock formations"), (3, "Elephant rock, Al-'Ula", "Tourism in Saudi Arabia"))}}})
+        await c.route("https://commons.wikimedia.org/**", two); got = []
+        async def pic(r): got.append(r.request.url[-5:]); await r.abort()
+        await c.route("https://upload.wikimedia.org/**", pic)
+        guide = lambda name: '<div class="md"><h4 class="md-h">العلا</h4><div class="md-tw"><table><thead><tr><th>المكان</th><th>Price</th></tr></thead><tbody><tr><td>%s</td><td>٩٥ ريالًا</td></tr></tbody></table></div><p>في السعودية <a href="https://example.org/">مصدر</a></p></div>' % name
+        await pg.evaluate("h => JundPdf.make({ title: 'دليل', lang: 'ar', html: h })", guide("جبل الفيل")); a = list(got); got.clear()
+        await pg.evaluate("h => JundPdf.make({ title: 'دليل', lang: 'ar', html: h })", guide("صخرة الفيل (Elephant Rock AlUla)"))
+        check(a == [] and got == ["3.jpg"], f"a photo from another country, or one that does not say where it is, is left out ({a}, {got})")
         # 8. his own notes: a "Place" column in minutes is no guide and is sent nowhere; A4 when he wants to print
         gone = []; await c.route("https://commons.wikimedia.org/**", lambda r: (gone.append(1), r.abort())[1])
         r = await pg.evaluate("""async () => { const t = (h, r) => '<div class="md"><div class="md-tw"><table><thead><tr>' + h.map(x => `<th>${x}</th>`).join('') + '</tr></thead><tbody><tr>' + r.map(x => `<td>${x}</td>`).join('') + '</tr></tbody></table></div></div>';

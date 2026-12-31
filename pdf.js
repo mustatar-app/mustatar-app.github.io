@@ -21,7 +21,7 @@ const el = (tag, cls = '', html = '') => { const e = document.createElement(tag)
 
 /* ---------- places and hotels: a card for each, instead of a table that is too wide for a phone ---------- */
 const HOTEL = /\b(?:hotels?|stay|apartments?|resorts?|hostels?)\b|فندق|فنادق|الإقامة|شقق/i, PLACE = /\b(?:places?|attractions?|sites?|sights?|destinations?|landmarks?|spots?)\b|المكان|الأماكن|الموقع|المعلم|المعالم|الوجهة/i;
-const GENERAL = /\b(?:hotels?|stay|places?|attractions?|opening|hours|prices?|costs?|total|plan|day|driving|sources?|introduction|before|notes?|season)\b|فنادق|الإقامة|أماكن|الأماكن|الأسعار|المواعيد|التكلفة|الخطة|المصادر|مقدمة|قبل|ملاحظات|المواسم|القيادة/i;
+const GENERAL = /\b(?:hotels?|stay|places?|attractions?|opening|hours|prices?|costs?|total|plan|day|driving|sources?|introduction|before|notes?|season|know|map)\b|المكان|الفندق|الوجهات|المعالم|فنادق|الإقامة|أماكن|الأماكن|الأسعار|المواعيد|التكلفة|الخطة|المصادر|مقدمة|قبل|ملاحظات|المواسم|القيادة/i;
 // the AI sometimes leaves the heads of an Arabic table in English
 const HEADS = { place: 'المكان', hotel: 'الفندق', name: 'الاسم', price: 'السعر', prices: 'الأسعار', 'price per night': 'السعر لليلة', hours: 'المواعيد', 'opening hours': 'المواعيد', entry: 'الدخول', 'entry fee': 'رسوم الدخول', rating: 'التقييم', cancelling: 'الإلغاء', cancellation: 'الإلغاء', 'why go': 'لماذا تزوره', 'why to go': 'لماذا تزوره', note: 'ملاحظة', notes: 'ملاحظات', source: 'المصدر', season: 'الموسم', location: 'الموقع', distance: 'المسافة', road: 'الطريق', city: 'المدينة' };
 function cards(box, p, lang) {
@@ -30,6 +30,8 @@ function cards(box, p, lang) {
     const t = tw.querySelector('table'), ths = [...t.querySelectorAll('thead th')], rows = [...t.querySelectorAll('tbody tr')]; if (!ths.length || !rows.length) continue;
     const txt = ths.map(x => { const s = x.textContent.trim(), a = isRtl(lang) && lang !== 'ur' && HEADS[s.toLowerCase()]; if (a) x.textContent = a; return a || s; }), col = /^(?:#|no\.?|م|الرقم)?$/i.test(txt[0]) && txt.length > 2 ? 1 : 0, up = tw.previousElementSibling?.matches('.md-h') ? tw.previousElementSibling.textContent : '', what = /^(?:name|الاسم|اسم)|^$/i.test(txt[col]) ? up : txt[col], kind = HOTEL.test(what) ? 'hotel' : PLACE.test(what) ? 'place' : '';   // what the rows are about stands first; «place» further on is only where a meeting is
     if (kind) count[kind] += rows.length;
+    // a heading that is only the word «Place» or «Hotel» says what stands under it
+    if (kind && /^(?:places?|hotels?|المكان|الأماكن|الفندق|الفنادق)$/i.test(up.trim())) tw.previousElementSibling.textContent = isRtl(lang) ? (kind === 'hotel' ? 'الفنادق' : 'أماكن تزورها') : kind === 'hotel' ? 'Hotels' : 'Places to see';
     const wide = ths.length >= 4 || ths.length === 3 && rows.some(r => [...r.cells].some(c => c.textContent.length > 24));
     if (!p.phone || !(kind && ths.length > 1 || wide)) continue;
     // the town it stands under: the nearest heading that is a name
@@ -54,7 +56,7 @@ const COMMON = new Set('the of in at and al el park national museum mountain mou
 // «AlUla», «Al-'Ula» and «Al Ula» are one name; so are أ and ا, ة and ه
 const words = s => String(s).replace(/['’‘`ʿʾ]/g, '').replace(/\bA[lL][-\s]?(?=[A-Z])/g, ' ').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f\u064B-\u0655\u0670]/g, '').replace(/ة/g, 'ه').replace(/(^|[^\p{L}])(?:وال|ال)(?=\p{L}{3})/gu, '$1').replace(/\bal[-\s]/g, ' ').split(/[^\p{L}\p{N}]+/u).filter(x => x.length > 2);
 const fits = (name, file) => { const f = new Set(words(file)), own = words(name).filter(x => !COMMON.has(x)); return own.length > 0 && own.every(x => f.has(x)); };
-const NOT = /\b(map|logo|flag|diagram|plan|sign|portrait|selfie|people|woman|women|man|men|girl|boy|children|stamp|coin|poster|location|space|satellite|iss\d+|banner|graph|profiles?|hotel|road|street|airport)\b|خريطة|شعار|فندق|مطار/i;
+const NOT = /\b(map|logo|flag|diagram|plan|sign|portrait|selfie|people|woman|women|man|men|girl|boy|children|stamp|coin|poster|location|space|satellite|iss\d+|banner|graph|panoramio|profiles?|hotel|road|street|airport)\b|خريطة|شعار|فندق|مطار/i;
 // the same name stands in many countries (there is a «جبل الفيل» in Chad): the photo's own words must agree with the town or the country of the guide
 let LANDS = null;
 const landsIn = s => {
@@ -65,29 +67,30 @@ const agrees = (about, near, lands) => { const t = new Set(words(about)), town =
 const plain = h => { const d = new DOMParser().parseFromString(String(h || ''), 'text/html'); return d.body.textContent.replace(/\s+/g, ' ').trim(); };
 // «جبل السودة (Jabal Sawda)»: the name in brackets is looked for too, first the one in Latin letters
 const namesOf = n => { const in_ = /\(([^)]{3,50})\)/.exec(n)?.[1], out_ = n.replace(/\(.*?\)/g, ' ').replace(/\s+/g, ' ').trim(); return [in_, out_].filter(Boolean).sort((a, b) => /[a-z]/i.test(b) - /[a-z]/i.test(a)); };
-async function find(full, near, lands, used) { for (const n of namesOf(full)) { const f = await findOne(n, near, lands, used); if (f) return f; } return null; }
+async function find(full, near, lands, used) { const l = namesOf(full); for (const n of near && !full.includes(near) ? [`${l[0]} ${near}`, ...l] : l) { const f = await findOne(n, near, lands, used); if (f) return f; } return null; }
 async function findOne(name, near, lands, used) {
   if (!words(name).some(x => !COMMON.has(x))) return null;
   const q = new URLSearchParams({ action: 'query', format: 'json', origin: '*', generator: 'search', gsrnamespace: 6, gsrlimit: 10, gsrsearch: name, prop: 'imageinfo', iiprop: 'url|size|mime|extmetadata', iiurlwidth: 960, iiextmetadatafilter: 'Artist|LicenseShortName|ImageDescription|Categories' });
-  const r = await fetch('https://commons.wikimedia.org/w/api.php?' + q, { signal: AbortSignal.timeout(6000) }); if (!r.ok) return null;
+  let r; for (let i = 0; i < 3; i++) { r = await fetch('https://commons.wikimedia.org/w/api.php?' + q, { signal: AbortSignal.timeout(6000) }); if (r.status !== 429 && r.status !== 503) break; await new Promise(y => setTimeout(y, 1500 * (i + 1))); }   // it asks to go slower
+  if (!r.ok) throw new Error('commons ' + r.status);
   const all = Object.values((await r.json()).query?.pages || {}).sort((a, b) => a.index - b.index);
   for (const x of all) {
     const i = x.imageinfo?.[0], title = x.title.replace(/^File:/, '').replace(/\.\w+$/, ''); if (!i || i.mime !== 'image/jpeg' || i.width < 900 || i.width < i.height * 1.15 || NOT.test(title) && !NOT.test(name) || !fits(name, title) || used.has(x.title)) continue;
     if (!agrees(`${title} | ${plain(i.extmetadata?.ImageDescription?.value).slice(0, 600)} | ${plain(i.extmetadata?.Categories?.value)}`, near, lands)) continue;
     const lic = plain(i.extmetadata?.LicenseShortName?.value); if (!/^(cc|public domain|pd)/i.test(lic)) continue;
-    used.add(x.title); return { u: i.thumburl || i.url, by: `${plain(i.extmetadata?.Artist?.value).slice(0, 40) || 'Wikimedia Commons'} · ${lic} · Wikimedia Commons` };
+    used.add(x.title); return { u: i.thumburl || i.url, by: `${plain(i.extmetadata?.Artist?.value).replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').slice(0, 40) || 'Wikimedia Commons'} · ${lic} · Wikimedia Commons` };
   }
   return null;
 }
 async function picture(u) {
-  const r = await fetch(u, { signal: AbortSignal.timeout(9000) }); if (!r.ok) throw new Error('photo');
+  let r = await fetch(u, { signal: AbortSignal.timeout(9000) }); if (r.status === 429) { await new Promise(y => setTimeout(y, 2000)); r = await fetch(u, { signal: AbortSignal.timeout(9000) }); } if (!r.ok) throw new Error('photo');
   const im = new Image(); im.src = URL.createObjectURL(await r.blob()); await im.decode(); return im;
 }
 // have: the photos that were chosen the first time, so that the file stays the same when it is made again
 async function photos(list, have, about) {
   const out = new Map(), chosen = {}; if (navigator.onLine === false) return { out, chosen: have || {} };
-  const want = have ? list.filter(x => have[x.name]) : list.slice(0, 24), lands = have ? null : landsIn(about), used = new Set(); let got = 0;
-  await Promise.all([0, 1, 2, 3].map(async () => { for (let x; (x = want.shift());) { if (got >= 12) return; try { const f = have?.[x.name] || await find(x.name, x.near, lands, used); if (!f || !/^https:\/\/upload\.wikimedia\.org\//.test(f.u)) continue; out.set(x.name, { im: await picture(f.u), by: f.by }); chosen[x.name] = f; got++; } catch (e) { console.warn('photo', x.name, String(e?.message || e)); } } }));
+  const want = have ? list.filter(x => have[x.name]) : list.slice(0, 24), lands = have ? null : landsIn(about), used = new Set(), stop = Date.now() + 25000; let got = 0;
+  await Promise.all([0, 1].map(async () => { for (let x; (x = want.shift());) { if (got >= 12 || Date.now() > stop) return; try { const f = have?.[x.name] || await find(x.name, x.near, lands, used); if (!f || !/^https:\/\/upload\.wikimedia\.org\//.test(f.u)) continue; out.set(x.name, { im: await picture(f.u), by: f.by }); chosen[x.name] = f; got++; } catch (e) { console.warn('photo', x.name, String(e?.message || e)); } } }));
   return { out, chosen: have || chosen };
 }
 
@@ -96,9 +99,17 @@ function shell(p, lang, cls = '') {
   const box = el('div', `pd-col ${p.phone ? 'pd-phone' : ''} ${cls}`); box.dir = isRtl(lang) ? 'rtl' : 'ltr'; box.lang = lang || 'en';
   box.setAttribute('aria-hidden', 'true'); box.setAttribute('data-noi18n', ''); box.style.width = p.W - 2 * p.M + 'px'; document.body.append(box); return box;
 }
+// links standing alone one under the other are the sources: a list with its heading
+function neat(box, lang) {
+  for (const q of box.querySelectorAll('.md > p')) {
+    const a = [...q.querySelectorAll('a')]; if (a.length < 2 || q.textContent.replace(/\s+/g, '').length > a.reduce((n, x) => n + x.textContent.replace(/\s+/g, '').length, 0) + a.length) continue;
+    const ul = el('ul'); a.forEach(x => { const li = el('li'); li.append(x); ul.append(li); }); if (!q.previousElementSibling?.matches('.md-h')) q.before(Object.assign(document.createElement('h4'), { className: 'md-h', textContent: isRtl(lang) ? 'المصادر' : 'Sources' })); q.replaceWith(ul);
+  }
+  for (const q of box.querySelectorAll('blockquote')) { const w = document.createTreeWalker(q, NodeFilter.SHOW_TEXT); for (let n; (n = w.nextNode());) n.data = n.data.replace(/^(\s*)- /, '$1• '); }
+}
 function column({ title, html, lang, date }, p) {
   const box = shell(p, lang); box.innerHTML = '<h1></h1><p class="pd-date"></p><div class="pd-body"></div>';
-  box.children[0].textContent = title; box.children[1].textContent = date; box.children[2].innerHTML = html;
+  box.children[0].textContent = title; box.children[1].textContent = date; box.children[2].innerHTML = html; neat(box, lang);
   // the dots and numbers of lists as real words, so that they are drawn like the rest
   for (const l of box.querySelectorAll('ul, ol')) [...l.children].forEach((li, i) => { const s = el('span', 'pd-dot'); s.textContent = l.tagName === 'UL' ? '•' : `${((+l.getAttribute('start') || 1) + i).toLocaleString((l.dir || box.dir) === 'rtl' ? 'ar-EG' : 'en-GB')}.`; li.prepend(s); });
   return box;
@@ -235,7 +246,7 @@ async function make(doc) {
     for (const it of its) { const f = pics.get(it.dataset.name); if (!f) continue; const im = el('div', 'pd-ph'); im.pic = f.im; const by = el('small', 'pd-by'); by.dir = 'ltr'; by.textContent = f.by; it.firstChild.after(im, by); }
     // a long document: a cover and a page of contents in front, and each part a bookmark
     let heads = [...box.querySelectorAll('h4.md-h')]; if (heads.length < 2) heads = [...box.querySelectorAll('h3.md-h')];
-    const front = p.phone && heads.length >= 4; if (front) { box.children[1].remove(); box.children[0].remove(); }
+    const front = p.phone && (heads.length >= 4 || heads.length === 3 && box.offsetHeight > 4 * p.H); if (front) { box.children[1].remove(); box.children[0].remove(); }
     const top = box.getBoundingClientRect().top, d = read(box), y = heads.map(h => h.getBoundingClientRect().top - top), c = cuts(d, p, front ? y : []), out = [];
     const pageOf = v => { let i = 0; while (i + 1 < c.length && c[i + 1] <= v + 1) i++; return i; };
     const put = async (q, more) => {

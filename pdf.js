@@ -60,7 +60,7 @@ const same = x => x.replace(/\d+$/, '').replace(/(\p{L})\1/gu, '$1').replace(/([
 const SMALL = new Set('the of in at and for national old new city town heritage'.split(' '));
 // every word of the place's name stands in the photo's name («Abha Dam» is not just any picture of Abha)
 const fits = (name, file) => { const f = new Set(words(file).map(same)), own = words(name).filter(x => !SMALL.has(x)).map(same); return own.length > 0 && own.every(x => f.has(x)); };
-const NOT = /\b(map|logo|flag|diagram|plan|sign|portrait|selfie|people|woman|women|man|men|girl|boy|children|stamp|coin|poster|location|space|satellite|iss\d+|banner|graph|panoramio|profiles?|hotel|road|street|airport)\b|خريطة|شعار|فندق|مطار/i;
+const NOT = /\b(map|logo|flag|diagram|plan|sign|portrait|selfie|people|woman|women|man|men|girl|boy|children|stamp|coin|poster|location|space|satellite|iss\d+|banner|graph|panoramio|interiors?|inside|roof|details?|profiles?|hotel|road|street|airport)\b|خريطة|شعار|فندق|مطار/i;
 // the same name stands in many countries (there is a «جبل الفيل» in Chad): the photo's own words must agree with the town or the country of the guide
 let LANDS = null;
 const landsIn = s => {

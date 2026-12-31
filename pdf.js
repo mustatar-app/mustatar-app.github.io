@@ -109,8 +109,9 @@ function shell(p, lang, cls = '') {
 function neat(box, lang) {
   for (const q of box.querySelectorAll('.md > p')) {
     const a = [...q.querySelectorAll('a')]; if (a.length < 2 || q.textContent.replace(/\s+/g, '').length > a.reduce((n, x) => n + x.textContent.replace(/\s+/g, '').length, 0) + a.length) continue;
-    const ul = el('ul'); a.forEach(x => { const li = el('li'); li.append(x); ul.append(li); }); if (!q.previousElementSibling?.matches('.md-h')) q.before(Object.assign(document.createElement('h4'), { className: 'md-h', textContent: isRtl(lang) ? 'المصادر' : 'Sources' })); q.replaceWith(ul);
+    const ul = el('ul'); a.forEach(x => { const li = el('li'); x.dir = 'auto'; li.append(x); ul.append(li); }); if (!q.previousElementSibling?.matches('.md-h')) q.before(Object.assign(document.createElement('h4'), { className: 'md-h', textContent: isRtl(lang) ? 'المصادر' : 'Sources' })); q.replaceWith(ul);
   }
+  box.querySelectorAll('li > a').forEach(x => { x.dir = 'auto'; });
   for (const q of box.querySelectorAll('blockquote')) { const w = document.createTreeWalker(q, NodeFilter.SHOW_TEXT); for (let n; (n = w.nextNode());) n.data = n.data.replace(/^(\s*)- /, '$1• '); }
 }
 function column({ title, html, lang, date }, p) {

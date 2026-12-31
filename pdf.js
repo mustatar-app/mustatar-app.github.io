@@ -22,11 +22,13 @@ const el = (tag, cls = '', html = '') => { const e = document.createElement(tag)
 /* ---------- places and hotels: a card for each, instead of a table that is too wide for a phone ---------- */
 const HOTEL = /\b(?:hotels?|stay|apartments?|resorts?|hostels?)\b|فندق|فنادق|الإقامة|شقق/i, PLACE = /\b(?:places?|attractions?|sites?|sights?|destinations?|landmarks?|spots?)\b|المكان|الأماكن|الموقع|المعلم|المعالم|الوجهة/i;
 const GENERAL = /\b(?:hotels?|stay|places?|attractions?|opening|hours|prices?|costs?|total|plan|day|driving|sources?|introduction|before|notes?|season)\b|فنادق|الإقامة|أماكن|الأماكن|الأسعار|المواعيد|التكلفة|الخطة|المصادر|مقدمة|قبل|ملاحظات|المواسم|القيادة/i;
+// the AI sometimes leaves the heads of an Arabic table in English
+const HEADS = { place: 'المكان', hotel: 'الفندق', name: 'الاسم', price: 'السعر', prices: 'الأسعار', 'price per night': 'السعر لليلة', hours: 'المواعيد', 'opening hours': 'المواعيد', entry: 'الدخول', 'entry fee': 'رسوم الدخول', rating: 'التقييم', cancelling: 'الإلغاء', cancellation: 'الإلغاء', 'why go': 'لماذا تزوره', 'why to go': 'لماذا تزوره', note: 'ملاحظة', notes: 'ملاحظات', source: 'المصدر', season: 'الموسم', location: 'الموقع', distance: 'المسافة', road: 'الطريق', city: 'المدينة' };
 function cards(box, p, lang) {
   const count = { place: 0, hotel: 0 }; let no = 0;
   for (const tw of [...box.querySelectorAll('.md-tw')]) {
     const t = tw.querySelector('table'), ths = [...t.querySelectorAll('thead th')], rows = [...t.querySelectorAll('tbody tr')]; if (!ths.length || !rows.length) continue;
-    const txt = ths.map(x => x.textContent.trim()), col = /^(?:#|no\.?|م|الرقم)?$/i.test(txt[0]) && txt.length > 2 ? 1 : 0, kind = HOTEL.test(txt[col]) ? 'hotel' : PLACE.test(txt[col]) ? 'place' : '';   // what the rows are about stands first; «place» further on is only where a meeting is
+    const txt = ths.map(x => { const s = x.textContent.trim(), a = isRtl(lang) && lang !== 'ur' && HEADS[s.toLowerCase()]; if (a) x.textContent = a; return a || s; }), col = /^(?:#|no\.?|م|الرقم)?$/i.test(txt[0]) && txt.length > 2 ? 1 : 0, up = tw.previousElementSibling?.matches('.md-h') ? tw.previousElementSibling.textContent : '', what = /^(?:name|الاسم|اسم)|^$/i.test(txt[col]) ? up : txt[col], kind = HOTEL.test(what) ? 'hotel' : PLACE.test(what) ? 'place' : '';   // what the rows are about stands first; «place» further on is only where a meeting is
     if (kind) count[kind] += rows.length;
     const wide = ths.length >= 4 || ths.length === 3 && rows.some(r => [...r.cells].some(c => c.textContent.length > 24));
     if (!p.phone || !(kind && ths.length > 1 || wide)) continue;
@@ -35,10 +37,10 @@ function cards(box, p, lang) {
     const list = el('div', 'pd-its');
     for (const r of rows) {
       const c = [...r.cells], name = c[col]?.textContent.trim(); if (!name) continue;
-      const it = el('section', 'pd-it'), top = el('div', 'pd-it-h'); it.dir = window.JN?.dirOf?.(name) || box.dir; it.dataset.kind = kind; it.dataset.name = name; it.dataset.near = near;
+      const it = el('section', 'pd-it'), top = el('div', 'pd-it-h'); it.dataset.kind = kind; it.dataset.name = name; it.dataset.near = near;
       if (kind) top.append(el('span', 'pd-no', (++no, isRtl(lang) ? no.toLocaleString('ar-EG', { minimumIntegerDigits: 2 }) : String(no).padStart(2, '0'))));
       const b = el('b', 'pd-name'); b.innerHTML = c[col].innerHTML; top.append(b); it.append(top);
-      c.forEach((x, i) => { const v = x.textContent.trim(); if (i === col || !v || /^[-–—]+$/.test(v)) return; const row = el('div', 'pd-row'); row.append(el('span', 'pd-k'), el('span', 'pd-val', x.innerHTML)); row.firstChild.textContent = txt[i]; row.lastChild.dir = 'auto'; it.append(row); });
+      c.forEach((x, i) => { const v = x.textContent.trim(); if (i === col || !v || /^[-–—]+$/.test(v)) return; const row = el('div', 'pd-row'); row.append(el('span', 'pd-k'), el('span', 'pd-val', x.innerHTML)); row.firstChild.textContent = txt[i]; it.append(row); });
       if (kind && name.length < 70) { const a = el('a', 'pd-map'); a.href = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(near && !name.includes(near) ? `${name}, ${near}` : name); a.textContent = isRtl(lang) ? 'افتح على الخريطة' : 'Open on the map'; it.append(a); }
       list.append(it);
     }
@@ -49,22 +51,31 @@ function cards(box, p, lang) {
 
 /* ---------- photos of places: Wikimedia Commons only ---------- */
 const COMMON = new Set('the of in at and al el park national museum mountain mount jabal jebel wadi valley lake island islands beach corniche waterfall waterfalls village palace castle fort mosque forest road center centre old city town heritage dam crater mountains rock farm farms garden gardens zoo market souq'.split(' '));
-const words = s => String(s).toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f\u064B-\u0652]/g, '').replace(/\bal[-\s]/g, ' ').split(/[^\p{L}\p{N}]+/u).filter(x => x.length > 2);
+// «AlUla», «Al-'Ula» and «Al Ula» are one name; so are أ and ا, ة and ه
+const words = s => String(s).replace(/['’‘`ʿʾ]/g, '').replace(/\bA[lL][-\s]?(?=[A-Z])/g, ' ').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f\u064B-\u0655\u0670]/g, '').replace(/ة/g, 'ه').replace(/(^|[^\p{L}])(?:وال|ال)(?=\p{L}{3})/gu, '$1').replace(/\bal[-\s]/g, ' ').split(/[^\p{L}\p{N}]+/u).filter(x => x.length > 2);
 const fits = (name, file) => { const f = new Set(words(file)), own = words(name).filter(x => !COMMON.has(x)); return own.length > 0 && own.every(x => f.has(x)); };
-const NOT = /\b(map|logo|flag|diagram|plan|sign|portrait|selfie|people|woman|women|man|men|girl|boy|children|stamp|coin|poster)\b|خريطة|شعار/i;
+const NOT = /\b(map|logo|flag|diagram|plan|sign|portrait|selfie|people|woman|women|man|men|girl|boy|children|stamp|coin|poster|location|space|satellite|iss\d+|banner|graph|profiles?|hotel|road|street|airport)\b|خريطة|شعار|فندق|مطار/i;
+// the same name stands in many countries (there is a «جبل الفيل» in Chad): the photo's own words must agree with the town or the country of the guide
+let LANDS = null;
+const landsIn = s => {
+  if (!LANDS) { LANDS = []; try { const n = ['en', 'ar'].map(l => new Intl.DisplayNames([l], { type: 'region' })); for (let a = 65; a < 91; a++) for (let b = 65; b < 91; b++) { const c = String.fromCharCode(a, b); for (const d of n) { const x = d.of(c); if (x && x !== c && x.length > 3 && !/unknown|غير معروف/i.test(x)) LANDS.push([c, ' ' + words(x).join(' ') + ' ']); } } } catch {} LANDS.push(['SA', ' saudi '], ['SA', ' سعوديه ']); }
+  const t = ' ' + words(s).join(' ') + ' ', out = new Set(LANDS.filter(([, w]) => w.trim() && t.includes(w)).map(x => x[0])); if (/\bSAR\b/.test(s)) out.add('SA'); if (!out.size && /ريال(?!ا?ً?ا?\s*(?:عماني|قطري|يمني|إيراني))/.test(s)) out.add('SA'); for (const [c, w] of [['TD', 'تشاد'], ['YE', 'اليمن'], ['LB', 'لبنان'], ['MA', 'المغرب']]) if (new RegExp(`(^|[^\\p{L}])[بفل]?${w}`, 'u').test(s)) out.add(c); return out;
+};
+const agrees = (about, near, lands) => { const t = new Set(words(about)), town = words(near).filter(x => !COMMON.has(x)), of = landsIn(about); if ([...of].some(x => lands.has(x))) return true; if (of.size) return false; return town.some(x => t.has(x)); };
 const plain = h => { const d = new DOMParser().parseFromString(String(h || ''), 'text/html'); return d.body.textContent.replace(/\s+/g, ' ').trim(); };
 // «جبل السودة (Jabal Sawda)»: the name in brackets is looked for too, first the one in Latin letters
 const namesOf = n => { const in_ = /\(([^)]{3,50})\)/.exec(n)?.[1], out_ = n.replace(/\(.*?\)/g, ' ').replace(/\s+/g, ' ').trim(); return [in_, out_].filter(Boolean).sort((a, b) => /[a-z]/i.test(b) - /[a-z]/i.test(a)); };
-async function find(full) { for (const n of namesOf(full)) { const f = await findOne(n); if (f) return f; } return null; }
-async function findOne(name) {
+async function find(full, near, lands, used) { for (const n of namesOf(full)) { const f = await findOne(n, near, lands, used); if (f) return f; } return null; }
+async function findOne(name, near, lands, used) {
   if (!words(name).some(x => !COMMON.has(x))) return null;
-  const q = new URLSearchParams({ action: 'query', format: 'json', origin: '*', generator: 'search', gsrnamespace: 6, gsrlimit: 10, gsrsearch: name, prop: 'imageinfo', iiprop: 'url|size|mime|extmetadata', iiurlwidth: 960, iiextmetadatafilter: 'Artist|LicenseShortName' });
+  const q = new URLSearchParams({ action: 'query', format: 'json', origin: '*', generator: 'search', gsrnamespace: 6, gsrlimit: 10, gsrsearch: name, prop: 'imageinfo', iiprop: 'url|size|mime|extmetadata', iiurlwidth: 960, iiextmetadatafilter: 'Artist|LicenseShortName|ImageDescription|Categories' });
   const r = await fetch('https://commons.wikimedia.org/w/api.php?' + q, { signal: AbortSignal.timeout(6000) }); if (!r.ok) return null;
   const all = Object.values((await r.json()).query?.pages || {}).sort((a, b) => a.index - b.index);
   for (const x of all) {
-    const i = x.imageinfo?.[0], title = x.title.replace(/^File:/, '').replace(/\.\w+$/, ''); if (!i || i.mime !== 'image/jpeg' || i.width < 900 || i.width < i.height * 1.15 || NOT.test(title) || !fits(name, title)) continue;
+    const i = x.imageinfo?.[0], title = x.title.replace(/^File:/, '').replace(/\.\w+$/, ''); if (!i || i.mime !== 'image/jpeg' || i.width < 900 || i.width < i.height * 1.15 || NOT.test(title) && !NOT.test(name) || !fits(name, title) || used.has(x.title)) continue;
+    if (!agrees(`${title} | ${plain(i.extmetadata?.ImageDescription?.value).slice(0, 600)} | ${plain(i.extmetadata?.Categories?.value)}`, near, lands)) continue;
     const lic = plain(i.extmetadata?.LicenseShortName?.value); if (!/^(cc|public domain|pd)/i.test(lic)) continue;
-    return { u: i.thumburl || i.url, by: `${plain(i.extmetadata?.Artist?.value).slice(0, 40) || 'Wikimedia Commons'} · ${lic} · Wikimedia Commons` };
+    used.add(x.title); return { u: i.thumburl || i.url, by: `${plain(i.extmetadata?.Artist?.value).slice(0, 40) || 'Wikimedia Commons'} · ${lic} · Wikimedia Commons` };
   }
   return null;
 }
@@ -73,10 +84,10 @@ async function picture(u) {
   const im = new Image(); im.src = URL.createObjectURL(await r.blob()); await im.decode(); return im;
 }
 // have: the photos that were chosen the first time, so that the file stays the same when it is made again
-async function photos(list, have) {
+async function photos(list, have, about) {
   const out = new Map(), chosen = {}; if (navigator.onLine === false) return { out, chosen: have || {} };
-  const want = have ? list.filter(x => have[x.name]) : list.slice(0, 24); let got = 0;
-  await Promise.all([0, 1, 2, 3].map(async () => { for (let x; (x = want.shift());) { if (got >= 12) return; try { const f = have?.[x.name] || await find(x.name); if (!f || !/^https:\/\/upload\.wikimedia\.org\//.test(f.u)) continue; out.set(x.name, { im: await picture(f.u), by: f.by }); chosen[x.name] = f; got++; } catch {} } }));
+  const want = have ? list.filter(x => have[x.name]) : list.slice(0, 24), lands = have ? null : landsIn(about), used = new Set(); let got = 0;
+  await Promise.all([0, 1, 2, 3].map(async () => { for (let x; (x = want.shift());) { if (got >= 12) return; try { const f = have?.[x.name] || await find(x.name, x.near, lands, used); if (!f || !/^https:\/\/upload\.wikimedia\.org\//.test(f.u)) continue; out.set(x.name, { im: await picture(f.u), by: f.by }); chosen[x.name] = f; got++; } catch (e) { console.warn('photo', x.name, String(e?.message || e)); } } }));
   return { out, chosen: have || chosen };
 }
 
@@ -117,7 +128,8 @@ function read(box) {
   const pics = all('.pd-ph', e => ({ im: e.pic, round: 10 })), span = e => { const q = place(e); return [q.y, q.y + q.h]; };
   // what may not be cut: a line of words, a picture, a row; and, where there is room, a whole card; a heading stays with what follows
   const fine = [...items.map(i => [i.y, i.y + i.h]), ...pics.map(x => [x.y, x.y + x.h]), ...[...box.querySelectorAll('tr, .pd-row')].map(span)];
-  const keep = [...fine, ...[...box.querySelectorAll('.pd-it')].map(span), ...[...box.querySelectorAll('.md-h, thead')].map(e => { const q = place(e), nx = e.tagName === 'THEAD' ? e.nextElementSibling?.firstElementChild : e.nextElementSibling, n1 = nx?.classList.contains('pd-its') ? nx.firstElementChild : nx; return [q.y, n1 ? Math.min(place(n1).y + (n1.classList.contains('pd-it') ? place(n1).h : 34), q.y + 420) : q.y + q.h]; })];
+  const whole = [...box.querySelectorAll('p, li, blockquote')].map(span).filter(([a, b]) => b - a < 170);   // no last line alone on the next page
+  const keep = [...fine, ...whole, ...[...box.querySelectorAll('.pd-it')].map(span), ...[...box.querySelectorAll('.md-h, thead')].map(e => { const q = place(e), nx = e.tagName === 'THEAD' ? e.nextElementSibling?.firstElementChild : e.nextElementSibling, n1 = nx?.classList.contains('pd-its') ? nx.firstElementChild : nx; return [q.y, n1 ? Math.min(place(n1).y + (n1.classList.contains('pd-it') ? place(n1).h : 34), q.y + 420) : q.y + q.h]; })];
   return { items, boxes, pics, fine, keep, height: box.offsetHeight };
 }
 const join = l => { const out = []; for (const [a, b] of [...l].sort((x, y) => x[0] - y[0])) { const e = out.at(-1); if (e && a < e[1] - .5) e[1] = Math.max(e[1], b); else out.push([a, b]); } return out; };
@@ -219,7 +231,7 @@ async function make(doc) {
   try {
     const count = cards(box, p, lang), its = [...box.querySelectorAll('.pd-it[data-kind="place"]')];
     // only a guide made from the web (it has its sources) looks for photos: the names in his own notes and minutes go nowhere
-    const web = /<a [^>]*href="https?:/i.test(html), ph = its.length && web ? await photos(its.map(x => ({ name: x.dataset.name, near: x.dataset.near })), doc.photos) : { out: pics, chosen: {} }; pics = ph.out;
+    const web = /<a [^>]*href="https?:/i.test(html), ph = its.length && web ? await photos(its.map(x => ({ name: x.dataset.name, near: x.dataset.near })), doc.photos, `${title} ${box.textContent}`) : { out: pics, chosen: {} }; pics = ph.out;
     for (const it of its) { const f = pics.get(it.dataset.name); if (!f) continue; const im = el('div', 'pd-ph'); im.pic = f.im; const by = el('small', 'pd-by'); by.dir = 'ltr'; by.textContent = f.by; it.firstChild.after(im, by); }
     // a long document: a cover and a page of contents in front, and each part a bookmark
     let heads = [...box.querySelectorAll('h4.md-h')]; if (heads.length < 2) heads = [...box.querySelectorAll('h3.md-h')];

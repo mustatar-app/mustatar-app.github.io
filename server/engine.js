@@ -277,8 +277,8 @@ const JUNK = /(ترجمة نانسي قنقر|اشتركوا? في القناة|
 const ONLY_FILLER = /^[\s.!,،]*(thank you|thanks|you|bye|okay|شكرا|شكرًا|شكراً)[\s.!,،]*$/i;
 export function tidyTranscript(segments, text, duration = 0) { return tidyMarked(segments, text, duration).text; }
 // the same words, and where each sentence begins: marks = [place in the words, second, place, second, …] (for the full transcript)
-export function tidyMarked(segments, text, duration = 0) {
-  const marks = [], out = tidySegments(segments, text, marks);
+export function tidyMarked(segments, text, duration = 0, words = null) {
+  const marks = [], out = tidySegments(segments, text, marks, words);
   return duration > 15 && ONLY_FILLER.test(out) ? { text: '', marks: [] } : { text: out, marks };
 }
 // the same cleaning, keeping each piece's time (for subtitles): [{ s: start, e: end, t: words }]
@@ -293,7 +293,16 @@ export function timedSegments(segments) {
   }
   return out;
 }
-function tidySegments(segments, text, marks = []) {
+/* when a sentence really begins. After a long silence Whisper lets the sentence begin in the silence (found with a real voice:
+   23 seconds too early); its first word knows better. That word can itself be stretched over the silence: no word takes
+   more than a second and a half, so its end is trusted. */
+function beginOf(s, words) {
+  const start = Number(s.start), end = Number(s.end), all = Array.isArray(s.words) && s.words.length ? s.words : words;
+  const w = (Array.isArray(all) ? all : []).find(x => Number(x.end) > start + 0.05 && Number(x.start) >= start - 0.3);
+  if (!w || !(Number(w.start) < end)) return start;
+  return Math.max(start, Number(w.start), Number(w.end) - 1.5);
+}
+function tidySegments(segments, text, marks = [], words = null) {
   if (!Array.isArray(segments) || !segments.length) return JUNK.test(text || '') && String(text).length < 80 ? '' : String(text || '').trim();
   let out = '', lastEnd = null, lastText = '', repeats = 0;
   for (const s of segments) {
@@ -304,7 +313,7 @@ function tidySegments(segments, text, marks = []) {
     if (t === lastText) { if (++repeats >= 2) continue; } else { repeats = 0; lastText = t; }  // a stuck loop: keep it once or twice
     const start = Number(s.start), gap = lastEnd != null && Number.isFinite(start) ? start - lastEnd : 0;
     out += out ? (gap > 2.5 ? '\n\n' : ' ') : '';
-    if (Number.isFinite(start)) marks.push(out.length, Math.round(start * 10) / 10);
+    if (Number.isFinite(start)) marks.push(out.length, Math.round(beginOf(s, words) * 10) / 10);
     out += t;
     if (Number.isFinite(Number(s.end))) lastEnd = Number(s.end);
   }
@@ -317,6 +326,7 @@ async function groqHear(env, ctx, model, audio, mime, language, words = '') {
   form.append('model', model);
   form.append('response_format', 'verbose_json');
   form.append('temperature', '0');
+  form.append('timestamp_granularities[]', 'segment'); form.append('timestamp_granularities[]', 'word');   // the word's time shows where a sentence begins after a silence
   if (language) form.append('language', language);
   if (words) form.append('prompt', words);   // spelling hints: names and terms the person uses
   let r;
@@ -330,7 +340,7 @@ async function groqHear(env, ctx, model, audio, mime, language, words = '') {
   }
   learn(env, ctx, model, r.headers);
   const j = await r.json().catch(() => ({}));
-  return { ok: true, ...tidyMarked(j.segments, j.text, Number(j.duration) || 0), segs: timedSegments(j.segments), lang: langCode(j.language), duration: Number(j.duration) || 0, model };
+  return { ok: true, ...tidyMarked(j.segments, j.text, Number(j.duration) || 0, j.words), segs: timedSegments(j.segments), lang: langCode(j.language), duration: Number(j.duration) || 0, model };
 }
 async function cfHear(env, audio, mime, language, words = '') {
   try {

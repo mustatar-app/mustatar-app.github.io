@@ -165,6 +165,7 @@ function card(r) {
       ${r.status === 'done' ? `${r.raw || r.script || r.minutes ? `<div class="seg rx-view">${[['text', r.raw ? 'Corrected' : 'Transcript'], ...(r.raw ? [['raw', 'Original']] : []), ...(r.script ? [['script', 'Clean script']] : []), ...(r.minutes ? [['minutes', 'Minutes']] : [])].map(([k, t]) => `<button type="button" data-view="${k}" data-id="${esc(r.id)}" class="${(views[r.id] || 'text') === k ? 'on' : ''}">${t}</button>`).join('')}</div>` : ''}
         <div class="rx-text" dir="auto">${esc(r[views[r.id] || 'text'] || r.text)}</div>
         <div class="row-gap"><button type="button" class="ghost small" data-act="txt" data-id="${esc(r.id)}">⤓ Save text (.txt)</button><button type="button" class="ghost small" data-act="copy" data-id="${esc(r.id)}">Copy text</button>
+        ${window.JundTranscript?.can(r.heardAs?.timeline) ? `<button type="button" class="ghost small" data-act="full" data-id="${esc(r.id)}" data-noi18n>${L('Full transcript', 'النص كاملًا')}</button>` : ''}
         <button type="button" class="${r.noteId ? 'ghost' : 'primary'} small" data-act="notes" data-id="${esc(r.id)}">Make notes / minutes</button>${r.audio || r.sid ? `<button type="button" class="ghost small" data-act="play" data-id="${esc(r.id)}">▶ Listen</button>` : ''}</div>
         ${r.audio || r.sid || r.keep ? `<label class="rx-keep"><input type="checkbox" data-keep="${esc(r.id)}" ${r.keep ? 'checked' : ''}> ${window.ZadLang === 'ar' ? 'احتفظ بالصوت دائمًا' : 'Keep the audio for good'}</label>` : ''}
         <p class="muted fine">${audioNote}</p>`
@@ -184,6 +185,7 @@ function wire(sc, list) {
     const a = b.dataset.act;
     if (a === 'txt') J.download(new Blob([`${r.name}\n${fmtD(r.created)} ${fmtT(r.created)}\n\n${r.text}`], { type: 'text/plain;charset=utf-8' }), fileName(r));
     if (a === 'copy') { try { await navigator.clipboard.writeText(r[views[r.id] || 'text'] || r.text); b.textContent = '✓ Copied'; } catch {} }
+    if (a === 'full') window.JundTranscript.open({ title: r.name, date: r.created, timeline: r.heardAs.timeline, heard: r.heardAs.heard, txid: r.id });
     if (a === 'notes') window.JundWork?.panel({ item: r });
     if (a === 'open') { const l = (await J.allLessons()).find(x => x.id === r.noteId); if (l) J.openLesson(l); else toast(L('These notes were deleted. You can make them again.', 'حُذفت هذه الملاحظات. تستطيع كتابتها من جديد.')); }
     if (a === 'stop') window.JundWork?.stop(r.id);

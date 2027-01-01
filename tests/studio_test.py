@@ -264,7 +264,7 @@ async def editor_run(browser):
     check(await page.evaluate("!document.querySelector('#st-edit').hidden && document.activeElement.id === 'st-text'"), "Aa opens the writing box with the keyboard")
     await page.fill("#st-text", "Seek knowledge from the cradle to the grave")
     check(await page.evaluate("document.querySelectorAll('#st-fonts [data-font]').length") >= 14, "14 or more fonts to choose from (Arabic and English)")
-    await page.click('[data-font="cairo"]'); await page.click("#st-look")
+    await page.click('[data-font="cairo"]'); await page.click("#st-look"); await page.click("[data-look=box]")
     await page.click("#st-save-text"); await page.click("#st-done"); await page.wait_for_timeout(300)
     check(await page.evaluate("document.querySelector('#st-edit').hidden && !document.querySelector('#st-sel').hidden"), "Done shows the text with its frame and handles")
     # the ↔ handle makes the box narrower (the text wraps onto more lines), the ⤡ handle makes it bigger

@@ -151,34 +151,41 @@ function build() {
       <button type="button" class="ghost" id="st-share">${L('Share', 'مشاركة')}</button>
       <button type="button" class="primary" id="st-export">Save image</button>
     </div>
+    <div class="sx-bgbar" id="st-bgbar" hidden><div class="sx-bgbar-h"><small id="st-bg-h"></small><button type="button" class="sx-ic sx-ok" id="st-bg-ok" aria-label="${L('Done', 'تم')}">${ic('<path d="m5 12.5 4.5 4.5L19 7.5"/>')}</button></div>${rowHTML('st-bgs')}</div>
     <div class="progress small" id="st-progress" hidden><div class="spinner" aria-hidden="true"></div><div id="st-progress-text">Making the video…</div></div>
     <div class="muted sx-status" id="st-status" aria-live="polite"></div>
   </div>
 
   <div class="sx-edit" id="st-edit" hidden dir="${AR ? 'rtl' : 'ltr'}">
     <div class="sx-edit-top">
-      <button type="button" class="sx-ic" id="st-align" aria-label="${L('Alignment', 'المحاذاة')}"></button>
-      <button type="button" class="sx-ic sx-colorbtn" id="st-color-btn" aria-label="${L('Colour', 'اللون')}"><i></i></button>
-      <button type="button" class="sx-ic sx-stylebtn" id="st-look" aria-label="${L('Text style', 'نمط النص')}">A</button>
-      <button type="button" class="sx-ic sx-hk" id="st-hk" aria-label="${L('Arabic marks (harakat)', 'التشكيل')}">${L('Harakat', 'التشكيل')}</button>
-      <span class="sx-gap"></span>
       <button type="button" class="sx-ic" id="st-save-text" aria-label="${L('Save this text', 'احفظ هذا النص')}">${ic(IC.star)}</button>
-      <button type="button" class="sx-done" id="st-done">${L('Done', 'تم')}</button>
+      <span class="sx-gap"></span>
+      <button type="button" class="sx-ic sx-ok" id="st-done" aria-label="${L('Done', 'تم')}">${ic('<path d="m5 12.5 4.5 4.5L19 7.5"/>')}</button>
     </div>
     <div class="sx-edit-mid">
       <input type="range" id="st-size-r" class="sx-vsize" min="0.03" max="0.16" step="0.002" aria-label="${L('Size', 'الحجم')}">
       <textarea id="st-text" rows="3" dir="auto" placeholder="${L('Write here…', 'اكتب هنا…')}"></textarea>
     </div>
-    <div class="sx-style-name" id="st-style-name"></div>
-    <div class="sx-colors" id="st-colors" hidden>${COLORS.map(c => `<button type="button" class="sw" data-color="${c}" aria-label="colour ${c}" style="background:${c}"></button>`).join('')}</div>
-    <div class="sx-fonts" id="st-fonts">${Object.entries(FONTS).map(([k, v]) => `<button type="button" class="sx-font" data-font="${k}" style="font-family:${v.css};font-weight:${v.w}">${AR ? FONT_AR[k] : v.name}</button>`).join('')}</div>
+    <div class="sx-tray" id="st-tray">
+      <div class="sx-fonts" id="st-fonts" data-tray="font">${Object.entries(FONTS).map(([k, v]) => `<button type="button" class="sx-font" data-font="${k}" style="font-family:${v.css};font-weight:${v.w}">${AR ? FONT_AR[k] : v.name}</button>`).join('')}</div>
+      <div data-tray="color" hidden>${rowHTML('st-colors')}</div>
+      <div class="sx-fonts" id="st-looks" data-tray="look" hidden>${STYLE_CYCLE.map(k => `<button type="button" class="sx-font sx-look" data-look="${k}"><span class="lk-${k}">${AR ? STYLE_AR[k] : LOOKS[k].name}</span></button>`).join('')}</div>
+    </div>
+    <div class="sx-tools" role="toolbar" aria-label="${L('Text tools', 'أدوات النص')}">
+      <button type="button" data-tool="font" id="st-font-btn" aria-label="${L('Font', 'الخط')}"><b>Aa</b></button>
+      <button type="button" data-tool="color" id="st-color-btn" aria-label="${L('Colour', 'اللون')}"><i class="sx-wheel"><u></u></i></button>
+      <button type="button" data-tool="look" id="st-look" aria-label="${L('Text style', 'نمط النص')}"><b class="sx-abox">A</b></button>
+      <button type="button" id="st-align" aria-label="${L('Alignment', 'المحاذاة')}"></button>
+      <button type="button" id="st-hk" aria-label="${L('Arabic marks (harakat)', 'التشكيل')}"><b class="sx-hk">بَّ</b></button>
+    </div>
   </div>
+
+  <div class="sx-pipe" id="st-pipe" hidden><div class="sx-drop" id="st-drop"></div><div class="sx-ring" id="st-ring"></div><div class="sx-pipe-t">${L('Slide to the colour you want, then lift your finger', 'مرّر إصبعك إلى اللون الذي تريده ثم ارفعه')}</div></div>
 
   <div class="sx-sheet" id="st-sheet" hidden><div class="sx-sheet-panel" role="dialog" aria-modal="true"><div class="px-grip"></div><div id="st-sheet-body"></div></div></div>
 
   <div hidden id="st-holders">
     <div id="sh-saved"><div class="row-between"><b class="sx-sh-h">${L('Saved texts', 'النصوص المحفوظة')}</b><small class="muted">${L('Tap to put on the picture', 'اضغط لوضعه على الصورة')}</small></div><div class="sx-saved" id="st-saved"></div></div>
-    <div id="sh-bg"><b class="sx-sh-h" id="st-bg-h"></b><div class="st-bgs" id="st-bgs">${Object.entries(BGS).map(([k, c]) => `<button type="button" class="sw" data-bg="${k}" aria-label="${k} background" style="background:linear-gradient(135deg,${c[0]},${c[1]})"></button>`).join('')}</div></div>
     <div id="sh-media"><b class="sx-sh-h" id="st-m-h"></b>
       <div class="sx-two"><button type="button" class="ghost" id="st-fit">${L('Show all of it', 'أظهره كاملًا')}</button><button type="button" class="ghost" id="st-fill">${L('Fill the page', 'املأ الصفحة')}</button></div>
       <p class="muted fine">${L('On the page: one finger moves it, two fingers make it bigger or smaller. You can write beside it too.', 'على الصفحة: إصبع واحد يحرّكه، وإصبعان يكبّرانه أو يصغّرانه. ويمكنك الكتابة بجانبه أيضًا.')}</p>
@@ -217,17 +224,23 @@ function build() {
   $('#st-mb').onclick = () => openSheet('media');
   $('#st-fit').onclick = () => { snap(); setPlace('fit'); }; $('#st-fill').onclick = () => { snap(); setPlace('fill'); };
   $$('#st-size button').forEach(b => b.onclick = () => { if (size === b.dataset.k) return; snap(); size = b.dataset.k; store.set('studioSize', size); sync(); draw(); });
-  $$('#st-bgs [data-bg]').forEach(b => b.onclick = () => { snap(); if (bg.kind === 'color') bg = { kind: 'color', key: b.dataset.bg }; else bg.around = b.dataset.bg; sync(); draw(); });   // beside a photo or video the colour is the page around it; it never throws the video away
   $('#st-media').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) { try { loadMedia(f); } catch (err) { status('✗ ' + err.message); window.JundReport?.problem('studio media: ' + err.message); } } };
   $('#st-add').onclick = () => { const l = addLayer({ text: '' }); openEditor(l); };
   $('#st-text').onfocus = snap;
   $('#st-text').oninput = () => { const l = editing || sel || addLayer({ text: '' }); l.text = $('#st-text').value; draw(); };
   $('#st-done').onclick = closeEditor;
   $('#st-edit').addEventListener('click', e => { if (e.target.id === 'st-edit') closeEditor(); });
-  $('#st-look').onclick = () => { const l = editing || sel; if (!l) return; snap(); const i = STYLE_CYCLE.indexOf(l.look); l.look = STYLE_CYCLE[(i + 1) % STYLE_CYCLE.length]; if (l.look === 'type') l.font = 'type'; else if (l.font === 'type') l.font = 'modern'; syncEditor(); draw(); };
-  $('#st-color-btn').onclick = () => { const c = $('#st-colors'); c.hidden = !c.hidden; };
+  $$('#st-edit [data-tool]').forEach(b => b.onclick = () => openTray(b.dataset.tool));
+  $$('#st-looks [data-look]').forEach(b => b.onclick = () => { const l = editing || sel; if (!l) return; snap(); l.look = b.dataset.look; if (l.look === 'type') l.font = 'type'; else if (l.font === 'type') l.font = 'modern'; syncEditor(); draw(); b.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }); });
+  // the tools do not take the keyboard away
+  $$('#st-tray, #st-edit .sx-tools').forEach(x => x.addEventListener('mousedown', e => e.preventDefault()));
+  textRow = colourRow('st-colors', { now: () => (editing || sel)?.color, set: c => { const l = editing || sel; if (!l) return; l.color = c; syncEditor(); draw(); }, first: () => ['#ffffff', '#111111', ...picColours()], rest: [COLORS.slice(2), SOFT, DEEP] });
+  // beside a photo or video the colour is the page around it; it never throws the video away
+  bgRow = colourRow('st-bgs', { now: () => mediaOf() ? bg.around || 'black' : bg.key, set: c => { if (bg.kind === 'color') bg = { kind: 'color', key: c }; else bg.around = c; bgRow.mark(); draw(); }, first: () => ['black', '#ffffff', ...picColours()], rest: [Object.keys(BGS).slice(1), COLORS.slice(2), SOFT, DEEP] });
+  $('#st-bg-ok').onclick = closeSheet;
+  const pp = $('#st-pipe'); pp.addEventListener('pointerdown', pipeMove); pp.addEventListener('pointermove', e => { if (pipe?.on) pipeMove(e); }); pp.addEventListener('pointerup', e => { if (pipe?.on) { pipeMove(e); endPipe(true); } }); pp.addEventListener('pointercancel', () => { if (pipe) pipe.on = false; });
+  window.visualViewport?.addEventListener('resize', overKeys); window.visualViewport?.addEventListener('scroll', overKeys);
   $$('#st-fonts [data-font]').forEach(b => b.onclick = () => { const l = editing || sel; if (!l) return; snap(); l.font = b.dataset.font; syncEditor(); draw(); b.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }); });
-  $$('#st-colors [data-color]').forEach(b => b.onclick = () => { const l = editing || sel; if (!l) return; snap(); l.color = b.dataset.color; syncEditor(); draw(); });
   $('#st-size-r').onpointerdown = snap;
   $('#st-size-r').oninput = () => { const l = editing || sel; if (!l) return; l.size = Number($('#st-size-r').value); syncEditor(); draw(); };
   $('#st-align').onclick = () => { const l = editing || sel; if (!l) return; snap(); l.align = { center: 'start', start: 'end', end: 'center' }[l.align || 'center']; syncEditor(); draw(); };
@@ -243,7 +256,7 @@ function build() {
   $('#st-draft').onclick = saveDraft;
   $('#st-new').onclick = () => { snap(); stopVideo(); bg = { kind: 'color', key: 'navy' }; layers = []; sel = null; draftId = null; subs = null; closeSheet(); sync(); draw(); };
   $('#st-saved-btn').onclick = () => openSheet('saved');
-  $('#st-bg-btn').onclick = () => openSheet('bg');
+  $('#st-bg-btn').onclick = () => { if (sheetOpen === 'bg') closeSheet(); else openSheet('bg'); };
   $('#st-more').onclick = () => openSheet('more');
   $('#st-sheet').addEventListener('click', e => { if (e.target.id === 'st-sheet') closeSheet(); });
   renderDrafts();
@@ -276,6 +289,7 @@ function build() {
 /* the bottom sheets: Saved texts, Background, Design ideas, More (the parts are moved in, never rebuilt, so nothing is lost) */
 function openSheet(which) {
   closeSheet();
+  if (which === 'bg') { $('#st-bgbar').hidden = false; sheetOpen = 'bg'; bgRow.fill(); return; }   // a slim row under the picture, which stays bright and in full view
   const body = $('#st-sheet-body'), part = $('#sh-' + which); if (!part) return;
   body.appendChild(part); sheetOpen = which;
   const sh = $('#st-sheet'); sh.hidden = false; requestAnimationFrame(() => sh.classList.add('in'));
@@ -283,27 +297,28 @@ function openSheet(which) {
   if (which === 'more') renderDrafts();
 }
 function closeSheet() {
+  if (sheetOpen === 'bg') { $('#st-bgbar').hidden = true; sheetOpen = null; return true; }
   const sh = $('#st-sheet'); if (!sh || sh.hidden) return false;
   const body = $('#st-sheet-body'); [...body.children].forEach(c => $('#st-holders').appendChild(c));
   sh.classList.remove('in'); sh.hidden = true; sheetOpen = null; return true;
 }
 // for the phone's back button: close what is open in Studio first
-function closeLayer() { if (editing) { closeEditor(); return true; } if (closeSheet()) return true; if (sel) { sel = null; sync(); draw(); return true; } return false; }
+function closeLayer() { if (pipe) { endPipe(false); return true; } if (editing) { closeEditor(); return true; } if (closeSheet()) return true; if (sel) { sel = null; sync(); draw(); return true; } return false; }
 
 /* the text editor, over the picture */
 function openEditor(l) {
   closeSheet();
   editing = l; sel = l;
-  const ed = $('#st-edit'); ed.hidden = false;
+  const ed = $('#st-edit'); ed.hidden = false; $('.sx', screen).classList.add('writing');
   $('#st-text').value = l.text || '';
-  $('#st-colors').hidden = true;
-  syncEditor(); draw();
+  openTray('font');
+  syncEditor(); draw(); overKeys();
   setTimeout(() => { const t = $('#st-text'); t.focus(); t.setSelectionRange(t.value.length, t.value.length); }, 30);
 }
 function closeEditor() {
   if (!editing) return;
   const l = editing; editing = null;
-  $('#st-edit').hidden = true;
+  $('#st-edit').hidden = true; $('.sx', screen).classList.remove('writing');
   $('#st-text').blur();
   if (!l.text.trim()) { layers = layers.filter(x => x !== l); sel = layers.at(-1) || null; }
   else if (!l.of) fitText(l);
@@ -322,14 +337,98 @@ function syncEditor() {
   if (look.outline) t.style.color = lum(l.color) > 0.6 ? '#111111' : '#ffffff';
   t.style.textAlign = l.align === 'start' ? 'start' : l.align === 'end' ? 'end' : 'center';
   t.style.fontSize = Math.max(18, Math.min(40, l.size * 330)) + 'px';
+  for (const q of ['background', 'color']) t.style.setProperty(q, t.style[q], 'important');   // a page theme painted this box white under white words
   $('#st-align').innerHTML = ic({ start: IC.alS, center: IC.alC, end: IC.alE }[l.align || 'center']);
-  $('#st-color-btn i').style.background = l.color;
-  $('#st-look').classList.toggle('on', l.look !== 'classic');
-  $('#st-style-name').textContent = AR ? (STYLE_AR[l.look] || '') : (LOOKS[l.look]?.name || '');
+  $('#st-color-btn u').style.background = l.color;
+  $$('#st-looks [data-look]').forEach(b => b.classList.toggle('on', l.look === b.dataset.look));
   $('#st-hk').classList.toggle('off', !harakat);
   $('#st-size-r').value = l.size;
   $$('#st-fonts [data-font]').forEach(b => b.classList.toggle('on', l.font === b.dataset.font));
-  $$('#st-colors [data-color]').forEach(b => b.classList.toggle('on', l.color === b.dataset.color));
+  textRow?.mark();
+}
+
+/* ---------- one row for every colour: the dropper, any colour, the picture's own colours, then pages to swipe ---------- */
+const SOFT = ['#fda4af', '#fdba74', '#fde68a', '#bbf7d0', '#a5f3fc', '#c7d2fe', '#f5d0fe'], DEEP = ['#7f1d1d', '#7c2d12', '#14532d', '#0f3d56', '#312e81', '#4b5563', '#d1d5db'];
+const PER = 7;
+let textRow = null, bgRow = null, pipe = null;
+function rowHTML(id) {
+  return `<div class="sx-cr" data-row="${id}"><button type="button" class="sx-dip" data-dip aria-label="${L('Take a colour from the picture', 'خذ لونًا من الصورة')}">${ic('<path d="m13.5 7.5 3 3M12 6l6 6M14 8l3.2-3.2a2.1 2.1 0 0 1 3 3L17 11M13 9l-7.6 7.6L4 20l3.4-1.4L15 11"/>')}</button>
+    <button type="button" class="sx-any" data-any aria-pressed="false" aria-label="${L('Any colour', 'أي لون')}"><i></i></button>
+    <div class="sx-mid"><div class="sx-pages" id="${id}"></div><div class="sx-dots" aria-hidden="true"></div><div class="sx-spec" dir="ltr" hidden><i></i></div></div></div>`;
+}
+const hex2 = (...c) => '#' + c.map(x => Math.max(0, Math.min(255, Math.round(x))).toString(16).padStart(2, '0')).join('');
+// the colours that stand out most in the photo or video on the page
+function picColours() {
+  const m = mediaOf(); if (!m || !m.w) return [];
+  try {
+    const c = document.createElement('canvas'); c.width = c.height = 48; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(m.el, 0, 0, 48, 48);
+    const d = g.getImageData(0, 0, 48, 48).data, by = new Map();
+    for (let i = 0; i < d.length; i += 4) { const k = (d[i] >> 5) << 6 | (d[i + 1] >> 5) << 3 | d[i + 2] >> 5, b = by.get(k) || [0, 0, 0, 0]; b[0]++; b[1] += d[i]; b[2] += d[i + 1]; b[3] += d[i + 2]; by.set(k, b); }
+    const all = [...by.values()].map(([n, r, v, b]) => { const q = [r / n, v / n, b / n]; return { q, s: Math.sqrt(n) * (1 + (Math.max(...q) - Math.min(...q)) / 60) }; }).sort((a, b) => b.s - a.s), out = [];
+    for (const x of all) { if (out.length === PER - 2) break; if ([[0, 0, 0], [255, 255, 255], ...out].every(o => Math.hypot(...o.map((v, i) => v - x.q[i])) > 44)) out.push(x.q); }
+    return out.map(q => hex2(...q));
+  } catch { return []; }
+}
+// the colours he chose himself come back next time
+const mine = () => store.get('studioMine', []), keepMine = c => store.set('studioMine', [c, ...mine().filter(x => x !== c)].slice(0, PER));
+function colourRow(id, o) {
+  const pages = $('#' + id), row = pages.closest('.sx-cr'), dots = $('.sx-dots', row), spec = $('.sx-spec', row), key = id === 'st-bgs' ? 'bg' : 'color';
+  const any = $('[data-any]', row), step = () => $$('i', dots).forEach((d, i) => d.classList.toggle('on', i === Math.round(Math.abs(pages.scrollLeft) / Math.max(1, pages.clientWidth))));
+  const strip = on => { spec.hidden = !on; pages.style.visibility = dots.style.visibility = on ? 'hidden' : ''; any.setAttribute('aria-pressed', on); };
+  const me = {
+    fill() {
+      const list = [...o.first(), ...mine(), ...o.rest.flat()].filter((c, i, a) => a.indexOf(c) === i && !(c === '#000000' && a[0] === 'black')), n = Math.ceil(list.length / PER);
+      pages.innerHTML = Array.from({ length: n }, (_, p) => `<div class="sx-pg">${list.slice(p * PER, p * PER + PER).map(c => `<button type="button" data-${key}="${c}" aria-label="${L('colour', 'لون')} ${c}"><i style="background:${BGS[c] ? `linear-gradient(135deg,${BGS[c].join(',')})` : c}"></i></button>`).join('')}</div>`).join('');
+      dots.innerHTML = '<i></i>'.repeat(n); strip(false);
+      $$('button', pages).forEach(b => b.onclick = () => { snap(); o.set(b.dataset[key]); me.mark(); });
+      pages.scrollLeft = 0; step(); me.mark();
+    },
+    mark() { const now = o.now(); $$('button', pages).forEach(b => b.classList.toggle('on', b.dataset[key] === now)); },
+  };
+  pages.addEventListener('scroll', step, { passive: true });
+  any.onclick = () => strip(spec.hidden);
+  $('[data-dip]', row).onclick = () => startPipe({ now: o.now, set: o.set, done: c => { keepMine(c); me.fill(); } });
+  // any colour at all: along the strip the hue, up and down lighter and darker
+  let held = null;
+  const at = e => {
+    const r = spec.getBoundingClientRect(), x = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)), y = Math.max(0, Math.min(1, (e.clientY - r.top) / r.height)), l = .95 - .87 * y, a = Math.min(l, 1 - l), f = n => { const k = (n + x * 12) % 12; return 255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1))); };
+    held = hex2(f(0), f(8), f(4)); Object.assign(spec.firstElementChild.style, { left: x * 100 + '%', top: y * 100 + '%', background: held }); o.set(held);
+  };
+  spec.onpointerdown = e => { snap(); try { spec.setPointerCapture(e.pointerId); } catch {} at(e); };
+  spec.onpointermove = e => { if (held) at(e); };
+  spec.onpointerup = spec.onpointercancel = () => { if (held) keepMine(held); held = null; };
+  return me;
+}
+// which tray stands over the tools
+function openTray(t) {
+  $$('#st-tray [data-tray]').forEach(x => x.hidden = x.dataset.tray !== t); $$('#st-edit [data-tool]').forEach(b => { b.classList.toggle('on', b.dataset.tool === t); b.setAttribute('aria-pressed', b.dataset.tool === t); });
+  if (t === 'color') textRow.fill(); else $('#st-tray [data-tray="' + t + '"] .on')?.scrollIntoView({ inline: 'center', block: 'nearest' });
+}
+// the tools stand just above the phone's keyboard
+function overKeys() { const vv = window.visualViewport, ed = $('#st-edit'); if (!vv || !ed || !editing || Math.abs(vv.scale - 1) > .02) return; ed.style.bottom = 'auto'; ed.style.top = vv.offsetTop + 'px'; ed.style.height = vv.height + 'px'; }
+/* the dropper: slide over the picture, the drop shows the colour and the text (or the page) takes it at once; lifting the finger keeps it */
+function startPipe(o) {
+  const cv = $('#st-canvas'), c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  pipe = { ...o, was: o.now(), g, W: c.width, H: c.height, on: false, x: .5, y: .5, shot: true };
+  paint(g, c.width, c.height, true); pipe.shot = false;   // the picture without the text that is being coloured
+  snap(); $('#st-text').blur(); $('#st-edit').classList.add('away'); $('#st-pipe').hidden = false; $('#st-pipe').classList.remove('going'); $('.sx', screen).classList.add('piping'); draw(); placePipe();
+}
+function placePipe() {
+  const r = $('#st-canvas').getBoundingClientRect(), q = $('#st-pipe').getBoundingClientRect(), x = r.left - q.left + pipe.x * r.width, y = r.top - q.top + pipe.y * r.height, low = y < 130;
+  const px = Math.max(0, Math.min(pipe.W - 3, Math.round(pipe.x * pipe.W) - 1)), py = Math.max(0, Math.min(pipe.H - 3, Math.round(pipe.y * pipe.H) - 1)), d = pipe.g.getImageData(px, py, 3, 3).data, s = [0, 0, 0];
+  for (let i = 0; i < 36; i += 4) for (let k = 0; k < 3; k++) s[k] += d[i + k] / 9;
+  pipe.c = hex2(...s); Object.assign($('#st-ring').style, { left: x + 'px', top: y + 'px', background: pipe.c }); Object.assign($('#st-drop').style, { left: x + 'px', top: y + 'px', background: pipe.c }); $('#st-drop').classList.toggle('low', low);
+}
+function pipeMove(e) {
+  if (!pipe) return; if (e.type === 'pointerdown') { pipe.on = true; $('#st-pipe').classList.add('going'); try { e.target.setPointerCapture?.(e.pointerId); } catch {} } e.preventDefault();
+  const r = $('#st-canvas').getBoundingClientRect(); pipe.x = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)); pipe.y = Math.max(0, Math.min(1, (e.clientY - r.top) / r.height));
+  placePipe(); pipe.set(pipe.c);
+}
+function endPipe(keep) {
+  const p = pipe; pipe = null; $('#st-pipe').hidden = true; $('.sx', screen).classList.remove('piping'); $('#st-edit').classList.remove('away');
+  if (keep) { p.set(p.c); p.done(p.c); } else { p.set(p.was); history.pop(); }
+  sync(); draw(); if (editing) $('#st-text').focus({ preventScroll: true });
 }
 
 // the picture fills the space between the top and bottom bars, keeping its shape
@@ -347,7 +446,7 @@ function sync() {
   fit();
   $$('#st-size button').forEach(b => b.classList.toggle('on', b.dataset.k === size));
   const m = mediaOf(), film = bg.kind === 'video';
-  $$('#st-bgs [data-bg]').forEach(b => b.classList.toggle('on', (m ? bg.around || 'black' : bg.key) === b.dataset.bg));
+  bgRow?.mark();
   $('#st-bg-h').textContent = !m ? L('Background colour', 'لون الخلفية') : film ? L('Colour around the video', 'اللون حول الفيديو') : L('Colour around the photo', 'اللون حول الصورة');
   $('#st-pick').hidden = !!m; $('#st-mb').hidden = !m; $('#st-mb-ic').innerHTML = ic(film ? IC.film : IC.photo);
   $('#st-mb-t').textContent = $('#st-m-h').textContent = film ? L('Video', 'الفيديو') : L('Photo', 'الصورة'); $('#st-rmbg').textContent = film ? L('Remove the video', 'أزل الفيديو') : L('Remove the photo', 'أزل الصورة');
@@ -617,7 +716,7 @@ function placeOf(m, W, H) {
 }
 function setPlace(mode) { const m = mediaOf(); if (!m) return; bg.at = { mode, z: 1, x: 0.5, y: 0.5, auto: false }; sync(); draw(); }
 function mediaBox(m, W, H) { const at = placeOf(m, W, H), k = Math.min(W / m.w, H / m.h) * at.z, w = m.w * k, h = m.h * k; return { x: at.x * W - w / 2, y: at.y * H - h / 2, w, h }; }
-function backdrop(ctx, key, W, H) { const c = BGS[key] || BGS.navy, g = ctx.createLinearGradient(0, 0, W, H); g.addColorStop(0, c[0]); g.addColorStop(1, c[1]); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
+function backdrop(ctx, key, W, H) { const c = BGS[key] || (/^#[\da-f]{6}$/i.test(key) ? [key, key] : BGS.navy), g = ctx.createLinearGradient(0, 0, W, H); g.addColorStop(0, c[0]); g.addColorStop(1, c[1]); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
 function lum(hex) { const n = parseInt(hex.slice(1), 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255; }
 function rr(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, r) : ctx.rect(x, y, w, h); ctx.fill(); }
 function wrap(ctx, text, maxW) {
@@ -681,7 +780,7 @@ function paint(ctx, W, H, showSel) {
   if (m && (bg.kind === 'image' || live || bg.video.readyState >= 2)) { const b = mediaBox(m, W, H); ctx.drawImage(m.el, b.x, b.y, b.w, b.h); }
   if (comparing && showSel) return;
   // the text being written is shown in the writing box instead, like Instagram
-  for (const l of layers) { if (showSel && l === editing) continue; boxes.set(l.id, drawLayer(ctx, l, W, H, showSel && l === sel)); }
+  for (const l of layers) { if (showSel && l === editing && (!pipe || pipe.shot)) continue; boxes.set(l.id, drawLayer(ctx, l, W, H, showSel && l === sel)); }
   if (bg.kind === 'video' && subs?.cues?.length) {
     const t = live ? live.t : bg.video.currentTime, c = subs.cues.find(x => t >= x.s && t < x.e);
     if (c) {
@@ -849,7 +948,7 @@ function handleUp() { if (!handle) return; handle = null; sync(); draw(); }
 function placeSel() {
   const box = $('#st-sel'); if (!box) return;
   const l = sel, b = l && boxes.get(l.id);
-  if (!l || !b || editing || comparing) { box.hidden = true; return; }
+  if (!l || !b || editing || comparing || pipe) { box.hidden = true; return; }
   const cv = $('#st-canvas'), k = cv.getBoundingClientRect().width / cv.width;
   box.hidden = false;
   // the frame stands a little away from the words, and is never lower than its three round handles need, so they do not cover the words or each other

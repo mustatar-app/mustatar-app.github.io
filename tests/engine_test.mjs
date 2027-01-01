@@ -180,6 +180,11 @@ check(looped === 'نعم نعم', 'a stuck loop of the same line is cut down');
 // 14a. the full transcript: each mark points at the letter where its sentence begins, also after a dropped line and a pause
 const mk = AI.tidyMarked([{ start: 0.42, end: 3, text: ' بسم الله' }, { start: 3, end: 4, text: ' Thanks for watching' }, { start: 9.06, end: 12, text: ' الدرس الأول' }], '');
 check(mk.text === 'بسم الله\n\nالدرس الأول' && JSON.stringify(mk.marks) === JSON.stringify([0, 0.4, 10, 9.1]) && mk.text.slice(mk.marks[2]) === 'الدرس الأول', 'the place and second of each sentence are kept with the words');
+const late = [{ start: 30, end: 40, text: ' الصيام ركن' }, { start: 42, end: 69, text: ' والنية شرط' }];
+const at = w => AI.tidyMarked(late, '', 0, w).marks.filter((_, i) => i % 2).join();
+check(at([{ word: 'الصيام', start: 30.1, end: 30.8 }, { word: 'ركن', start: 39, end: 40 }, { word: 'والنية', start: 65.1, end: 65.9 }, { word: 'شرط', start: 66, end: 69 }]) === '30.1,65.1', 'after a long silence a sentence begins with its first word, not in the silence');
+check(at([{ word: 'الصيام', start: 30, end: 30.8 }, { word: 'والنية', start: 42, end: 65.9 }, { word: 'شرط', start: 66, end: 69 }]) === '30,64.4', 'also when that word itself was stretched over the silence');
+check(at(undefined) === '30,42' && AI.tidyMarked([{ ...late[1], words: [{ word: 'والنية', start: 65.1, end: 65.9 }] }], '').marks[1] === 65.1, 'without word times nothing changes; Cloudflare gives the words inside each sentence');
 check(AI.tidyMarked([{ start: 0, end: 2, text: ' Thank you.' }], '', 20).marks.length === 0, 'a silent piece has no marks');
 check(AI.fileName('audio/aac') === 'audio.aac' && AI.fileName('video/webm') === 'audio.webm' && AI.langCode('Arabic') === 'ar', 'file names and language names');
 

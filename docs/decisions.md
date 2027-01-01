@@ -4,6 +4,7 @@ Newest first. One line each: date, what, why.
 
 | Date | Decision | Why |
 |---|---|---|
+| 2027-01-01 | A sentence of the transcript begins at the time of its first word, not at the time Whisper gives the sentence | The live check with a real voice: after 26 seconds of silence a sentence was placed 23 seconds too early |
 | 2027-01-01 | The full transcript of his own recordings (`transcript.js`): every word as it was heard, the second of each sentence (given by Whisper, until now thrown away), a tap plays from there, search, copy, text file, PDF. No new AI call and no new cost. Not for YouTube: those words are for notes and are not promised word for word. A recording heard before this has the times of its minutes only | His "Yes to all" of 1 January, 21:04 |
 | 2027-01-01 | Quality before the date: the Google Play version may wait. Order: full transcript, My day, then the store version | His words of 1 January, 21:04: "I'm not in a hurry … we need perfection and professionalism" |
 | 2027-01-01 | Studio: Aa opens one slim row of five tools (font, colour, style, alignment, harakat) with one tray over it. One row for every colour, for the text and for the page around the photo: a dropper that takes any colour from the picture, any colour on a strip, the picture's own colours first, his own last colours, then pages to swipe. The dark panel for the page's colour is gone. Nothing leaves the phone | His pictures of 1 January, 14:18 and 14:19: as easy and small as Instagram's, or better |

@@ -177,6 +177,10 @@ check(geminiText(text).includes('"page":2') && vision?.model === AI.MODELS.groqV
 // 14. Whisper stuck in a loop: the repeated line is kept at most twice
 const looped = AI.tidyTranscript([1, 2, 3, 4, 5].map(i => ({ start: i, end: i + 1, text: 'نعم' })), '');
 check(looped === 'نعم نعم', 'a stuck loop of the same line is cut down');
+// 14a. the full transcript: each mark points at the letter where its sentence begins, also after a dropped line and a pause
+const mk = AI.tidyMarked([{ start: 0.42, end: 3, text: ' بسم الله' }, { start: 3, end: 4, text: ' Thanks for watching' }, { start: 9.06, end: 12, text: ' الدرس الأول' }], '');
+check(mk.text === 'بسم الله\n\nالدرس الأول' && JSON.stringify(mk.marks) === JSON.stringify([0, 0.4, 10, 9.1]) && mk.text.slice(mk.marks[2]) === 'الدرس الأول', 'the place and second of each sentence are kept with the words');
+check(AI.tidyMarked([{ start: 0, end: 2, text: ' Thank you.' }], '', 20).marks.length === 0, 'a silent piece has no marks');
 check(AI.fileName('audio/aac') === 'audio.aac' && AI.fileName('video/webm') === 'audio.webm' && AI.langCode('Arabic') === 'ar', 'file names and language names');
 
 // 14b. Gemma never uses its own long thinking, also when "think" is asked for (an answer took 20 to 80 seconds)

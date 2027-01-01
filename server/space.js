@@ -64,6 +64,8 @@ export class UserSpace extends DurableObject {
     this.sql.exec(`CREATE TABLE IF NOT EXISTS jpieces (job TEXT NOT NULL, idx INTEGER NOT NULL, part INTEGER NOT NULL, parts INTEGER NOT NULL,
       mime TEXT NOT NULL, s REAL NOT NULL, e REAL NOT NULL, bytes BLOB NOT NULL, PRIMARY KEY (job, idx, part))`);
     this.sql.exec('CREATE TABLE IF NOT EXISTS jtext (job TEXT NOT NULL, idx INTEGER NOT NULL, s REAL NOT NULL, e REAL NOT NULL, t TEXT NOT NULL, PRIMARY KEY (job, idx))');
+    // where each sentence of a piece begins (1 January 2027); a database made before gets the column here
+    if (!this.sql.exec('PRAGMA table_info(jtext)').toArray().some(c => c.name === 'm')) this.sql.exec("ALTER TABLE jtext ADD COLUMN m TEXT NOT NULL DEFAULT ''");
   }
   meta(k, v) {
     if (v === undefined) return this.sql.exec('SELECT v FROM meta WHERE k = ?', k).toArray()[0]?.v;
@@ -157,7 +159,7 @@ export class UserSpace extends DurableObject {
     // a rough time to wait: what is left at about 4 pieces a minute (the free AI's pace), or the line it waits in
     const yt = !!JSON.parse(j.meta || '{}').yt, left = yt ? Math.max(1, 4 - j.done) : j.n - j.done, eta = j.state === 'done' ? 0 : Math.max(j.wait - Date.now(), 0) + left * (yt ? 75_000 : 15_000);
     const out = { yt, wait: j.state === 'run' && j.wait > Date.now() ? j.wait : 0, ok: true, id: j.id, state: j.state, n: j.n, done: j.done, title: j.title, err: j.err, eta, created: j.created, finished: j.finished };
-    if (withText && j.state === 'done') out.pieces = this.sql.exec('SELECT idx, s, e, t FROM jtext WHERE job = ? ORDER BY idx', id).toArray();
+    if (withText && j.state === 'done') out.pieces = this.sql.exec('SELECT idx, s, e, t, m FROM jtext WHERE job = ? ORDER BY idx', id).toArray().map(({ m, ...p }) => m ? { ...p, m: JSON.parse(m) } : p);
     return out;
   }
   jobList() { return this.sql.exec('SELECT id FROM jobs ORDER BY created DESC LIMIT 20').toArray().map(r => this.jobGet(r.id)); }
@@ -192,7 +194,7 @@ export class UserSpace extends DurableObject {
       const answers = await Promise.all(go.map(({ p, audio }) => AI.hear(this.env, this.ctx, { audio: audio.buffer, mime: p.mime, langs: meta.langs || ['ar', 'en'], words: meta.words || '' }).catch(() => ({ ok: false })).then(r => ({ p, r }))));
       if (!this.sql.exec('SELECT 1 FROM jobs WHERE id = ?', j.id).toArray().length) return this.next();   // deleted by the person meanwhile
       for (const { p, r } of answers) if (r.ok) {
-        this.sql.exec('INSERT INTO jtext (job, idx, s, e, t) VALUES (?, ?, ?, ?, ?) ON CONFLICT(job, idx) DO UPDATE SET t = excluded.t', j.id, p.idx, p.s, p.e, String(r.text || '').trim());
+        this.sql.exec('INSERT INTO jtext (job, idx, s, e, t, m) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(job, idx) DO UPDATE SET t = excluded.t, m = excluded.m', j.id, p.idx, p.s, p.e, String(r.text || '').trim(), r.marks?.length ? JSON.stringify(r.marks) : '');
         this.sql.exec('DELETE FROM jpieces WHERE job = ? AND idx = ?', j.id, p.idx); heard++;
       }
       const some = answers.some(a => a.r.ok), no = answers.find(a => !a.r.ok), was = some ? 0 : j.tries;

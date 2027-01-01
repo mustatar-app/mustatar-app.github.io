@@ -650,6 +650,8 @@ export default {
       if (!heard.ok) return heard.fail(h);
       // ?timed=1: the words with their times, for subtitles on a video
       if (url.searchParams.get('timed') === '1') return json({ text: heard.text || '', segments: heard.segs || [], lang: heard.lang || '', duration: heard.duration || 0 }, 200, h);
+      // ?marks=1: the words, and the second at which each sentence begins (the full transcript in the app)
+      if (url.searchParams.get('marks') === '1') return json({ text: heard.text || '', marks: heard.marks || [] }, 200, h);
       return AI.modelResponse(h, heard.model, heard.text || '[[NOSPEECH]]', 'STOP');
     }
 

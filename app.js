@@ -798,9 +798,11 @@ function speechLangs() {
 }
 async function hearPiece(piece, signal, onText) {
   const w = myWords().slice(0, 400);
-  const res = await serverFetch('/transcribe?mime=' + encodeURIComponent(piece.mime) + '&langs=' + encodeURIComponent(speechLangs()) + (w ? '&words=' + encodeURIComponent(w) : ''), {
+  const res = await serverFetch('/transcribe?mime=' + encodeURIComponent(piece.mime) + '&marks=1&langs=' + encodeURIComponent(speechLangs()) + (w ? '&words=' + encodeURIComponent(w) : ''), {
     method: 'POST', signal, headers: { 'content-type': piece.mime }, body: piece.blob,
   });
+  // the words with the second at which each sentence begins; an older server, or a photo, answers as a stream
+  if (/json/.test(res.headers.get('content-type') || '')) { const j = await res.json(); onText?.(j.text || ''); return { text: j.text || '', marks: j.marks || [], usd: 0, stop: 'STOP' }; }
   return readStream(res, onText);
 }
 /* what has been heard of a recording is saved after every piece, so a failure, a closed app or a reload
@@ -900,13 +902,13 @@ async function hearFile(item, signal, onStatus) {
       throw e;
     }
     const pc = prep.pieces[i];
-    ck.pieces[i] = { t: cleanHeard(r.text), s: Math.round(pc.start ?? i * PIECE_SEC), e: Math.round(pc.end ?? (i + 1) * PIECE_SEC) };
+    ck.pieces[i] = { t: cleanHeard(r.text), s: Math.round(pc.start ?? i * PIECE_SEC), e: Math.round(pc.end ?? (i + 1) * PIECE_SEC), ...(r.marks?.length ? { m: r.marks } : {}) };
     ck.at = Date.now();
     if (key) await heardStore.put(key, ck);
   }
   // the pieces in order, with where each sits in the recording: the proof for each line, and how much was heard
   const timeline = [];
-  for (let i = 0; i < n; i++) timeline.push({ s: ck.pieces[i].s, e: ck.pieces[i].e, t: ck.pieces[i].t });
+  for (let i = 0; i < n; i++) timeline.push({ ...ck.pieces[i] });
   const total = prep.duration || timeline.at(-1)?.e || await secsOf(item.file);
   if (timeline.length && total) { timeline.at(-1).e = Math.max(timeline.at(-1).e, Math.round(total)); timeline[0].e ||= Math.round(total); }
   item.timeline = timeline;
@@ -1008,7 +1010,7 @@ window.JundJobs = {
 // the server's words for a finished job become this item's text, with where each piece sits in the recording
 async function takeServerJob(item, key, id, duration = 0) {
   const full = await jobCall('GET', `/jobs/${id}?text=1`);
-  const timeline = (full.pieces || []).map(x => ({ s: Math.round(x.s), e: Math.round(x.e), t: cleanHeard(x.t), ...(full.yt ? { yt: 1 } : {}) }));
+  const timeline = (full.pieces || []).map(x => ({ s: Math.round(x.s), e: Math.round(x.e), t: cleanHeard(x.t), ...(x.m?.length ? { m: x.m } : {}), ...(full.yt ? { yt: 1 } : {}) }));
   if (full.yt) { item.timeline = timeline.filter(x => x.t); item.heardKey = key; item.jobId = id; return item.timeline.map(x => x.t).join('\n\n'); }
   const total = duration || timeline.at(-1)?.e || 0;
   if (timeline.length && total) timeline.at(-1).e = Math.max(timeline.at(-1).e, Math.round(total));
@@ -3027,6 +3029,7 @@ async function openLesson(lesson) {
   window.JundStudy?.onLesson(lesson);
   window.JundVoice?.onLesson(lesson);
   window.JundProof?.onLesson(lesson);
+  window.JundTranscript?.onLesson(lesson);
 }
 
 function renderReport(r) {

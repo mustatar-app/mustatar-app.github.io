@@ -94,6 +94,7 @@ def main():
     code, full = call("GET", f"/jobs/{jid}?text=1", tok)
     texts = [x["t"] for x in full.get("pieces", [])]
     check(texts == ["part 1", "part 2", "part 3"] and [x["s"] for x in full["pieces"]] == [0, 60, 120], f"every piece's words come back in order, with their times ({texts})")
+    check([x.get("m") for x in full["pieces"]] == [[0, 0]] * 3, f"and the second at which each sentence begins, for the full transcript ({[x.get('m') for x in full['pieces']]})")
     code, lst = call("GET", "/jobs", tok)
     check(any(x["id"] == jid for x in lst.get("jobs", [])), "the job is in the person's list")
     code, r = call("DELETE", f"/jobs/{jid}", tok)

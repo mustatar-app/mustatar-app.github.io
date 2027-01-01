@@ -275,9 +275,11 @@ export const langCode = l => { l = String(l || '').toLowerCase().trim(); return 
 const JUNK = /(ترجمة نانسي قنقر|اشتركوا? في القناة|لا تنسوا? الاشتراك|شكرا(?:ً)? (?:لكم )?على المشاهدة|thanks? (?:you )?(?:so much )?for watching|subtitles? by|amara\.org|please subscribe)/i;
 
 const ONLY_FILLER = /^[\s.!,،]*(thank you|thanks|you|bye|okay|شكرا|شكرًا|شكراً)[\s.!,،]*$/i;
-export function tidyTranscript(segments, text, duration = 0) {
-  const out = tidySegments(segments, text);
-  return duration > 15 && ONLY_FILLER.test(out) ? '' : out;
+export function tidyTranscript(segments, text, duration = 0) { return tidyMarked(segments, text, duration).text; }
+// the same words, and where each sentence begins: marks = [place in the words, second, place, second, …] (for the full transcript)
+export function tidyMarked(segments, text, duration = 0) {
+  const marks = [], out = tidySegments(segments, text, marks);
+  return duration > 15 && ONLY_FILLER.test(out) ? { text: '', marks: [] } : { text: out, marks };
 }
 // the same cleaning, keeping each piece's time (for subtitles): [{ s: start, e: end, t: words }]
 export function timedSegments(segments) {
@@ -291,7 +293,7 @@ export function timedSegments(segments) {
   }
   return out;
 }
-function tidySegments(segments, text) {
+function tidySegments(segments, text, marks = []) {
   if (!Array.isArray(segments) || !segments.length) return JUNK.test(text || '') && String(text).length < 80 ? '' : String(text || '').trim();
   let out = '', lastEnd = null, lastText = '', repeats = 0;
   for (const s of segments) {
@@ -302,6 +304,7 @@ function tidySegments(segments, text) {
     if (t === lastText) { if (++repeats >= 2) continue; } else { repeats = 0; lastText = t; }  // a stuck loop: keep it once or twice
     const start = Number(s.start), gap = lastEnd != null && Number.isFinite(start) ? start - lastEnd : 0;
     out += out ? (gap > 2.5 ? '\n\n' : ' ') : '';
+    if (Number.isFinite(start)) marks.push(out.length, Math.round(start * 10) / 10);
     out += t;
     if (Number.isFinite(Number(s.end))) lastEnd = Number(s.end);
   }
@@ -327,13 +330,13 @@ async function groqHear(env, ctx, model, audio, mime, language, words = '') {
   }
   learn(env, ctx, model, r.headers);
   const j = await r.json().catch(() => ({}));
-  return { ok: true, text: tidyTranscript(j.segments, j.text, Number(j.duration) || 0), segs: timedSegments(j.segments), lang: langCode(j.language), duration: Number(j.duration) || 0, model };
+  return { ok: true, ...tidyMarked(j.segments, j.text, Number(j.duration) || 0), segs: timedSegments(j.segments), lang: langCode(j.language), duration: Number(j.duration) || 0, model };
 }
 async function cfHear(env, audio, mime, language, words = '') {
   try {
     const body = audio instanceof ReadableStream ? audio : new Blob([audio]).stream();
     const j = await env.AI.run(MODELS.cfHear, { audio: { body, contentType: mime }, vad_filter: true, ...(language ? { language } : {}), ...(words ? { initial_prompt: words } : {}) });
-    return { ok: true, text: tidyTranscript(j?.segments, j?.text, Number(j?.transcription_info?.duration) || 0), segs: timedSegments(j?.segments), lang: langCode(j?.transcription_info?.language), duration: Number(j?.transcription_info?.duration) || 0, model: MODELS.cfHear };
+    return { ok: true, ...tidyMarked(j?.segments, j?.text, Number(j?.transcription_info?.duration) || 0), segs: timedSegments(j?.segments), lang: langCode(j?.transcription_info?.language), duration: Number(j?.transcription_info?.duration) || 0, model: MODELS.cfHear };
   } catch (e) { return { ok: false, ...cfProblem(e) }; }
 }
 

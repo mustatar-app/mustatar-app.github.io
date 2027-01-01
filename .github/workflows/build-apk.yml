@@ -18,7 +18,7 @@ jobs:
         with: { persist-credentials: false }
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '17' }
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
         with: { gradle-version: '8.9', cache-read-only: true }
       - name: Build debug APK
         working-directory: android
@@ -55,7 +55,7 @@ jobs:
       - uses: actions/setup-java@v4
         if: steps.key.outputs.ok == 'true'
         with: { distribution: temurin, java-version: '17' }
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
         if: steps.key.outputs.ok == 'true'
         with: { gradle-version: '8.9' }
       - name: Build release APK

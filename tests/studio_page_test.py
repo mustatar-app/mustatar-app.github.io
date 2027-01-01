@@ -29,7 +29,7 @@ async def main():
         for lang in ("en", "ar"):
             c = await b.new_context(viewport=dict(width=390, height=844), is_mobile=True, has_touch=True, service_workers="block", accept_downloads=True, color_scheme="dark", device_scale_factor=2 if PICS else 1)
             await c.add_init_script("for (const [k, v] of Object.entries(%s)) if (localStorage.getItem('jn_' + k) === null) localStorage.setItem('jn_' + k, JSON.stringify(v));" % json.dumps(dict(welcomed=True, opened=True, uiLang=lang, dailyWord=False, studioSize="square")))
-            await c.route(re.compile(r"^https?://(?!localhost|127\.0\.0\.1)"), lambda r: r.abort())
+            await c.route(re.compile(r"^https?://(?!mustatar\.dawajund|localhost|127\.0\.0\.1)"), lambda r: r.abort())
             pg = await c.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
             async def shot(n):
                 if PICS: await pg.screenshot(path=f"{PICS}/{lang}-{n}.png")
